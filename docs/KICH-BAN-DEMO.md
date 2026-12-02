@@ -145,7 +145,7 @@ CI [+8; +38], McNemar p = 0,015). Rò rỉ dưới persona khách 0% (AI-AGENT.m
 |---|---|---|---|
 | 5.1 | Portal Analyst, "Gợi ý cho khách (RM)", mã khách `2` | "1. Thẻ classic", 7,3%, lý do SHAP, gợi ý cách nói chuyện, nhóm treatment | "Mô hình cho xác suất đã hiệu chỉnh, tầng phục vụ quyết định hiển thị gì: luật, cool-down, ngưỡng, giá trị kỳ vọng" |
 | 5.2 | Bấm "Khách đồng ý" | Toast "Đã ghi nhận" | "Mọi tương tác ghi sự kiện, đây là đầu vào của đánh giá online" |
-| 5.3 | "Chiến dịch gợi ý": thẻ classic, 200 khách | 833 khách đủ điều kiện, khoảng 16,6 người nhận kỳ vọng, ROI kỳ vọng 7,3x, so với chọn ngẫu nhiên | "Cách dùng thứ hai: chọn khách cho một sản phẩm" |
+| 5.3 | "Chiến dịch gợi ý": **Khoản vay** (mặc định), 200 khách; rồi đổi sang thẻ classic | Vay: 833 khách đủ điều kiện, kỳ vọng 16,6 người nhận (ngẫu nhiên 5,0), ROI kỳ vọng 7,3x. Thẻ classic: 1.704 khách, kỳ vọng 17,7 (ngẫu nhiên 6,3), ROI 1,2x | "Cách dùng thứ hai: chọn khách cho một sản phẩm. Cùng 200 cuộc gọi, vay lời hơn nhiều vì giá trị sản phẩm cao hơn (giá trị là giả định)" |
 | 5.4 | "Giám sát gợi ý" → mở báo cáo offline | Bảng xếp hạng có đối chứng ngẫu nhiên | Xem lời nói ở dưới bảng |
 | 5.5 | Đổi vai trò Khách, "Ưu đãi cho bạn" | Kiểm 22-11: "1. Thẻ classic", 7,3%, kèm "Vì sao bạn thấy gợi ý này" | "Khách đọc bảng gợi ý qua bộ lọc dòng Lake Formation" |
 | 5.6 | Analyst, "Đánh giá mù (pilot)", mã `PDEMO` | Hồ sơ khách + danh sách A/B ẩn danh; lý do chỉ hiện sau khi chọn | "Đánh giá với người thật: so sánh mù, chấm lý do, SUS (RECSYS-PILOT.md)" |

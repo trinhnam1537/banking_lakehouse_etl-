@@ -461,7 +461,7 @@ Chi phí Athena khi publish dưới 0,01 USD (bảng vài trăm KB). Không cầ
 
 - **Trang RM, khách 2:** "1. Thẻ classic", khả năng quan tâm 7,3%. Lý do: số dư bình quân 3 tháng, số dư bình quân
   tháng, tiền ra 3 tháng; nhóm treatment. Bấm "Khách đồng ý" ghi `impression` và `accept` vào nhật ký.
-- **Trang Chiến dịch** (thẻ classic, 200 khách): 833 khách đủ điều kiện, kỳ vọng 16,6 người nhận, ROI kỳ vọng 7,3x.
+- **Trang Chiến dịch** (khoản vay, 200 khách): 833 khách đủ điều kiện, kỳ vọng 16,6 người nhận, ROI kỳ vọng 7,3x (sửa 12-03: trước ghi nhầm là thẻ classic; thẻ classic có 1.704 khách, kỳ vọng 17,7, ROI 1,2x).
 - **Trang Giám sát:** model card và báo cáo offline hiển thị đúng.
 - **Trang "Ưu đãi cho bạn"** (persona khách): Lake Formation từ chối vì quyền lọc dòng ở repo hạ tầng (PR
   `feat/reco-customer-access`) chưa apply. Portal báo rõ lý do, không có đường vòng.
