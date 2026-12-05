@@ -276,15 +276,20 @@ def run(seeds: int = 3, epochs: int = 200, log=print) -> dict:
         add(k, [S], fam[k])
     add("ALS (fold-in)", stoch["ALS (fold-in)"], "lọc cộng tác")
     add("LightGCN", stoch["LightGCN"], "đồ thị")
-    kge = REPORTS / "corebank" / "kge.json"           # cùng tập test (recsys/v2/kge.py, chống rò rỉ theo lát 6 tháng)
-    if kge.exists():
-        k = json.loads(kge.read_text(encoding="utf-8"))["kg_only"]
-        for key, name in (("kge", "TransE trên KG có taxonomy ontology (kge.py)"),
-                          ("kge_no_onto", "TransE trên KG, bỏ taxonomy ontology")):
-            if key in k:
-                res["rows"].append({"model": name, "family": "đồ thị tri thức", "seeds": 1, "from": "kge.json",
-                                    **{x: k[key][x] for x in ("hit@1", "map@3", "ndcg@3")},
-                                    **{"nt_" + x: k[key][x] for x in ("hit@1", "map@3", "ndcg@3")}})
+    abl = REPORTS / "corebank" / "kge_ablation.json"  # cùng tập test (recsys/v2/kge.py --ablation, nhiều seed)
+    if abl.exists():
+        V = json.loads(abl.read_text(encoding="utf-8"))["variants"]
+        for key, name in (("full", "TransE trên KG đầy đủ (giữ SP, vị trí, tài khoản, taxonomy)"),
+                          ("no_taxonomy", "TransE trên KG, bỏ taxonomy ontology")):
+            if key in V:
+                runs = V[key]
+                row = {"model": name, "family": "đồ thị tri thức", "seeds": len(runs), "from": "kge_ablation.json",
+                       "top1_differs_pop": float(np.mean([x["top1_differs_pop"] for x in runs]))}
+                for x in ("hit@1", "map@3", "ndcg@3"):
+                    row[x] = float(np.mean([r[x] for r in runs]))
+                    row[x + "_sd"] = float(np.std([r[x] for r in runs]))
+                    row["nt_" + x] = row[x]
+                res["rows"].append(row)
     res["nontrivial_rows"] = int(nt.sum())
     res["eligible_per_row"] = float(E.sum(1).mean())
     res["seconds"] = time.time() - t0
@@ -334,15 +339,15 @@ def to_md(r: dict) -> str:
           "sản phẩm theo đúng tỉ lệ nền. Các mô hình này **không áp dụng được** cho bài toán, không phải \"ngang độ phổ biến\".",
           "- **ALS cũng suy biến.** Với phạt nhỏ, nhân tử của thẻ junior (1,2%) và thẻ vàng (0,3%) không xác định được: "
           "hạng 1 đổi theo khởi tạo, MAP@3 dao động ± 0,10 (chẩn đoán 12-06). Khi chọn phạt trên valid theo trung bình 3 seed "
-          "(reg = 100), ALS co về độ phổ biến và cả 3 seed đồng thuận 100%. Danh mục chỉ có 4 sản phẩm chào, và phần lớn khách giữ cùng một tổ hợp. Thông tin \"khách giữ gì\" gần như "
-          "không đổi được thứ tự giữa các sản phẩm: tỉ lệ mua nền của từng sản phẩm lấn át.",
+          "(reg = 100), ALS co về độ phổ biến và cả 3 seed đồng thuận 100%.",
           "- **LightGCN trên đồ thị khách – sản phẩm thuần cũng không hơn**, vì đồ thị không có gì ngoài chính các tương tác đó.",
-          "- **KG có ontology (vị trí, tài khoản, cạnh subClassOf) vượt hẳn đồ thị thuần cộng tác.** Ngữ cảnh mà KG mang "
-          "theo mới là thứ tạo khác biệt; bỏ taxonomy thì tụt về mức độ phổ biến.",
+          "- **KG đầy đủ (giữ sản phẩm, vị trí, tài khoản, cạnh subClassOf) vượt độ phổ biến ổn định** (3 seed, độ lệch "
+          "nhỏ). Bỏ bất kỳ thành phần nào thì kết quả dao động mạnh giữa các seed (xem `kge_ablation.md`), nên **chưa "
+          "tách được** phần đóng góp riêng của taxonomy.",
           "- **Mô hình của hệ thống thắng xa vì bài toán ngân hàng là dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm "
           "tương tự.** Tín hiệu nằm ở hành vi giao dịch, số dư và vòng đời khách. Đây là lý do chọn học có giám sát trên "
           "đặc trưng lakehouse thay vì lọc cộng tác.",
-          "", "Dòng TransE lấy từ `kge.json` (một lần chạy, cùng tập test); các dòng khác tính trong lần chạy này.", "",
+          "", "Dòng TransE lấy từ `kge_ablation.json` (3 seed, cùng tập test); các dòng khác tính trong lần chạy này.", "",
           f"LightGCN có vector cho {r['lightgcn_coverage']:.1%} dòng test (khách đã có trong train); dòng còn lại lùi về "
           "độ phổ biến, đúng như cách mô hình transductive vận hành với khách mới.", ""]
     return "\n".join(L)

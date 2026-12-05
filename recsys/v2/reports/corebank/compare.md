@@ -11,8 +11,8 @@ Cột "hạng 1 khác độ phổ biến": % dòng có mua mà sản phẩm hạ
 | Mô hình | Họ | Hit@1 | MAP@3 | NDCG@3 | Hạng 1 khác độ phổ biến | Đồng thuận seed | MAP@3 so với độ phổ biến (CI 95%) |
 |---|---|---:|---:|---:|---:|---:|---|
 | LightGBM + đặc trưng hành vi (hệ thống) | học có giám sát trên đặc trưng | 0.8042 | 0.8943 | 0.9199 | 54.1% | - | +0.2765 [+0.2610; +0.2932] |
-| TransE trên KG có taxonomy ontology (kge.py) | đồ thị tri thức | 0.5442 | 0.7033 | 0.7577 | - | - | - |
-| TransE trên KG, bỏ taxonomy ontology | đồ thị tri thức | 0.3528 | 0.6185 | 0.6975 | - | - | - |
+| TransE trên KG đầy đủ (giữ SP, vị trí, tài khoản, taxonomy) | đồ thị tri thức | 0.5493 ± 0.0156 | 0.7074 ± 0.0166 | 0.7607 ± 0.0145 | 64.7% | - | - |
+| TransE trên KG, bỏ taxonomy ontology | đồ thị tri thức | 0.4246 ± 0.0890 | 0.6544 ± 0.0442 | 0.7240 ± 0.0326 | 28.6% | - | - |
 | Độ phổ biến | không cá nhân hoá | 0.3514 | 0.6180 | 0.6972 | 0.0% | - | +0.0000 [+0.0000; +0.0000] |
 | ItemKNN (cosine) | lọc cộng tác | 0.3514 | 0.6180 | 0.6972 | 0.0% (suy biến) | - | +0.0000 [+0.0000; +0.0000] |
 | EASE | lọc cộng tác | 0.3514 | 0.6180 | 0.6972 | 0.0% (suy biến) | - | +0.0000 [+0.0000; +0.0000] |
@@ -26,8 +26,8 @@ Cột "hạng 1 khác độ phổ biến": % dòng có mua mà sản phẩm hạ
 | Mô hình | Hit@1 | MAP@3 | NDCG@3 |
 |---|---:|---:|---:|
 | LightGBM + đặc trưng hành vi (hệ thống) | 0.8042 | 0.8943 | 0.9199 |
-| TransE trên KG có taxonomy ontology (kge.py) | 0.5442 | 0.7033 | 0.7577 |
-| TransE trên KG, bỏ taxonomy ontology | 0.3528 | 0.6185 | 0.6975 |
+| TransE trên KG đầy đủ (giữ SP, vị trí, tài khoản, taxonomy) | 0.5493 | 0.7074 | 0.7607 |
+| TransE trên KG, bỏ taxonomy ontology | 0.4246 | 0.6544 | 0.7240 |
 | Độ phổ biến | 0.3514 | 0.6180 | 0.6972 |
 | ItemKNN (cosine) | 0.3514 | 0.6180 | 0.6972 |
 | EASE | 0.3514 | 0.6180 | 0.6972 |
@@ -39,11 +39,11 @@ Cột "hạng 1 khác độ phổ biến": % dòng có mua mà sản phẩm hạ
 ## 3. Đọc kết quả
 
 - **ItemKNN, EASE và Markov suy biến hoàn toàn về độ phổ biến** (hạng 1 khác độ phổ biến ở ~0% dòng có mua): 75% dòng test không giữ sản phẩm chào nào, phần còn lại chỉ có household, mà household đồng xuất hiện với mọi sản phẩm theo đúng tỉ lệ nền. Các mô hình này **không áp dụng được** cho bài toán, không phải "ngang độ phổ biến".
-- **ALS cũng suy biến.** Với phạt nhỏ, nhân tử của thẻ junior (1,2%) và thẻ vàng (0,3%) không xác định được: hạng 1 đổi theo khởi tạo, MAP@3 dao động ± 0,10 (chẩn đoán 12-06). Khi chọn phạt trên valid theo trung bình 3 seed (reg = 100), ALS co về độ phổ biến và cả 3 seed đồng thuận 100%. Danh mục chỉ có 4 sản phẩm chào, và phần lớn khách giữ cùng một tổ hợp. Thông tin "khách giữ gì" gần như không đổi được thứ tự giữa các sản phẩm: tỉ lệ mua nền của từng sản phẩm lấn át.
+- **ALS cũng suy biến.** Với phạt nhỏ, nhân tử của thẻ junior (1,2%) và thẻ vàng (0,3%) không xác định được: hạng 1 đổi theo khởi tạo, MAP@3 dao động ± 0,10 (chẩn đoán 12-06). Khi chọn phạt trên valid theo trung bình 3 seed (reg = 100), ALS co về độ phổ biến và cả 3 seed đồng thuận 100%.
 - **LightGCN trên đồ thị khách – sản phẩm thuần cũng không hơn**, vì đồ thị không có gì ngoài chính các tương tác đó.
-- **KG có ontology (vị trí, tài khoản, cạnh subClassOf) vượt hẳn đồ thị thuần cộng tác.** Ngữ cảnh mà KG mang theo mới là thứ tạo khác biệt; bỏ taxonomy thì tụt về mức độ phổ biến.
+- **KG đầy đủ (giữ sản phẩm, vị trí, tài khoản, cạnh subClassOf) vượt độ phổ biến ổn định** (3 seed, độ lệch nhỏ). Bỏ bất kỳ thành phần nào thì kết quả dao động mạnh giữa các seed (xem `kge_ablation.md`), nên **chưa tách được** phần đóng góp riêng của taxonomy.
 - **Mô hình của hệ thống thắng xa vì bài toán ngân hàng là dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm tương tự.** Tín hiệu nằm ở hành vi giao dịch, số dư và vòng đời khách. Đây là lý do chọn học có giám sát trên đặc trưng lakehouse thay vì lọc cộng tác.
 
-Dòng TransE lấy từ `kge.json` (một lần chạy, cùng tập test); các dòng khác tính trong lần chạy này.
+Dòng TransE lấy từ `kge_ablation.json` (3 seed, cùng tập test); các dòng khác tính trong lần chạy này.
 
 LightGCN có vector cho 85.1% dòng test (khách đã có trong train); dòng còn lại lùi về độ phổ biến, đúng như cách mô hình transductive vận hành với khách mới.

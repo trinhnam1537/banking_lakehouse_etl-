@@ -21,7 +21,7 @@ Ba tính từ phải chứng minh được khi bảo vệ:
 |---|---|---|
 | **Dữ liệu lớn** | Lô và luồng cùng một lake; mở rộng bằng thêm worker, không viết lại code | 3,28 triệu node / 8,16 triệu cạnh; Kafka → ClickHouse vài giây; Glue 4 × G.2X |
 | **Có ích cho doanh nghiệp** | Mức tăng mua có thể đo được; giải thích được với khách và kiểm toán; phân quyền ở tầng dữ liệu | Mức tăng mua 1,84 lần [1,20; 3,62]; 100% lý do trung thực; 17/17 kiểm tra phân quyền |
-| **Có ontology thật** | Ontology quyết định danh mục sản phẩm, luật đủ điều kiện và từ vựng của agent, không chỉ để trang trí | Một nguồn danh mục duy nhất; agent 100% so với đối chứng 33%; KG thuần có taxonomy vượt độ phổ biến 19 điểm |
+| **Có ontology thật** | Ontology quyết định danh mục sản phẩm, luật đủ điều kiện và từ vựng của agent, không chỉ để trang trí | Một nguồn danh mục duy nhất; agent 100% so với đối chứng 33%; KG thuần (đầy đủ, 3 seed) vượt độ phổ biến khoảng 20 điểm Hit@1; phần riêng của taxonomy chưa tách được |
 
 ## 2. Người dùng và việc họ làm
 

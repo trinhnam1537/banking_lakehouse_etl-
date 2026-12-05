@@ -636,16 +636,23 @@ dữ liệu tương lai.
 | LightGBM, không dùng KG (3 seed) | 0,810 | 0,899 |
 | LightGBM + đặc trưng KGE | 0,788 ± 0,021 | 0,881 ± 0,019 |
 | LightGBM + KGE, bỏ taxonomy | 0,795 ± 0,006 | 0,890 ± 0,004 |
-| **Gợi ý thuần KG** (TransE, có taxonomy ontology) | **0,544** | **0,703** |
-| Gợi ý thuần KG, bỏ taxonomy | 0,353 | 0,619 |
+| **Gợi ý thuần KG** (TransE, KG đầy đủ, 3 seed) | **0,549 ± 0,016** | **0,707 ± 0,017** |
+| Gợi ý thuần KG, bỏ taxonomy (3 seed) | 0,425 ± 0,089 | 0,654 ± 0,044 |
 | Độ phổ biến | 0,351 | 0,618 |
+
+Bảng trên đã sửa ngày 12-06. Bản đầu ghi "có taxonomy 0,544 / bỏ taxonomy 0,353" chỉ từ **một seed**. Ablation 3 seed
+(`kge_ablation.md`) cho thấy:
+- KG đầy đủ ổn định (độ lệch 0,016);
+- các biến thể bỏ bớt thành phần dao động mạnh (độ lệch 0,07–0,11): bỏ taxonomy; chỉ giữ sản phẩm + taxonomy;
+  taxonomy + cạnh giữ sản phẩm bị xáo.
 
 **Kết luận trung thực.**
 - **Với mô hình hành vi, KGE không cộng thêm gì.** LightGBM đã có tín hiệu `has_*` trực tiếp nên KGE thừa, còn làm tăng
   phương sai.
-- **Ontology có giá trị rõ khi không có dữ liệu hành vi.** Gợi ý thuần KG có taxonomy vượt độ phổ biến 19 điểm hit@1;
-  bỏ taxonomy thì tụt về đúng mức độ phổ biến. Trường hợp áp dụng: khởi động lạnh, khách mới chỉ có hồ sơ và sản
-  phẩm đang giữ.
+- **KG có giá trị khi không có dữ liệu hành vi.** Gợi ý thuần KG đầy đủ vượt độ phổ biến khoảng 20 điểm Hit@1, ổn định
+  qua 3 seed. Trường hợp áp dụng: khởi động lạnh, khách mới chỉ có hồ sơ và sản phẩm đang giữ.
+- **Chưa tách được đóng góp riêng của taxonomy ontology.** Bỏ taxonomy, hay bỏ vị trí và tài khoản, đều làm TransE dao
+  động mạnh; cần nhiều seed hơn mới kết luận được.
 
 ### 13.3 Vòng phản hồi khép kín (`online_loop.md`)
 
@@ -723,8 +730,8 @@ Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
 | Mô hình | Họ | Hit@1 | MAP@3 |
 |---|---|---:|---:|
 | **LightGBM + đặc trưng hành vi (hệ thống)** | học có giám sát | **0,804** | **0,894** |
-| TransE trên KG có taxonomy ontology | đồ thị tri thức | 0,544 | 0,703 |
-| TransE trên KG, bỏ taxonomy | đồ thị tri thức | 0,353 | 0,619 |
+| TransE trên KG đầy đủ (3 seed) | đồ thị tri thức | 0,549 ± 0,016 | 0,707 ± 0,017 |
+| TransE trên KG, bỏ taxonomy (3 seed) | đồ thị tri thức | 0,425 ± 0,089 | 0,654 ± 0,044 |
 | Độ phổ biến | không cá nhân hoá | 0,351 | 0,618 |
 | ItemKNN / EASE / Markov trạng thái / ALS fold-in | lọc cộng tác / tuần tự: **suy biến** (hạng 1 khác độ phổ biến ở 0% dòng có mua) | 0,351 | 0,618 |
 | LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác (khác độ phổ biến ở 15,5% dòng) | 0,330 ± 0,023 | 0,595 ± 0,016 |
@@ -738,8 +745,9 @@ Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
   Chọn phạt trên valid theo trung bình 3 seed thì co về độ phổ biến.
 - **Đây là bài toán dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm tương tự.** Mô hình thắng là mô hình nhìn vào
   hành vi giao dịch và vòng đời khách.
-- **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG có vị trí, tài khoản
-  và taxonomy ontology thì vượt độ phổ biến 19 điểm Hit@1. Đây là vai trò cho khởi động lạnh.
+- **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG đầy đủ (vị trí,
+  tài khoản, taxonomy) vượt độ phổ biến khoảng 20 điểm Hit@1, ổn định. Đây là vai trò cho khởi động lạnh. Phần riêng
+  của taxonomy chưa tách được (14.1 không khẳng định).
 
 ### 14.2 Reco API và sự kiện lên lake
 
