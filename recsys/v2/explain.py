@@ -75,6 +75,16 @@ FEATURE_META: Dict[str, Feat] = {
     "region_code": Feat("vùng", COUNT, "sensitive"), "product": Feat("tỉ lệ nền sản phẩm", RATIO, "sensitive"),
 }
 # Lớp ontology của sản phẩm "đang giữ" (bằng chứng): sản phẩm chào lấy từ ontology, cộng hai sản phẩm chỉ có trong dữ liệu
+# Nhóm đặc trưng tương quan mạnh: mỗi nhóm chỉ nêu MỘT lý do (mạnh nhất). Không gom thì "số dư bình quân 3 tháng",
+# "số dư thấp nhất 3 tháng", "số dư cuối tháng" cùng xuất hiện, đọc lặp và giả tạo cảm giác có 3 bằng chứng độc lập.
+FAMILY = {
+    **{f: "balance" for f in ("avg_balance_3m", "avg_balance", "min_balance_3m", "min_balance", "end_balance")},
+    **{f: "inflow" for f in ("inflow_3m", "inflow", "inflow_trend")},
+    **{f: "outflow" for f in ("outflow_3m", "outflow")},
+    **{f: "txn" for f in ("txn_cnt_3m", "txn_cnt")},
+    **{f: "cash" for f in ("cash_wd_cnt_3m", "cash_wd_cnt")},
+    **{f: "card_wd" for f in ("card_wd_cnt_3m", "card_wd_cnt")},
+}
 HELD_IRI = {"has_household": "fin:RecurringPayment", "has_insurance": "fin:InsuranceProduct"}
 
 SHOWABLE = {"behaviour", "holding"}
@@ -214,8 +224,18 @@ def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, 
             out = []
             # 1. hành vi: SHAP > 0, không nhạy cảm, lớn nhất trước
             floor = max(MIN_SHAP_ABS, MIN_SHAP_SHARE * float(C[C > 0].sum()))
-            beh = [(fcols[k], C[k]) for k in np.argsort(-C) if C[k] >= floor
-                   and FEATURE_META.get(fcols[k], Feat("", kind="context")).kind == "behaviour"][:MAX_BEHAVIOUR]
+            beh, fams = [], set()
+            for k in np.argsort(-C):
+                name = fcols[k]
+                if C[k] < floor or len(beh) >= MAX_BEHAVIOUR:
+                    break
+                if FEATURE_META.get(name, Feat("", kind="context")).kind != "behaviour":
+                    continue
+                fam = FAMILY.get(name, name)
+                if fam in fams:          # cùng nhóm với lý do đã chọn: bỏ (đã có lý do mạnh hơn cùng ý)
+                    continue
+                fams.add(fam)
+                beh.append((name, C[k]))
             for name, s in beh:
                 v = d[name].iat[i]
                 pc = float(pct[name][i]) if name in pct else float("nan")
@@ -255,10 +275,11 @@ def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, 
                 shown = FEATURE_META.get(rule.feature, Feat(rule.feature)).kind != "sensitive"
                 if not shown:
                     continue
+                is_flag = FEATURE_META.get(rule.feature, Feat(rule.feature)).fmt == FLAG   # cờ 0/1: câu luật đã đủ nghĩa
                 out.append({"reason_type": "rule_pass", "feature": rule.feature, "value": _num(v),
                             "population_pct": None, "adopter_median": None, "shap": None, "direction": "pass",
-                            "text_vi": f"Đủ điều kiện: {rule.text_vi}" + (f" (hiện {fmt_value(rule.feature, v)})"
-                                                                         if shown else ""),
+                            "text_vi": f"Đủ điều kiện: {rule.text_vi}" + ("" if is_flag else
+                                                                         f" (hiện {fmt_value(rule.feature, v)})"),
                             "evidence_uid": rule.id, "evidence_kind": "rule"})
             for o, x in enumerate(out, 1):
                 rows.append({"domain": dom.name, "client_id": cid, "rec_uid": ruid, "product": code, "scored_month": sm,
@@ -287,7 +308,9 @@ def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, 
                     rows.append({**base, "reason_type": "rule_block", "feature": rule.feature, "value": _num(v),
                                  "direction": "fail",
                                  "text_vi": f"Chưa đủ điều kiện {label.lower()}: cần {rule.text_vi}"
-                                            + (f" (hiện {fmt_value(rule.feature, v)})" if shown else ""),
+                                            + (f" (hiện {fmt_value(rule.feature, v)})"
+                                               if shown and FEATURE_META.get(rule.feature, Feat(rule.feature)).fmt != FLAG
+                                               else ""),
                                  "evidence_uid": rule.id, "evidence_kind": "rule"})
                     break
             elif status["cooldown"][i, j]:
