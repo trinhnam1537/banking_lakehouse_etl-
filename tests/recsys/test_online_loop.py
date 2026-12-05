@@ -74,3 +74,25 @@ def test_tai_lieu_phuc_vu_gom_theo_khach_va_vi_sao_khong():
     assert d["999"]["items"] == [] and d["999"]["why_not"]["card_gold"][0]["type"] == "rule_block"
     assert d["__meta__"]["recommendations"] == len(t) and d["__catalog__"]["offers"][0]["code"] == "loan"
     json.dumps(d, allow_nan=False)                       # JSON hợp lệ (không NaN)
+
+
+def test_nhat_ky_su_kien_qua_api_gui_dung_hop_dong(monkeypatch):
+    from recsys.v2 import online as ON
+
+    sent = []
+
+    class FakeAPI:
+        def __init__(self, url=None, profile=None):
+            self.profile = profile
+
+        def events(self, evs):
+            sent.extend(evs)
+
+    import recsys.v2.api_client as AC
+    monkeypatch.setattr(AC, "RecoAPI", FakeAPI)
+    log = ON.ApiEventLog("fg-analyst-mcp", "wg")
+    log.write(ON.RecoEvent(client_id="874", product="card_classic", event_type="accept", variant="treatment",
+                           model_version="v", surface="portal_rm"), rec_uid="a" * 32)
+    assert sent == [{"client_id": "874", "event": "accept", "product": "card_classic", "rec_uid": "a" * 32,
+                     "ts": sent[0]["ts"], "channel": "rm_portal"}]
+    assert "silver_corebank.reco_event" in log.sql() and "event AS event_type" in log.sql()

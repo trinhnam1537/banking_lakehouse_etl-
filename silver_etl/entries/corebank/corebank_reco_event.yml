@@ -1,0 +1,42 @@
+# Silver su kien kenh cua he goi y (landing/reco/events/, entry sourcing `reco_events`). Mot dong = mot su kien.
+# Do Reco API ghi (POST /v1/events): portal RM (vai CRM), app khach, kenh khac. Doc boi recsys.v2.online (cool-down,
+# A/B) va trang Giam sat goi y. Noi: rec_uid = track_a_gold.reco_topk.rec_uid = node fin:Recommendation tren KG.
+# Khong PII: ma khach, san pham, loai su kien, kenh, ten role goi API.
+
+name: corebank_reco_event
+description: He goi y - su kien kenh (impression / click / accept / dismiss) tu Reco API
+owner: namth
+enabled: true
+
+source:
+  dataset: reco/events
+
+target:
+  database: silver_corebank
+  table: reco_event
+  ddl: silver_corebank/reco_event.sql
+
+columns:
+  - {name: event_id, nullable: false, comment: "Ma su kien (uuid, Lambda sinh)"}
+  - {name: client_id, nullable: false, comment: "Khach core banking"}
+  - {name: event, nullable: false, comment: "impression | click | accept | dismiss"}
+  - {name: rec_uid, comment: "Goi y duoc phan hoi (= reco_topk.rec_uid); rong neu kenh khong gui"}
+  - {name: product, comment: "Ma san pham chao (loan, card_classic, ...)"}
+  - {name: channel, nullable: false, comment: "rm_portal | customer_app | api | email | call_center"}
+  - {name: event_ts, path: ts, type: timestamp, format: "yyyy-MM-dd'T'HH:mm:ssXXX", comment: "Thoi diem kenh bao (UTC)"}
+  - {name: received_at, type: timestamp, format: "yyyy-MM-dd'T'HH:mm:ssXXX", nullable: false, comment: "Thoi diem API nhan (UTC)"}
+  - {name: caller_role, comment: "Role IAM goi API (persona / kenh)"}
+  - {name: event_date, type: date, expr: "to_date(received_at)", comment: "Ngay API nhan"}
+
+technical:
+  keys: [event_id]
+  partition_date: {source: column, column: event_date}
+
+writer:
+  type: simple
+  mode: append
+
+quality:
+  not_null: [event_id, client_id, event, channel, received_at]
+  max_cast_error_ratio: 0.0
+  duplicate_keys: warn

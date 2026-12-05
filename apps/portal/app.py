@@ -315,10 +315,18 @@ def _reco_event(client_id, row, event_type: str, surface: str):
         if key in st.session_state:
             return
         st.session_state[key] = True
-    D.reco_event_log().write(RecoEvent(
+    log = D.reco_event_log(P)
+    ev = RecoEvent(
         client_id=str(client_id), product=str(row["product"]), event_type=event_type, variant=str(row["variant"]),
         model_version=str(row["model_version"]), rank=int(row["rank"]), p_shown=float(row["p_calibrated"]),
-        surface=surface, actor=P.key))
+        surface=surface, actor=P.key)
+    try:
+        if hasattr(log, "sql"):                   # ApiEventLog: gửi kèm rec_uid để nối với gợi ý trên gold / KG
+            log.write(ev, rec_uid=row.get("rec_uid"))
+        else:
+            log.write(ev)
+    except Exception as e:  # noqa: BLE001  (API lỗi không được làm hỏng trang của RM / khách)
+        st.warning(f"Chưa ghi được phản hồi: {str(e)[:160]}")
 
 
 def _reco_cards(client_id, df: pd.DataFrame, surface: str, customer: bool, reasons: pd.DataFrame = None,
@@ -400,7 +408,7 @@ def page_reco_campaign():
     n = c2.number_input("Số khách liên hệ", 10, 5000, 200, step=50)
     cost = c3.number_input(f"Chi phí một lần liên hệ ({DOM.currency})", 0.0, 10000.0, float(DOM.contact_cost))
     size = query(P, D.sql_campaign_size(prod))
-    sup = D.suppressed_pairs(D.reco_event_log().read(), DOM.cooldown_days)
+    sup = D.suppressed_pairs(D.reco_event_log(P).read(), DOM.cooldown_days)
     top = query(P, D.sql_campaign(prod, int(n) + len(sup)))
     if size is None or top is None or top.empty:
         return
@@ -444,7 +452,7 @@ def page_reco_monitor():
     st.subheader("Đo online từ nhật ký sự kiện")
     from recsys.v2.online import online_metrics, srm, two_proportion
 
-    ev = D.reco_event_log().read()
+    ev = D.reco_event_log(P).read()
     if not ev:
         st.info("Chưa có sự kiện: mở trang Gợi ý cho khách / Ưu đãi cho bạn và bấm phản hồi để sinh dữ liệu.")
     else:

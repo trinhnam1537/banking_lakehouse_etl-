@@ -286,7 +286,11 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
         log(f"  phuc vu thang {d[ds.month_col].max()}: {len(d):,} khach")
     else:
         d = SV.latest(ds)
-    ev = ON.EventLog(EVENTS / f"{ds.domain.name}.jsonl").read()
+    if ds.domain.name == "corebank":     # sự kiện kênh thật: silver_corebank.reco_event (Reco API -> lake)
+        ev = ON.ApiEventLog("fg-analyst-mcp", "fingraph-dev-analyst").read()
+        log(f"  su kien kenh (cool-down): {len(ev):,}")
+    else:
+        ev = ON.EventLog(EVENTS / f"{ds.domain.name}.jsonl").read()
     grp = np.array([ON.assign(c) for c in d[ds.id_col].astype(str)])
     tr = ds.split("train")
     Ytr, Etr = matrices(ds, tr)
