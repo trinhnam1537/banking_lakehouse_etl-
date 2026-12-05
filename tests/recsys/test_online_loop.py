@@ -96,3 +96,18 @@ def test_nhat_ky_su_kien_qua_api_gui_dung_hop_dong(monkeypatch):
     assert sent == [{"client_id": "874", "event": "accept", "product": "card_classic", "rec_uid": "a" * 32,
                      "ts": sent[0]["ts"], "channel": "rm_portal"}]
     assert "silver_corebank.reco_event" in log.sql() and "event AS event_type" in log.sql()
+
+
+def test_gop_nhieu_lan_chao_tinh_dung_cua_so():
+    from recsys.v2 import online_loop as OL
+
+    d1 = {"scored_month": "2023-02-01", "model_version": "v", "offers": [{"client_id": "1", "product": "loan", "rank": 1,
+                                                                        "variant": "treatment"}], "holdout": []}
+    d2 = {"scored_month": "2023-04-01", "model_version": "v", "offers": [{"client_id": "1", "product": "loan", "rank": 1,
+                                                                        "variant": "treatment"}],
+          "holdout": [{"client_id": "2", "product": "loan", "rank": 1}]}
+    buys = pd.DataFrame({"client_id": ["1", "1", "2"], "product": ["loan"] * 3,
+                         "acquired_month": ["2023-03-01", "2023-05-01", "2023-04-01"]})
+    doc, b = OL.pooled([d1, d2], buys)
+    assert sorted(b.client_id) == ["1@2023-02", "1@2023-04", "2@2023-04"]
+    assert len(doc["offers"]) == 2 and doc["holdout"][0]["client_id"] == "2@2023-04"

@@ -123,17 +123,25 @@ def train_transe(triples: np.ndarray, n_ent: int, n_rel: int, dim: int = 32, epo
     return E.weight.detach().numpy(), R.weight.detach().numpy()
 
 
-def snapshot_triples(g: Dict[str, pd.DataFrame], cut: pd.Timestamp, ent: Dict[str, int], with_onto: bool):
-    """Bộ ba có hiệu lực TRƯỚC mốc `cut` (cạnh có thời điểm) + cạnh tĩnh."""
+def snapshot_triples(g: Dict[str, pd.DataFrame], cut: pd.Timestamp, ent: Dict[str, int], with_onto: bool,
+                     loc: bool = True, acc: bool = True, shuffle_seed=None):
+    """Bộ ba có hiệu lực TRƯỚC mốc `cut` (cạnh có thời điểm) + cạnh tĩnh.
+    Ablation: loc / acc bật tắt cạnh vị trí / tài khoản; shuffle_seed xáo SẢN PHẨM của cạnh giữ (giữ số cạnh, thời
+    điểm và phân bố sản phẩm, phá liên kết khách - sản phẩm)."""
     t = []
     h = g["hold"][g["hold"].since < cut]
-    t += [(ent[f"c:{c}"], REL["holds"], ent[p]) for c, p in zip(h.client_id, h["product"]) if p in ent]
-    for c, d, r in g["loc"][["client_id", "district", "region"]].itertuples(index=False):
-        t.append((ent[f"c:{c}"], REL["locatedIn"], ent[f"d:{d}"]))
-        if isinstance(r, str):
-            t.append((ent[f"d:{d}"], REL["partOf"], ent[f"r:{r}"]))
-    a = g["acc"][g["acc"].since < cut]
-    t += [(ent[f"c:{c}"], REL["hasAccount"], ent[f"a:{x}"]) for c, x in zip(a.client_id, a.account)]
+    prods = h["product"].to_numpy()
+    if shuffle_seed is not None:
+        prods = np.random.default_rng(shuffle_seed).permutation(prods)
+    t += [(ent[f"c:{c}"], REL["holds"], ent[p]) for c, p in zip(h.client_id, prods) if p in ent]
+    if loc:
+        for c, d, r in g["loc"][["client_id", "district", "region"]].itertuples(index=False):
+            t.append((ent[f"c:{c}"], REL["locatedIn"], ent[f"d:{d}"]))
+            if isinstance(r, str):
+                t.append((ent[f"d:{d}"], REL["partOf"], ent[f"r:{r}"]))
+    if acc:
+        a = g["acc"][g["acc"].since < cut]
+        t += [(ent[f"c:{c}"], REL["hasAccount"], ent[f"a:{x}"]) for c, x in zip(a.client_id, a.account)]
     if with_onto:
         t += [(ent[c], REL["subClassOf"], ent[p]) for c, p in taxonomy_edges() if c in ent and p in ent]
     return np.unique(np.array(t, dtype=np.int64), axis=0)
@@ -148,7 +156,7 @@ def entity_index(g, products: List[str]) -> Dict[str, int]:
     return {n: i for i, n in enumerate(dict.fromkeys(names))}
 
 
-def kge_scores(ds, g, with_onto: bool = True, step_months: int = 6, dim: int = 32, seed: int = 0, log=print):
+def kge_scores(ds, g, with_onto: bool = True, step_months: int = 6, dim: int = 32, seed: int = 0, log=print, **parts):
     """Điểm TransE (khách giữ sản phẩm) cho mọi dòng ds.df, theo embedding của mốc gần nhất <= tháng của dòng."""
     iris = [p.iri for p in ds.domain.products]
     ent = entity_index(g, iris)
@@ -163,7 +171,7 @@ def kge_scores(ds, g, with_onto: bool = True, step_months: int = 6, dim: int = 3
         rows = np.flatnonzero((months >= cut) & (months < hi))
         if not len(rows):
             continue
-        tri = snapshot_triples(g, cut, ent, with_onto)
+        tri = snapshot_triples(g, cut, ent, with_onto, **parts)
         E, R = train_transe(tri, len(ent), len(REL), dim=dim, seed=seed, init=init)
         init = (E, R)
         ce = np.array([E[ent[f"c:{c}"]] if f"c:{c}" in ent else np.full(dim, np.nan) for c in cid[rows]])
@@ -183,6 +191,74 @@ def with_kge(ds, scores: np.ndarray):
 
 
 # --------------------------------------------------------------------------------------------- thí nghiệm
+ABLATION = {                                                  # tên -> tuỳ chọn snapshot_triples
+    "full": {"with_onto": True},
+    "no_taxonomy": {"with_onto": False},
+    "taxonomy_holds_only": {"with_onto": True, "loc": False, "acc": False},
+    "taxonomy_shuffled_holds": {"with_onto": True, "shuffle_seed": 0},
+    "no_taxonomy_holds_only": {"with_onto": False, "loc": False, "acc": False},
+}
+ABLATION_VI = {"full": "Đầy đủ (giữ SP + vị trí + tài khoản + taxonomy)", "no_taxonomy": "Bỏ taxonomy",
+               "taxonomy_holds_only": "Chỉ giữ SP + taxonomy (bỏ vị trí, tài khoản)",
+               "taxonomy_shuffled_holds": "Taxonomy + cạnh giữ SP bị XÁO",
+               "no_taxonomy_holds_only": "Chỉ giữ SP (bỏ taxonomy, vị trí, tài khoản)"}
+
+
+def kg_only_scores(S: np.ndarray, pop: np.ndarray) -> np.ndarray:
+    """Điểm TransE -> điểm xếp hạng: dòng thiếu embedding lùi về độ phổ biến, hoà điểm phá theo độ phổ biến
+    (trước 12-06 dòng thiếu nhận -1e9 cho MỌI sản phẩm, argmax rơi vào cột đầu = khoản vay)."""
+    out = S.copy()
+    miss = np.isnan(out).any(1)
+    out[miss] = pop
+    return out + pop * 1e-6
+
+
+def ablation(n_seeds: int = 3, log=print) -> dict:
+    """A2 (review 12-06): 19 điểm Hit@1 của bộ gợi ý thuần KG đến từ đâu. Chỉ phần thuần KG, nhiều seed."""
+    from . import evaluate as EV
+    from .data import load, matrices
+    from .run import REPORTS
+
+    t0 = time.time()
+    base = load("corebank")
+    g = fetch()
+    te_mask = (base.df["split"] == "test").to_numpy()
+    te = base.split("test")
+    Y, E = matrices(base, te)
+    tr = base.split("train")
+    Ytr, Etr = matrices(base, tr)
+    pop = Ytr.sum(0) / np.maximum(Etr.sum(0), 1)
+    buy = (Y * E).sum(1) > 0
+    t_pop = np.argmax(np.where(E, np.tile(pop, (len(te), 1)), -np.inf), 1)[buy]
+    res = {"variants": {}, "popularity": EV.ranking(Y, np.tile(pop, (len(te), 1)), E), "random": EV.random_ranking(Y, E)}
+    for name, opt in ABLATION.items():
+        runs = []
+        for s in range(n_seeds):
+            raw = kge_scores(base, g, seed=s, log=lambda *_: None, **opt)[te_mask]
+            S = kg_only_scores(raw, pop)
+            r = EV.ranking(Y, S, E)
+            r["top1_differs_pop"] = float((np.argmax(np.where(E, S, -np.inf), 1)[buy] != t_pop).mean())
+            r["missing_embedding"] = float(np.isnan(raw).any(1).mean())
+            runs.append(r)
+        res["variants"][name] = runs
+        log(f"  {name}: hit@1 " + ", ".join(f"{x['hit@1']:.3f}" for x in runs))
+    res["seconds"] = round(time.time() - t0, 1)
+    out = REPORTS / "corebank"
+    (out / "kge_ablation.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
+    L = [f"# Ablation bộ gợi ý thuần KG (corebank, {time.strftime('%Y-%m-%d')})", "",
+         f"TransE theo lát 6 tháng, {n_seeds} seed mỗi biến thể; cùng tập test với `compare.md`. Dòng thiếu embedding lùi "
+         "về độ phổ biến; hoà điểm phá theo độ phổ biến. Sinh bởi `python -m recsys.v2.kge --ablation`.", "",
+         "| Biến thể | Hit@1 | MAP@3 | Hạng 1 khác độ phổ biến |", "|---|---:|---:|---:|"]
+    for name, runs in res["variants"].items():
+        L.append(f"| {ABLATION_VI[name]} | {_ms([x['hit@1'] for x in runs])} | {_ms([x['map@3'] for x in runs])} | "
+                 f"{np.mean([x['top1_differs_pop'] for x in runs]):.1%} |")
+    L.append(f"| Độ phổ biến | {res['popularity']['hit@1']:.4f} | {res['popularity']['map@3']:.4f} | 0% |")
+    L.append(f"| Ngẫu nhiên | {res['random']['hit@1']:.4f} | {res['random']['map@3']:.4f} | - |")
+    (out / "kge_ablation.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    log(f"  bao cao {out / 'kge_ablation.md'} [{res['seconds']}s]")
+    return res
+
+
 def run(log=print, n_seeds: int = 3) -> dict:
     from recsys import metrics as M
     from recsys.metrics import table  # noqa: F401
@@ -265,4 +341,4 @@ def to_md(r: dict, codes) -> str:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    run()
+    ablation() if "--ablation" in sys.argv else run()

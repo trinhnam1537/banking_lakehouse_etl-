@@ -24,6 +24,7 @@ import argparse
 import json
 import sys
 import time
+from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -97,6 +98,32 @@ def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -
     return res
 
 
+def pooled(docs: List[dict], buys: pd.DataFrame) -> Tuple[dict, pd.DataFrame]:
+    """Gộp NHIỀU lần chào (một lần mỗi tháng, recsys/v2/cycle.py) thành một phép đo: mỗi lời chào chỉ tính lượt mua
+    trong [tháng chấm, tháng chấm kế tiếp), vì simulator luôn dùng danh sách chào mới nhất. Đơn vị = (khách, tháng):
+    khách được gắn hậu tố '@YYYY-MM' để A/B và bootstrap không trộn hai tháng của cùng khách vào một cặp.
+    Cùng tháng chấm nhiều lần thì lấy lần xuất sau cùng (đó là bản simulator đã đọc)."""
+    by: Dict[str, dict] = {}
+    for d in docs:
+        by[str(d["scored_month"])[:10]] = d
+    months = sorted(by)
+    b = buys.copy()
+    b["m"] = b["acquired_month"].astype(str).str[:10]
+    offers, hold, parts = [], [], []
+    for i, m in enumerate(months):
+        end = months[i + 1] if i + 1 < len(months) else "9999-12-31"
+        tag = f"@{m[:7]}"
+        offers += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["offers"]]
+        hold += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["holdout"]]
+        w = b[(b["m"] >= m) & (b["m"] < end)]
+        parts.append(pd.DataFrame({"client_id": w["client_id"].astype(str) + tag, "product": w["product"],
+                                   "acquired_month": w["acquired_month"]}))
+    doc = {"scored_month": f"{months[0]} .. {months[-1]} ({len(months)} lần chào)",
+           "model_version": ", ".join(sorted({str(d["model_version"]) for d in by.values()})),
+           "offers": offers, "holdout": hold, "months": months}
+    return doc, pd.concat(parts, ignore_index=True) if parts else buys.iloc[:0]
+
+
 def to_md(r: dict, truth_uplift: float) -> str:
     ab = r["ab"]
     t = ab["test"] or {}
@@ -136,16 +163,26 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--window", type=int, default=2, help="so thang tinh luot mua tu thang cham")
     ap.add_argument("--uplift", type=float, default=1.5, help="UPLIFT that cua simulator (de so sanh)")
+    ap.add_argument("--all", action="store_true", help="gop moi lan chao trong lich su (vong hang thang)")
     a = ap.parse_args(argv)
     from recsys.data import athena_df
 
-    doc = load_offer_history()[-1]
-    buys = athena_df(purchases_sql(doc["scored_month"][:10], a.window), use_cache=False)
+    if a.all:
+        docs = load_offer_history(latest_only=False)
+        first = min(str(d["scored_month"])[:10] for d in docs)
+        last = max(str(d["scored_month"])[:10] for d in docs)
+        span = (int(last[:4]) - int(first[:4])) * 12 + int(last[5:7]) - int(first[5:7]) + a.window
+        doc, buys = pooled(docs, athena_df(purchases_sql(first, span), use_cache=False))
+        name = "online_loop_all"
+    else:
+        doc = load_offer_history()[-1]
+        buys = athena_df(purchases_sql(doc["scored_month"][:10], a.window), use_cache=False)
+        name = "online_loop"
     res = evaluate(doc, buys)
     out = REPORTS / "corebank"
-    (out / "online_loop.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
-    (out / "online_loop.md").write_text(to_md(res, a.uplift), encoding="utf-8")
-    print(f"  bao cao {out / 'online_loop.md'}")
+    (out / f"{name}.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
+    (out / f"{name}.md").write_text(to_md(res, a.uplift), encoding="utf-8")
+    print(f"  bao cao {out / name}.md")
     return 0
 
 
