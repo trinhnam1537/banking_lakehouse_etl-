@@ -11,7 +11,7 @@ track-a/gold/_exports/reco_offers/corebank/latest.json + history/ (vòng phản 
 
 Các bước:
   1. (--gold / --retrain) Glue gold.corebank_uc2 [+ pretrain.uc2_next_product_corebank], persona TerraformAdmin
-     (profile fingraph-mcp; cần assume-all.ps1). `--release <sha>` ghim bản code cho riêng lần chạy (mặc định: con
+     (profile vận hành FINGRAPH_OPS_PROFILE, mặc định fg-de-mcp; cần assume-all.ps1). `--release <sha>` ghim bản code cho riêng lần chạy (mặc định: con
      trỏ SSM của môi trường, tức code đã merge main).
   2. (--retrain) huấn luyện + đánh giá offline (recsys.v2.run all).
   3. Chấm tháng live (gold corebank_client_month, max(month)) + lý do (recsys/v2/explain.py).
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -45,11 +46,14 @@ COREBANK_JOBS = ("src.corebank_client", "src.corebank_account", "src.corebank_di
 DRIFT_FEATURES = ("avg_balance_3m", "inflow_3m", "outflow_3m", "cash_wd_cnt_3m", "tenure_months", "n_products")
 
 
-def run_glue(transform: str, job: str, release: str = "", profile: str = "fingraph-mcp", log=print) -> str:
+OPS_PROFILE = os.environ.get("FINGRAPH_OPS_PROFILE", "fg-de-mcp")   # vận hành là việc của data engineer (12-06)
+
+
+def run_glue(transform: str, job: str, release: str = "", profile: str = "", log=print, extra=None) -> str:
     import boto3
 
-    glue = boto3.Session(profile_name=profile, region_name="ap-southeast-1").client("glue")
-    args = {"--TRANSFORM": transform}
+    glue = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1").client("glue")
+    args = {"--TRANSFORM": transform, **(extra or {})}
     if release:
         args["--ETL_RELEASE"] = release
     rid = glue.start_job_run(JobName=job, Arguments=args)["JobRunId"]
@@ -65,12 +69,12 @@ def run_glue(transform: str, job: str, release: str = "", profile: str = "fingra
     return rid
 
 
-def run_sourcing(jobs=COREBANK_JOBS, profile: str = "fingraph-mcp", log=print) -> None:
+def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
     """Kích sourcing -> silver (chain) qua Lambda trigger, CHỜ mọi Step Functions xong (lịch tự động đang tắt để tiết
     kiệm; chạy tay khi cần dữ liệu mới). Lỗi một job thì dừng."""
     import boto3
 
-    sess = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
+    sess = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1")
     lam, sfn = sess.client("lambda"), sess.client("stepfunctions")
     arns = []
     for j in jobs:
@@ -112,12 +116,12 @@ REGISTRY_S3 = "_ops/recsys/registry"
 def _bucket(profile: str):
     import boto3
 
-    sess = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
+    sess = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1")
     loc = sess.client("glue").get_database(Name="track_a_gold")["Database"]["LocationUri"]
     return sess.client("s3"), loc.removeprefix("s3://").split("/", 1)[0]
 
 
-def push_registry(domain: str = "corebank", profile: str = "fingraph-mcp", log=print) -> str:
+def push_registry(domain: str = "corebank", profile: str = "", log=print) -> str:
     """Đẩy registry (model.lgb.txt, model_card.json, adopter_profile.json, CHAMPION) lên S3: mô hình không chỉ nằm
     trên một máy; người khác tải về bằng pull_registry để tái lập đúng phiên bản đang phục vụ."""
     s3, bucket = _bucket(profile)
@@ -131,7 +135,7 @@ def push_registry(domain: str = "corebank", profile: str = "fingraph-mcp", log=p
     return f"s3://{bucket}/{REGISTRY_S3}/{domain}/"
 
 
-def pull_registry(domain: str = "corebank", profile: str = "fingraph-mcp", log=print) -> int:
+def pull_registry(domain: str = "corebank", profile: str = "", log=print) -> int:
     s3, bucket = _bucket(profile)
     pre = f"{REGISTRY_S3}/{domain}/"
     n = 0

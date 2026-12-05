@@ -62,7 +62,7 @@ def baselines(ds: Dataset, te, log=print) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- train
-def cmd_train(ds: Dataset, log=print) -> Ranker:
+def cmd_train(ds: Dataset, log=print, promote: bool = True) -> Ranker:
     from . import explain as X
 
     m = Ranker.fit(ds, log=log)
@@ -70,7 +70,7 @@ def cmd_train(ds: Dataset, log=print) -> Ranker:
     m.meta["version"] = version
     if "region" in ds.df:            # mã vùng cố định cho lúc phục vụ (data.region_codes)
         m.meta["region_categories"] = sorted(ds.df["region"].dropna().astype(str).unique())
-    path = m.save(REGISTRY, version)
+    path = m.save(REGISTRY, version, promote=promote)
     if ds.domain.name in ("berka", "corebank"):   # hồ sơ người từng mua: so sánh trong lý do gợi ý
         m.profile = X.adopter_profile(ds)
         X.save_profile(m.profile, path / "adopter_profile.json")
