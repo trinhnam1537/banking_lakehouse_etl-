@@ -98,13 +98,15 @@ Nguyên tắc:
 2. **Lý do phải trung thực với mô hình.** Lý do nêu đúng chiều SHAP, và con số hiển thị đúng bằng giá trị trong dòng đặc trưng (có test).
 3. **Không bịa bằng chứng đồ thị.** Cạnh `fin:frequentlyFollowedBy` chỉ ghi khi lift ≥ 1,1 và n ≥ 30. Với Berka, mọi lift hiện nhỏ hơn 1 (ONTOLOGY-BUILD O9), nên chưa có cạnh nào và lý do loại này chưa xuất hiện. Kết quả thí nghiệm O10 (RECSYS-V2 mục 3.4): đặc trưng đồ thị không làm mô hình chính xác hơn. Giá trị của KG đối với gợi ý nằm ở **bằng chứng và kiểm toán**, không ở độ chính xác.
 
-## 5. Trạng thái
+## 5. Trạng thái (05-12-2026)
 
-| Hạng mục | Trạng thái |
-|---|---|
-| Danh mục + luật trong ontology 1.1.0; config, portal, graph.py đọc từ `tbox.json` | Xong (05-12) |
-| Lý do có cấu trúc (`recsys/v2/explain.py`, bảng `reco_reason`) | Đang làm |
-| Gợi ý cho corebank ở tháng hiện tại | Đang làm |
-| Node `fin:Recommendation` / `fin:Reason` cho corebank trên KG, cùng uid | Đang làm |
-| Agent: `recommend` đọc lý do + trích uid, `why_not`, `product_catalog`; câu đánh giá A23–A28 | Đang làm |
-| Một bộ gợi ý duy nhất trong portal (bỏ baseline theo nhóm ở trang Khách 360) | Đang làm |
+| Hạng mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| Danh mục + luật trong ontology 1.1.0; config, portal, graph.py, agent đọc từ `tbox.json` | Xong | `tests/recsys/test_offers.py` |
+| Lý do có cấu trúc + "vì sao không" (`recsys/v2/explain.py`, `track_a_gold.reco_reason`) | Xong | `reports/corebank/explain_eval.md`: trung thực 100%, 0 lý do nhạy cảm, "vì sao không" 100% |
+| Gợi ý corebank ở tháng live, một lệnh làm mới (`recsys/v2/refresh.py`) | Xong | `reco_topk` 4.168 gợi ý / 4.534 khách, tháng 2023-01; `reports/corebank/drift.md` |
+| Khách đọc gợi ý + lý do của mình (Lake Formation lọc dòng) | Xong | `lf-check.py` 17/17 (repo hạ tầng) |
+| KG: `fin:Recommendation` / `fin:Reason` corebank, cùng uid với gold; `supportedBy` lớp sản phẩm đang giữ | Xong | test Spark `test_goi_y_corebank_cung_uid_voi_gold...`; nghiệm thu đồ thị |
+| Agent: `recommend` (lý do + triple `hasHolding` thật), `why_not`, `product_catalog`, metric `reco_by_product`; agent khách | Xong | câu A23–A28, D09 (`agent/eval/results/`) |
+| Một bộ gợi ý duy nhất trong portal (bỏ baseline theo nhóm ở Khách 360) | Xong | AppTest các trang RM, Khách 360, Chiến dịch, "Ưu đãi cho bạn" |
+| `supportedBy` cho lý do so với vùng; "vì sao không" trên KG | Chưa | RECSYS-V2 mục 12.4 |

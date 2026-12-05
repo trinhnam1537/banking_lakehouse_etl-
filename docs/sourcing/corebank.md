@@ -2,6 +2,11 @@
 
 Hệ thống core banking giả lập của ngân hàng FinGraph. Lịch sử là dữ liệu **thật đã ẩn danh** của
 Berka (ngân hàng Séc 1993–1998, dời +24 năm). Từ `SIM_EPOCH` (2023-01-01), simulator sinh giao
+
+> **Lưu ý cho hệ gợi ý (12-2026):** simulator sinh giao dịch, lương / lương hưu, lệnh định kỳ, trả nợ, khách mới (30% mở thẻ
+> classic lúc đăng ký) và đổi trạng thái thẻ / địa chỉ. Nó **không** tạo khoản vay hay thẻ mới cho khách cũ. Vì vậy
+> nhãn "mua sản phẩm" sau 2022-12 gần như toàn 0. Pre-train corebank cắt nhãn ở `LABEL_END=2022-12-01`; tháng live
+> chỉ dùng để chấm điểm và đo trôi (docs/RECSYS-V2.md mục 12).
 dịch mới mỗi ngày nghiệp vụ. Đây là nguồn trung tâm: khách hàng ở đây là chủ thẻ của luồng thẻ
 và là người vay của hệ thống cho vay.
 

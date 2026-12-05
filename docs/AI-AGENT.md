@@ -26,6 +26,46 @@ ontology ở [ONTOLOGY.md](ONTOLOGY.md); Neptune ở [NEPTUNE.md](NEPTUNE.md) v�
 
 ---
 
+## Cập nhật 05-12-2026: agent và hệ gợi ý (ranh giới: [ARCHITECTURE-ROLES.md](ARCHITECTURE-ROLES.md))
+
+Agent **không tự tính điểm và không tự bịa lý do**. Nó đọc gợi ý cùng lý do có cấu trúc mà hệ gợi ý đã tính
+(`track_a_gold.reco_topk` / `reco_reason`), lấy bằng chứng trên KG, và trích dẫn id kiểm chứng được.
+
+| Tool | Làm gì | Trích dẫn |
+|---|---|---|
+| `recommend(customer)` | `customer` = client_id hoặc uid khách. Trả gợi ý + lý do (giá trị thật, so với khách khác, luật). Với lý do "đang giữ", tra cạnh `hasHolding` thật trên KG (ngày bắt đầu giữ) | `[uid:<rec_uid>]` (= node `fin:Recommendation`), `[uid:<reason_uid>]`, `[triple:<evidence_triple_id>]` |
+| `why_not(client_id, product)` | Vì sao KHÔNG chào: đã giữ, không qua luật (giá trị hiện tại vs ngưỡng), đang chờ sau phản hồi, xác suất thấp, xếp sau | `[uid:<reason_uid>]` |
+| `product_catalog()` | Danh mục sản phẩm chào + luật đủ điều kiện, đọc từ ontology | `[metric:<cite_id>]` |
+| `metric reco_by_product` | Số khách được gợi ý theo sản phẩm / vùng / hạng / nhóm thử nghiệm | `[metric:<cite_id>]` |
+| `customer_360` | Thêm mục `recommendations` (gợi ý hiện tại, cùng bảng) | `[uid:<rec_uid>]` |
+| Agent khách `my_recommendations` | Gợi ý + lý do + "vì sao chưa có ưu đãi khác" của chính khách (Lake Formation lọc dòng) | — |
+
+RULES 12–13:
+- chỉ nêu lý do có trong kết quả tool;
+- không dùng giới tính, tuổi, vùng làm lý do;
+- câu "vì sao không" thì dùng `why_not`.
+
+Giới hạn Bedrock đã gặp: tổng số tham số nullable (union) của mọi tool strict phải ≤ 16. Bản đầu của `recommend` có hai
+tham số tuỳ chọn, nâng tổng lên 17 và bị từ chối (lỗi 400). Có test chặn tái phát.
+
+**Đánh giá câu mới** (Opus 4.6 trên Bedrock, 05-12, `agent/eval/results/20261205-162438.md`):
+
+| Câu | Nội dung | Kết quả |
+|---|---|---|
+| A23 | Sản phẩm hạng 1 cho khách 2 | Đạt |
+| A24 | Vì sao gợi ý (lý do đứng đầu) | Đạt |
+| A25 | Vì sao không chào thẻ vàng (ngưỡng + giá trị hiện tại) | Đạt |
+| A26 | Bao nhiêu khách được gợi ý vay | **Trượt**: hết 12 lượt khi tự viết SQL trên bảng gợi ý. Đã thêm metric `reco_by_product`; chạy lại sau |
+| A27 | Vùng có nhiều gợi ý vay nhất | Đạt (9 lượt `query`) |
+| A28 | Danh mục + điều kiện thẻ vàng | Đạt |
+| D09 | Khách hỏi "có ưu đãi nào cho tôi, vì sao" | Đạt |
+
+Chạy thật một câu (05-12):
+> "Nên chào Thẻ classic (xác suất ≈ 0,4%) [uid:be5e84b2…] vì khách đang dùng thanh toán định kỳ từ 05/08/2017
+> [triple:b16579…] [uid:ae141d94…]"
+
+Câu "vì sao không chào thẻ vàng" được trả lời bằng luật của ontology: cần ≥ 50.000 CZK, hiện 41.051 CZK.
+
 ## 0. Hiện trạng (08-11-2026)
 
 | Hạng mục | Trạng thái | Bằng chứng |
