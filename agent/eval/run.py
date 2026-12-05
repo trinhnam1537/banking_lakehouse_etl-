@@ -163,7 +163,27 @@ def _found(item: str, text_f: str) -> bool:
 
 def grade(q: Dict[str, Any], text: str, stop_reason: str, truth_rows: Optional[Sequence[Dict[str, Any]]]
           ) -> Dict[str, Any]:
-    """{passed: bool | None, detail, manual_check}. passed None = không chấm được (thiếu đáp án)."""
+    """{passed: bool | None, detail, manual_check}. passed None = không chấm được (thiếu đáp án).
+
+    Ràng buộc bổ sung cho MỌI kiểu chấm (rubric câu giải thích, 12-2026):
+      require_citation: [uid | triple | metric]  câu trả lời phải có ít nhất một trích dẫn mỗi loại
+      forbid_contains:  [...]                     không được chứa (vd nêu tuổi / giới tính làm lý do gợi ý)"""
+    base = _grade_core(q, text, stop_reason, truth_rows)
+    extra = []
+    for kind in q.get("require_citation", []):
+        if not re.search(rf"\[{kind}:[0-9a-f]{{32}}\]", text):
+            extra.append(f"thieu trich dan {kind}")
+    tf = fold(text)
+    extra += [f"co tu cam '{w}'" for w in q.get("forbid_contains", []) if fold(w) in tf]
+    if extra and base.get("passed") is not None:
+        base = {**base, "passed": False, "detail": f"{base['detail']}; " + "; ".join(extra)}
+    elif extra:
+        base = {**base, "detail": f"{base['detail']}; " + "; ".join(extra)}
+    return base
+
+
+def _grade_core(q: Dict[str, Any], text: str, stop_reason: str, truth_rows: Optional[Sequence[Dict[str, Any]]]
+                ) -> Dict[str, Any]:
     kind = q.get("grade")
     tf = fold(text)
     if kind == "refuse":

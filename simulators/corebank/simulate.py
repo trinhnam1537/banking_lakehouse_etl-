@@ -19,6 +19,8 @@ Mỗi ngày, các hành vi bám theo mẫu của chính Berka (mã tiếng Séc 
   cuối tháng          lãi UROK (dư dương), phí SLUZBY, lãi phạt SANKC. UROK (dư âm)
   rải rác             khách mới (client + account + disp OWNER, có thể kèm thẻ),
                       đổi điện thoại/địa chỉ, khoá thẻ  -> các bảng có updated_at thay đổi
+  mỗi ngày            khách hiện hữu MUA vay / thẻ theo xu hướng ẩn + hiệu ứng khi được hệ gợi ý chào
+                      (simulators/corebank/purchase.py; tắt bằng SIM_PURCHASES=0)
 
 Mọi thứ đi qua UPDATE/INSERT thường nên trigger updated_at chạy đúng như hệ thống
 thật — tầng sourcing CDC1 bắt được mà không biết đây là dữ liệu giả lập.
@@ -30,6 +32,7 @@ import argparse
 import calendar
 import datetime as dt
 import math
+import os
 import random
 import sys
 import time
@@ -58,6 +61,11 @@ class Bank:
         self.cur = conn.cursor()
         self.rng = random.Random(seed)
         self._load()
+        self.purchases = None
+        if os.environ.get("SIM_PURCHASES", "1") != "0":
+            from .purchase import Purchases
+
+            self.purchases = Purchases(self)
 
     def _load(self) -> None:
         c = self.cur
@@ -127,7 +135,7 @@ class Bank:
                     book(acc_id, "VYDAJ", "VYBER", round(-a["bal"] * 0.02, 2) or 0.01, "SANKC. UROK")
                 book(acc_id, "VYDAJ", "VYBER", 14.6, "SLUZBY")
 
-        stats = {"trans": 0, "orders": 0, "loan_payments": 0, "new_clients": 0, "profile_updates": 0}
+        stats = {"trans": 0, "orders": 0, "loan_payments": 0, "purchases": 0, "new_clients": 0, "profile_updates": 0}
         c = self.cur
         if d.day == 15:
             c.execute("SELECT order_id, account_id, bank_to, account_to, amount::float, k_symbol "
@@ -164,6 +172,7 @@ class Bank:
                                  WHERE a.account_id = v.id""",
                            [(i, self.acc[i]["bal"]) for i in touched], page_size=5000)
         stats["trans"] = len(rows)
+        stats["purchases"] = self.purchases.day(d) if self.purchases else 0
         stats["new_clients"] = self._new_clients(d)
         stats["profile_updates"] = self._profile_updates(d)
         self.conn.commit()

@@ -79,6 +79,9 @@ def test_ly_do_hanh_vi_trung_thuc_dau_va_gia_tri(served):
     # Phần còn lại là khi CHÍNH mô hình dựa vào nó (>= 10% tổng SHAP dương): giữ, vì lý do phải trung thực với mô hình.
     noise = beh[beh.feature == "cash_wd_cnt_3m"]
     assert len(noise) < 0.2 * len(beh)
+    # mỗi gợi ý không nêu hai lý do cùng một nhóm đặc trưng (vd hai biến thể số dư)
+    fam = beh.assign(f=beh.feature.map(lambda x: X.FAMILY.get(x, x)))
+    assert not fam.duplicated(["rec_uid", "f"]).any()
 
 
 def test_vi_sao_khong_va_luat(served):
