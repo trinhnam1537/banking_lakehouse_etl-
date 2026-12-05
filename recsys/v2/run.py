@@ -297,8 +297,9 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
         rank_by = None if v == "treatment" else np.tile(pop, (len(dv), 1))
         parts.append(SV.recommend(ds, dv, m, k=k, events=ev, variant=v, rank_by=rank_by,
                                   policy_reason="sản phẩm được nhiều khách chọn nhất"))
+    # tách bảng lý do khỏi attrs TRƯỚC concat: pandas so sánh attrs giữa các frame (DataFrame trong attrs -> lỗi)
+    reasons = pd.concat([p.attrs.pop("reasons", pd.DataFrame()) for p in parts], ignore_index=True)
     out = pd.concat(parts, ignore_index=True)
-    reasons = pd.concat([p.attrs.get("reasons", pd.DataFrame()) for p in parts], ignore_index=True)
     if ds.domain.name == "berka":   # bảng reco_topk_berka đã có quyền LF: giữ nguyên schema cũ (INSERT SELECT *)
         out = out[LEGACY_TOPK_COLS]
     else:

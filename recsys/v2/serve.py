@@ -164,7 +164,8 @@ def recommend(ds: Dataset, d: pd.DataFrame, model: Ranker, k: int = 3, events: I
                          "product_uid": _prod_uid(prod.iri), "headline_vi": head,
                          "sensitive_share": float(sens[i]) if r == 0 else None})
     out = pd.DataFrame(rows)
-    out.attrs["reasons"] = reasons_df
+    if explain:
+        out.attrs["reasons"] = reasons_df
     out.attrs["filtered"] = {"not_eligible": int((~elig).sum()), "rule": int((elig & ~rules).sum()),
                              "suppressed": int((elig & rules & blocked).sum()),
                              "below_min_p": int((elig & rules & ~blocked & (P < dom.min_p_show)).sum())}
@@ -232,5 +233,7 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
 
 def save_local(df: pd.DataFrame, out: pathlib.Path) -> pathlib.Path:
     out.parent.mkdir(parents=True, exist_ok=True)
+    df = df.copy()
+    df.attrs = {}          # attrs (bảng lý do, bộ đếm lọc) không ghi vào metadata parquet
     df.to_parquet(out, index=False)
     return out

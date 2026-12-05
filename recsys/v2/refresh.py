@@ -1,0 +1,128 @@
+"""Làm mới gợi ý corebank bằng MỘT lệnh (docs/RECSYS-V2.md mục 11):
+
+    python -m recsys.v2.refresh                 # chấm tháng live mới nhất + publish + báo cáo trôi
+    python -m recsys.v2.refresh --gold          # chạy Glue gold.corebank_uc2 trước (lấy tháng live mới từ silver)
+    python -m recsys.v2.refresh --retrain       # + pre-train + huấn luyện lại + đánh giá offline
+    python -m recsys.v2.refresh --no-publish    # chỉ chấm và báo cáo, không ghi lake
+
+Các bước:
+  1. (--gold / --retrain) Glue gold.corebank_uc2 [+ pretrain.uc2_next_product_corebank], persona TerraformAdmin
+     (profile fingraph-mcp; cần assume-all.ps1). `--release <sha>` ghim bản code cho riêng lần chạy (mặc định: con
+     trỏ SSM của môi trường, tức code đã merge main).
+  2. (--retrain) huấn luyện + đánh giá offline (recsys.v2.run all).
+  3. Chấm tháng live (gold corebank_client_month, max(month)) + lý do (recsys/v2/explain.py).
+  4. Publish track_a_gold.reco_topk / reco_reason / reco_score (persona analyst).
+  5. Báo cáo trôi: PSI phân phối điểm và đặc trưng chính, lịch sử (tập test 2022) -> tháng live.
+     reports/corebank/drift.md. PSI > 0,25 = trôi đáng kể: xem xét huấn luyện lại.
+
+Nhãn: simulator không tạo vay / thẻ mới cho khách cũ, nên không có nhãn ở tháng live. Huấn luyện / đánh giá luôn trên
+lịch sử tới 2022-12; tháng live chỉ để chấm điểm và đo trôi.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+
+import lightgbm  # noqa: F401  (import trước numpy/pandas trên Windows)
+import numpy as np
+
+from . import evaluate as EV
+from .data import load, matrices, serving_frame
+from .model import Ranker
+from .run import REGISTRY, REPORTS
+
+DRIFT_FEATURES = ("avg_balance_3m", "inflow_3m", "outflow_3m", "cash_wd_cnt_3m", "tenure_months", "n_products")
+
+
+def run_glue(transform: str, job: str, release: str = "", profile: str = "fingraph-mcp", log=print) -> str:
+    import boto3
+
+    glue = boto3.Session(profile_name=profile, region_name="ap-southeast-1").client("glue")
+    args = {"--TRANSFORM": transform}
+    if release:
+        args["--ETL_RELEASE"] = release
+    rid = glue.start_job_run(JobName=job, Arguments=args)["JobRunId"]
+    log(f"  glue {job} {transform}: {rid}")
+    while True:
+        r = glue.get_job_run(JobName=job, RunId=rid)["JobRun"]
+        if r["JobRunState"] not in ("STARTING", "RUNNING", "WAITING", "STOPPING"):
+            break
+        time.sleep(20)
+    if r["JobRunState"] != "SUCCEEDED":
+        raise RuntimeError(f"{transform}: {r['JobRunState']} {r.get('ErrorMessage', '')[:300]}")
+    log(f"  glue {transform}: SUCCEEDED sau {r.get('ExecutionTime')} s")
+    return rid
+
+
+def drift_report(log=print) -> dict:
+    """PSI lịch sử (test 2022) -> tháng live: điểm mô hình theo sản phẩm và vài đặc trưng hành vi."""
+    m = Ranker.load(REGISTRY, "corebank")
+    hist = load("corebank")
+    te = hist.split("test")
+    live = serving_frame("corebank", region_categories=m.meta.get("region_categories"))
+    d = live.df
+    P_h, P_l = m.predict(hist, te), m.predict(live, d)
+    _, E_h = matrices(hist, te)
+    _, E_l = matrices(live, d)
+    res = {"model_version": m.meta.get("version"), "live_month": str(d["month"].max()), "live_clients": int(len(d)),
+           "hist_months": [str(te["month"].min()), str(te["month"].max())], "score_psi": {}, "feature_psi": {},
+           "score_mean": {}}
+    for j, c in enumerate(live.domain.codes):
+        a, b = P_h[E_h[:, j], j], P_l[E_l[:, j], j]
+        if len(a) > 50 and len(b) > 50:
+            res["score_psi"][c] = EV.psi(a, b)
+            res["score_mean"][c] = {"hist": float(a.mean()), "live": float(b.mean())}
+    for f in DRIFT_FEATURES:
+        a, b = te[f].dropna().to_numpy(float), d[f].dropna().to_numpy(float)
+        if len(a) > 50 and len(b) > 50:
+            res["feature_psi"][f] = EV.psi(a, b)
+    out = REPORTS / "corebank"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "drift.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
+    flag = lambda v: "trôi đáng kể" if v > 0.25 else ("theo dõi" if v > 0.1 else "ổn định")  # noqa: E731
+    L = [f"# Trôi dữ liệu corebank: lịch sử -> tháng live ({time.strftime('%Y-%m-%d')})", "",
+         f"Mô hình `{res['model_version']}`; lịch sử = tập test {res['hist_months'][0]} .. {res['hist_months'][1]}; "
+         f"tháng live {res['live_month']} ({res['live_clients']:,} khách). Sinh bởi `python -m recsys.v2.refresh`.", "",
+         "Tháng live do simulator sinh (từ 2023-01): không có nhãn mua, nên không đo được độ chính xác ở đây; PSI cho biết "
+         "phân phối đầu vào và điểm có còn giống lúc đánh giá không.", "",
+         "| Sản phẩm | Điểm TB lịch sử | Điểm TB live | PSI điểm | Đánh giá |", "|---|---:|---:|---:|---|"]
+    for c, v in res["score_psi"].items():
+        s = res["score_mean"][c]
+        L.append(f"| {c} | {s['hist']:.4f} | {s['live']:.4f} | {v:.3f} | {flag(v)} |")
+    L += ["", "| Đặc trưng | PSI | Đánh giá |", "|---|---:|---|"]
+    L += [f"| `{f}` | {v:.3f} | {flag(v)} |" for f, v in res["feature_psi"].items()]
+    (out / "drift.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    log(f"  trôi: điểm {', '.join(f'{c} {v:.2f}' for c, v in res['score_psi'].items())} -> {out / 'drift.md'}")
+    return res
+
+
+def main(argv=None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description="Lam moi goi y corebank: [gold] [retrain] score publish drift")
+    ap.add_argument("--gold", action="store_true", help="chay Glue gold.corebank_uc2 truoc")
+    ap.add_argument("--retrain", action="store_true", help="+ pretrain + huan luyen lai + danh gia")
+    ap.add_argument("--release", default="", help="sha ban code cho Glue (mac dinh: con tro SSM)")
+    ap.add_argument("--no-publish", action="store_true")
+    a = ap.parse_args(argv)
+    from . import run as RUN
+
+    t0 = time.time()
+    if a.gold or a.retrain:
+        run_glue("gold.corebank_uc2", "fingraph-dev-gold-spark", a.release)
+    if a.retrain:
+        run_glue("pretrain.uc2_next_product_corebank", "fingraph-dev-pretrain-spark", a.release)
+        RUN.main(["all", "--domain", "corebank"])
+    else:
+        RUN.main(["score", "--domain", "corebank"])
+    if not a.no_publish:
+        RUN.main(["publish", "--domain", "corebank"])
+    drift_report()
+    print(f"refresh xong [{time.time() - t0:.0f}s]")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
