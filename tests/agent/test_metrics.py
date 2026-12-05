@@ -133,7 +133,7 @@ def test_tool_recommend_doc_ly_do_co_cau_truc_va_bang_chung_do_thi(cat):
     """recommend: gợi ý + lý do từ bảng chung, trích uid (= node trên KG), lý do 'đang giữ' kèm triple_id cạnh hasHolding."""
     be = RecoBackend()
     tools = Tools(be, cat=cat)
-    out = tools.call("recommend", {"client_id": "2", "uid": None})
+    out = tools.call("recommend", {"customer": "2"})
     assert any("client_id = '2'" in q and "reco_topk" in q and "domain = 'corebank'" in q for q in be.sql)
     rec = out["rows"][0]
     assert rec["rec_uid"] == be.REC and rec["reasons"][0]["reason_uid"] == be.RSN
@@ -143,8 +143,15 @@ def test_tool_recommend_doc_ly_do_co_cau_truc_va_bang_chung_do_thi(cat):
            f"[uid:{be.RSN}] [triple:{be.TRIPLE}]")
     assert G.check(ans, tools.seen_ids).ok
     assert not G.check("Nên chào Thẻ vàng (5%) [uid:" + "9" * 32 + "]", tools.seen_ids).ok   # id bịa bị chặn
-    assert tools.call("recommend", {"client_id": "2' OR '1'='1", "uid": None}).get("_is_error")
-    assert tools.call("recommend", {"client_id": None, "uid": None}).get("_is_error")
+    assert tools.call("recommend", {"customer": "2' OR '1'='1"}).get("_is_error")
+    assert tools.call("recommend", {"customer": ""}).get("_is_error")
+
+
+def test_tong_tham_so_union_cua_tool_strict_trong_gioi_han_bedrock():
+    """Bedrock từ chối schema có > 16 tham số union (nullable) trên mọi tool strict (đo 12-05: 17 -> 400)."""
+    n = sum(1 for t in TOOL_SPECS for v in t["input_schema"]["properties"].values()
+            if isinstance(v.get("type"), list) or "anyOf" in v)
+    assert n <= 16, n
 
 
 def test_tool_why_not_va_danh_muc_tu_ontology(cat):

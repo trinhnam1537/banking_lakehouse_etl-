@@ -349,10 +349,11 @@ TOOL_SPECS: List[Dict[str, Any]] = [
      "description": "Goi y san pham tiep theo cho MOT khach (he goi y v2, khach core banking o thang moi nhat): hang, "
                     "san pham, xac suat da hieu chinh, tieu de, LY DO CO CAU TRUC (gia tri that, so voi khach khac, "
                     "san pham dang giu kem triple_id tren do thi, luat du dieu kien), loi chao, nhom thu nghiem, phien "
-                    "ban model. Truyen client_id (so, vd Khach 2 -> 2) HOAC uid khach. Trich [uid:<rec_uid>] cho goi y "
+                    "ban model. customer = client_id (so, vd Khach 2 -> '2') HOAC uid khach (32 hex). Trich [uid:<rec_uid>] cho goi y "
                     "va [uid:<reason_uid>] / [triple:<evidence_triple_id>] cho tung ly do. Chi neu ly do co trong ket "
                     "qua. Khong co dong = khong co goi y phu hop -> dung why_not de giai thich.",
-     "input_schema": _obj({"client_id": _NS, "uid": _NS}, ["client_id", "uid"])},
+     # MỘT tham số bắt buộc (không nullable): Bedrock giới hạn tổng số tham số union của mọi tool strict (<= 16)
+     "input_schema": _obj({"customer": _S}, ["customer"])},
     {"name": "why_not", "strict": True,
      "description": "Vi sao KHONG chao san pham X cho khach: khach da giu, khong qua luat du dieu kien (kem gia tri "
                     "hien tai va nguong), dang trong thoi gian cho sau phan hoi, hoac kha nang qua thap. Neu X DA duoc "
@@ -442,11 +443,12 @@ class Tools:
 
     def _client_id(self, a: Dict[str, Any]) -> str:
         """client_id trực tiếp, hoặc tra từ uid khách (Berka hay corebank: cùng client_id, nối bằng fin:sameAs)."""
-        if a.get("client_id"):
-            return _cid(a["client_id"])
-        if not a.get("uid"):
-            raise ToolError("can client_id hoac uid")
-        ent = self._rows(sql_entity(a["uid"]))
+        v = str(a.get("customer") or "").strip()
+        if not v:
+            raise ToolError("can customer = client_id hoac uid khach")
+        if not UID.match(v):
+            return _cid(v)
+        ent = self._rows(sql_entity(v))
         nk = str(ent[0].get("natural_key") or "") if ent else ""
         if not ent or ent[0].get("class_iri") != "fin:Customer" or not nk.startswith("client_id="):
             raise ToolError("uid khong phai khach hang co client_id")
