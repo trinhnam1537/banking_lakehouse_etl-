@@ -776,3 +776,44 @@ Vòng chạy bằng persona data engineer, không cần TerraformAdmin.
   do chính lời chào gây ra.
 - **Thăng hạng:** chỉ khi cận dưới CI 95% của chênh lệch MAP@3 > 0.
 - **`Ranker.save` không còn tự ghi CHAMPION.**
+
+**Kết quả vòng hằng tháng (12-06, 7 lần chào 2023-02 → 2023-09, simulator tới 2023-10-01).**
+
+Vòng phản hồi (`online_loop_first.md`, `online_loop_all.md`):
+
+| Cách đo | Hạng 1 (thật 2,50) | Hạng 2 (thật 1,90) | Hạng 3 (thật 1,60) | A/B v2 so với độ phổ biến |
+|---|---|---|---|---|
+| **Lần chào đầu tiên của mỗi khách** (đúng thiết kế) | 2,02 [1,38; 3,71] | 2,87 [1,33; 11,8] | không ước lượng được (holdout 41 cặp, 0 lượt mua) | 10,1% / 9,5%, p = 0,49 |
+| Gộp 7 tháng (khách × tháng, CI theo khách thật) | 1,97 [1,53; 2,64] | 1,45 [1,08; 2,12] | **9,50 [3,28; 22,1]: lệch** | 7,21% / 6,57%, CI cụm [−0,001; +0,014] |
+
+**Bài học phương pháp.** Gộp nhiều tháng tăng cỡ mẫu nhưng mắc **thiên lệch chọn mẫu động**:
+- khách holdout không được chào nên không mua, và cặp có xu hướng thấp của họ lặp lại mỗi tháng;
+- danh sách của khách được chào thì thay đổi sau mỗi lần mua.
+
+Hạng 1–2 có đủ lượt mua nên vẫn đúng; hạng 3 (2 lượt mua ở holdout) lệch hẳn. Cách đo đúng là theo lần chào đầu tiên,
+hoặc gộp có điều chỉnh mang sang. Bootstrap phải lấy cụm theo khách thật: các tháng của cùng khách không độc lập.
+
+**Huấn luyện lại có kiểm soát** (`retrain.md`):
+
+| Thiết lập | Giá trị |
+|---|---|
+| Mốc chia tập | LABEL_END 2023-09; train < 2022-07 ≤ valid < 2023-01 ≤ test (6 tháng live 2023-01 → 06) |
+| Cặp đã được chào bị bỏ | 43.899 |
+
+| Mô hình | Hit@1 | MAP@3 |
+|---|---:|---:|
+| Champion `v2-20261205-1600` | 0,663 | 0,810 |
+| Challenger `v2-20261206-0323` | 0,664 | 0,813 |
+| Độ phổ biến | 0,629 | 0,790 |
+
+- **Chênh MAP@3 = +0,003, CI [−0,003; +0,009], nên giữ champion.** Cổng thăng hạng hoạt động đúng: không thay mô hình
+  khi không có bằng chứng.
+- **Trình bày đây là bằng chứng pipeline MLOps chạy được** (phát hiện trôi → gom nhãn → challenger → cổng), không phải
+  bằng chứng mô hình tốt lên.
+- **Trôi do simulator sinh hành vi khác lịch sử, không phải thị trường thay đổi.** Hàm mua ẩn của simulator chỉ phụ thuộc
+  vài biến, nên mọi mô hình chỉ hơn độ phổ biến chút ít trên tháng live.
+
+**Sự cố vận hành trong lúc chạy (đã sửa):**
+- `INSERT ... SELECT *` ghép sai cột khi thứ tự cột đổi;
+- hàm chờ silver coi lần chạy trùng bị khoá (`JobLocked`) và bảng CDC không có dòng mới là lỗi;
+- credential persona sống 1 giờ, phải làm mới giữa các vòng.
