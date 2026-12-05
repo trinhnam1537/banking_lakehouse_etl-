@@ -50,6 +50,21 @@ CREATE TABLE IF NOT EXISTS core.sim_purchase (
 )"""
 
 
+def _bucket_from_env(env_file: str = "/opt/fingraph/.env") -> Optional[str]:
+    """S3_BUCKET từ môi trường; trên EC2 script systemd chỉ `source` .env (không export) nên đọc thẳng file.
+    Sửa ở đây thay vì sửa user_data: máy Kafka có user_data_replace_on_change, đổi script = dựng lại máy (mất DB)."""
+    if os.environ.get("S3_BUCKET"):
+        return os.environ["S3_BUCKET"]
+    try:
+        for line in open(env_file, encoding="utf-8"):
+            k, _, v = line.strip().partition("=")
+            if k == "S3_BUCKET" and v:
+                return v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return None
+
+
 def load_offers(bucket: Optional[str] = None, key: str = "track-a/gold/_exports/reco_offers/corebank/latest.json",
                 path: Optional[str] = None) -> dict:
     """Danh sách chào hiện hành do hệ gợi ý xuất (recsys/v2/serve.export_offers). Không có thì {} (không ai được chào)."""
@@ -59,7 +74,7 @@ def load_offers(bucket: Optional[str] = None, key: str = "track-a/gold/_exports/
         else:
             import boto3
 
-            raw = boto3.client("s3").get_object(Bucket=bucket or os.environ["S3_BUCKET"], Key=key)["Body"].read()
+            raw = boto3.client("s3").get_object(Bucket=bucket or _bucket_from_env() or os.environ["S3_BUCKET"], Key=key)["Body"].read()
         doc = json.loads(raw)
     except Exception as e:  # noqa: BLE001  (thiếu file / chưa có quyền: chạy như không có lời chào)
         print(f"  purchase: khong doc duoc danh sach chao ({str(e)[:120]}) -> chay khong co hieu ung chao")

@@ -102,3 +102,14 @@ def test_loi_chao_chi_hieu_luc_trong_cua_so(tmp_path):
     assert o["offers"][("7", "loan")] == ("control", 1)
     assert o["start"] == dt.date(2023, 1, 1) and o["end"] == dt.date(2023, 3, 2)
     assert PU.load_offers(path=str(tmp_path / "khong_co.json")) == {}
+
+
+def test_bucket_doc_tu_file_env_khi_bien_chua_export(tmp_path, monkeypatch):
+    from simulators.corebank import purchase as P
+
+    monkeypatch.delenv("S3_BUCKET", raising=False)
+    f = tmp_path / ".env"
+    f.write_text("AWS_REGION=ap-southeast-1\nS3_BUCKET=my-bucket\n", encoding="utf-8")
+    assert P._bucket_from_env(str(f)) == "my-bucket"
+    monkeypatch.setenv("S3_BUCKET", "env-bucket")
+    assert P._bucket_from_env(str(f)) == "env-bucket"
