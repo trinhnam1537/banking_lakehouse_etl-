@@ -1,13 +1,20 @@
-"""Cấu hình nghiệp vụ của hệ gợi ý v2: sản phẩm, giá trị, chi phí liên hệ, luật đủ điều kiện, chính sách liên hệ.
+"""Cấu hình nghiệp vụ của hệ gợi ý v2: chi phí liên hệ, chính sách liên hệ, và miền dữ liệu.
 
-Giá trị và chi phí là GIẢ ĐỊNH để tính chỉ số kinh doanh (ROI chiến dịch, giá trị kỳ vọng khi xếp hạng). Đổi ở đây là
-đổi cả báo cáo lẫn thứ tự gợi ý; ghi rõ trong docs/RECSYS-V2.md mục 5 rằng đây là tham số, không phải số đo.
+DANH MỤC SẢN PHẨM CHÀO (mã, nhãn, lớp ontology, giá trị giả định, lời chào) và LUẬT ĐỦ ĐIỀU KIỆN không còn viết ở
+đây: chúng nằm trong ontology (`ontology/fingraph.ttl`, annotation fin:offerCode / fin:assumedValue / fin:pitch và cá
+thể fin:EligibilityRule), biên dịch vào `transforms/onto/tbox.json["offers"]`. Một nguồn duy nhất cho hệ gợi ý, portal,
+agent và mapping đồ thị (docs/ARCHITECTURE-ROLES.md). Đổi danh mục = sửa TTL + `python -m transforms.onto.tbox`.
+
+Giá trị và chi phí là GIẢ ĐỊNH để tính chỉ số kinh doanh (ROI chiến dịch, giá trị kỳ vọng khi xếp hạng), không phải
+số đo (docs/RECSYS-V2.md mục 5).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Callable, Dict, List, Tuple
+
+from transforms.onto import tbox as T
 
 
 @dataclass(frozen=True)
@@ -29,6 +36,7 @@ class Domain:
     min_p_show: float = 0.002           # dưới ngưỡng này không gợi ý (gợi ý tồi làm mất niềm tin)
     cooldown_days: Dict[str, int] = field(default_factory=lambda: {"dismiss": 60, "accept": 180, "impression": 0})
     max_contacts_per_month: int = 2     # chính sách liên hệ: tối đa số lần chào một khách / tháng
+    rules: Tuple["Rule", ...] = ()      # luật đủ điều kiện (từ ontology), áp SAU mô hình
 
     @property
     def codes(self) -> List[str]:
@@ -50,29 +58,46 @@ MBD = Domain(
               Product("4", "Sản phẩm ẩn danh 4", "fin:AnonymousProduct_4", 100.0)],
     label_prefix="t", currency="USD (giả định)", contact_cost=2.0, min_p_show=0.001)
 
-# Berka: chỉ gợi ý vay và thẻ. household (SIPO) và insurance có nhãn lệch do giai đoạn mở tài khoản (docs/RECSYS.md
-# mục 4.3): 70% "mua" household trong 3 tháng đầu là thao tác mở tài khoản, không phải quyết định mua.
-BERKA = Domain(
-    name="berka",
-    products=[Product("loan", "Khoản vay", "fin:Loan", 6000.0,
-                      "Khách có dòng tiền vào ổn định; giới thiệu hạn mức vay tiêu dùng, kỳ hạn linh hoạt."),
-              Product("card_classic", "Thẻ classic", "fin:ClassicCard", 1500.0,
-                      "Khách rút tiền mặt thường xuyên; thẻ giúp thanh toán không tiền mặt, miễn phí năm đầu."),
-              Product("card_junior", "Thẻ junior", "fin:JuniorCard", 800.0,
-                      "Thẻ phụ cho con: kiểm soát chi tiêu, gắn với tài khoản của khách."),
-              Product("card_gold", "Thẻ vàng", "fin:GoldCard", 4000.0,
-                      "Số dư cao và ổn định; quyền lợi hạng vàng, hạn mức lớn.")],
-    label_prefix="y_", currency="CZK", contact_cost=60.0, min_p_show=0.003)
+@dataclass(frozen=True)
+class Rule:
+    """Luật đủ điều kiện từ ontology (cá thể fin:EligibilityRule): `feature` phải nằm trong [min, max]."""
+    id: str             # IRI cá thể, vd fin:rule_gold_min_balance
+    code: str           # mã sản phẩm áp dụng
+    feature: str
+    min: float = None
+    max: float = None
+    text_vi: str = ""
 
-DOMAINS = {"mbd": MBD, "berka": BERKA}
+    def passes(self, value) -> bool:
+        # Thiếu giá trị = 0, giữ đúng hành vi luật trước 1.1.0 (`r.get(f) or 0`): đặc trưng là số đếm / số dư,
+        # thiếu nghĩa là không phát sinh. Tuổi thiếu -> 0 -> trượt khoảng tuổi, như cũ.
+        if value is None or (isinstance(value, float) and value != value):
+            value = 0.0
+        return T.eligible({"min": self.min, "max": self.max}, value)
 
-# Luật đủ điều kiện Berka (áp SAU mô hình, trước khi xếp hạng): (mã sản phẩm, mô tả, hàm trên dòng đặc trưng)
-GOLD_MIN_AVG_BALANCE_3M = 50000.0
-BERKA_RULES = [
-    ("card_gold", f"số dư bình quân 3 tháng >= {GOLD_MIN_AVG_BALANCE_3M:,.0f} CZK",
-     lambda r: (r.get("avg_balance_3m") or 0) >= GOLD_MIN_AVG_BALANCE_3M),
-    ("loan", "không thấu chi trong 3 tháng gần nhất",
-     lambda r: (r.get("overdraft_3m") or 0) == 0),
-    ("card_junior", "khách từ 25 đến 60 tuổi (giả định có con nhỏ)",
-     lambda r: 25 <= (r.get("age") or 0) <= 60),
-]
+    @property
+    def fn(self) -> Callable[[dict], bool]:
+        return lambda r: self.passes(r.get(self.feature))
+
+
+def offer_products(tbox=None) -> List[Product]:
+    """Danh mục sản phẩm chào theo thứ tự fin:offerRank (= chỉ số `product` của model)."""
+    return [Product(o["code"], o["label_vi"], o["iri"], o["value"], o["pitch_vi"]) for o in T.offers(tbox)]
+
+
+def offer_rules(tbox=None) -> Tuple[Rule, ...]:
+    return tuple(Rule(r["id"], o["code"], r["feature"], r["min"], r["max"], r["text_vi"])
+                 for o in T.offers(tbox) for r in o["rules"])
+
+
+# Berka và corebank (Berka dời +24 năm + simulator) dùng CÙNG danh mục từ ontology: chỉ gợi ý vay và thẻ. household
+# (SIPO) và insurance có nhãn lệch do giai đoạn mở tài khoản (docs/RECSYS.md mục 4.3), nên không có fin:offerCode.
+BERKA = Domain(name="berka", products=offer_products(), label_prefix="y_", currency="CZK", contact_cost=60.0,
+               min_p_show=0.003, rules=offer_rules())
+COREBANK = Domain(name="corebank", products=offer_products(), label_prefix="y_", currency="CZK", contact_cost=60.0,
+                  min_p_show=0.003, rules=offer_rules())
+
+DOMAINS = {"mbd": MBD, "berka": BERKA, "corebank": COREBANK}
+
+# Tương thích ngược: (mã, mô tả, hàm) như trước 1.1.0
+BERKA_RULES = [(r.code, r.text_vi, r.fn) for r in BERKA.rules]

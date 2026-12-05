@@ -1,7 +1,7 @@
 """Tầng phục vụ của hệ gợi ý v2: từ xác suất mô hình -> danh sách gợi ý người dùng cuối đọc được.
 
 Bốn bước sau mô hình (docs/RECSYS-V2.md mục 7):
-  1. Đủ điều kiện: bỏ sản phẩm khách đang giữ (đã có trong dữ liệu) + luật nghiệp vụ (config.BERKA_RULES).
+  1. Đủ điều kiện: bỏ sản phẩm khách đang giữ (đã có trong dữ liệu) + luật đủ điều kiện từ ontology (domain.rules, fin:EligibilityRule).
   2. Chính sách liên hệ: không chào lại sản phẩm khách vừa bỏ qua (cool-down) hoặc vừa nhận; đọc từ nhật ký sự kiện.
   3. Xếp hạng theo GIÁ TRỊ KỲ VỌNG = p_cal x giá trị sản phẩm; bỏ gợi ý có p_cal < min_p_show ("không gợi ý còn hơn
      gợi ý tồi").
@@ -19,7 +19,7 @@ from typing import Dict, Iterable, List, Optional
 import numpy as np
 import pandas as pd
 
-from .config import BERKA_RULES, Domain
+from .config import Domain
 from .data import Dataset
 from .model import Ranker
 
@@ -57,14 +57,20 @@ def reason_text(name: str) -> str:
 
 
 def rule_mask(ds: Dataset, d: pd.DataFrame) -> np.ndarray:
-    """(n, K) True = qua luật nghiệp vụ. Miền không có luật thì toàn True."""
+    """(n, K) True = qua MỌI luật đủ điều kiện của sản phẩm (luật lấy từ ontology qua domain.rules). Miền không có
+    luật thì toàn True. Thiếu giá trị = 0 (như Rule.passes)."""
     M = np.ones((len(d), len(ds.domain.codes)), bool)
-    if ds.domain.name != "berka":
-        return M
-    recs = d.to_dict("records")
-    for code, _, fn in BERKA_RULES:
-        j = ds.domain.codes.index(code)
-        M[:, j] = [bool(fn(r)) for r in recs]
+    for r in ds.domain.rules:
+        if r.code not in ds.domain.codes:
+            continue
+        v = pd.to_numeric(d[r.feature], errors="coerce").fillna(0.0).to_numpy(float) if r.feature in d \
+            else np.zeros(len(d))
+        ok = np.ones(len(d), bool)
+        if r.min is not None:
+            ok &= v >= r.min
+        if r.max is not None:
+            ok &= v <= r.max
+        M[:, ds.domain.codes.index(r.code)] &= ok
     return M
 
 

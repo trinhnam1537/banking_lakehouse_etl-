@@ -312,6 +312,20 @@
   },
   {
    "close_match": [],
+   "competency_questions": [
+    "CQ4"
+   ],
+   "definition": "Luat nghiep vu ap SAU model: khach chi duoc chao san pham khi dac trung nam trong [min, max]. Ca the cua lop nay la nguon cua luat trong he goi y.",
+   "iri": "fin:EligibilityRule",
+   "label_en": "Eligibility rule",
+   "label_vi": "Luật đủ điều kiện",
+   "materialized_in": [],
+   "notations": [],
+   "parents": [],
+   "source_datasets": []
+  },
+  {
+   "close_match": [],
    "competency_questions": [],
    "definition": "Chung chi quy.",
    "iri": "fin:Fund",
@@ -730,6 +744,20 @@
    "competency_questions": [
     "CQ4"
    ],
+   "definition": "Mot ly do co cau truc cua goi y (hanh vi, san pham dang giu, so voi vung, qua / bi chan boi luat): gia tri that, so sanh, va bang chung tren do thi.",
+   "iri": "fin:Reason",
+   "label_en": "Recommendation reason",
+   "label_vi": "Lý do gợi ý",
+   "materialized_in": [],
+   "notations": [],
+   "parents": [],
+   "source_datasets": []
+  },
+  {
+   "close_match": [],
+   "competency_questions": [
+    "CQ4"
+   ],
    "definition": "Diem model goi y mot san pham cho mot khach, kem phien ban model va thoi diem cham.",
    "iri": "fin:Recommendation",
    "label_en": "Recommendation",
@@ -942,6 +970,88 @@
    "scheme": "fin:typologyScheme"
   }
  ],
+ "offers": [
+  {
+   "code": "loan",
+   "iri": "fin:Loan",
+   "label_vi": "Khoản vay",
+   "notations": [
+    "berka:loan",
+    "corebank:loan",
+    "santander:ind_pres_fin_ult1"
+   ],
+   "pitch_vi": "Khách có dòng tiền vào ổn định; giới thiệu hạn mức vay tiêu dùng, kỳ hạn linh hoạt.",
+   "rank": 1,
+   "rules": [
+    {
+     "feature": "overdraft_3m",
+     "id": "fin:rule_loan_no_overdraft",
+     "label_vi": "Vay: không thấu chi",
+     "max": 0.0,
+     "min": null,
+     "text_vi": "không thấu chi trong 3 tháng gần nhất"
+    }
+   ],
+   "value": 6000.0
+  },
+  {
+   "code": "card_classic",
+   "iri": "fin:ClassicCard",
+   "label_vi": "Thẻ classic",
+   "notations": [
+    "berka:card_type=classic",
+    "corebank:card_type=classic"
+   ],
+   "pitch_vi": "Khách rút tiền mặt thường xuyên; thẻ giúp thanh toán không tiền mặt, miễn phí năm đầu.",
+   "rank": 2,
+   "rules": [],
+   "value": 1500.0
+  },
+  {
+   "code": "card_junior",
+   "iri": "fin:JuniorCard",
+   "label_vi": "Thẻ junior",
+   "notations": [
+    "berka:card_type=junior",
+    "corebank:card_type=junior"
+   ],
+   "pitch_vi": "Thẻ phụ cho con: kiểm soát chi tiêu, gắn với tài khoản của khách.",
+   "rank": 3,
+   "rules": [
+    {
+     "feature": "age",
+     "id": "fin:rule_junior_age",
+     "label_vi": "Thẻ junior: độ tuổi",
+     "max": 60.0,
+     "min": 25.0,
+     "text_vi": "khách từ 25 đến 60 tuổi (giả định có con nhỏ)"
+    }
+   ],
+   "value": 800.0
+  },
+  {
+   "code": "card_gold",
+   "iri": "fin:GoldCard",
+   "label_vi": "Thẻ vàng",
+   "notations": [
+    "berka:card_type=gold",
+    "corebank:card_type=gold"
+   ],
+   "pitch_vi": "Số dư cao và ổn định; quyền lợi hạng vàng, hạn mức lớn.",
+   "rank": 4,
+   "rules": [
+    {
+     "feature": "avg_balance_3m",
+     "id": "fin:rule_gold_min_balance",
+     "label_vi": "Thẻ vàng: số dư đủ cao",
+     "max": null,
+     "min": 50000.0,
+     "text_vi": "số dư bình quân 3 tháng >= 50.000 CZK"
+    }
+   ],
+   "value": 4000.0
+  }
+ ],
  "properties": [
   {
    "competency_questions": [],
@@ -1047,6 +1157,20 @@
    "label_en": "has holding",
    "label_vi": "có việc giữ sản phẩm",
    "range": "fin:ProductHolding",
+   "symmetric": false,
+   "transitive": false
+  },
+  {
+   "competency_questions": [
+    "CQ4"
+   ],
+   "definition": "Goi y -> mot ly do co cau truc cua no (bang track_a_gold.reco_reason).",
+   "domain": "fin:Recommendation",
+   "iri": "fin:hasReason",
+   "kind": "object",
+   "label_en": "has reason",
+   "label_vi": "có lý do",
+   "range": "fin:Reason",
    "symmetric": false,
    "transitive": false
   },
@@ -1217,6 +1341,30 @@
    "transitive": true
   },
   {
+   "competency_questions": [],
+   "definition": "Cau ly do tieng Viet sinh tu khuon + gia tri that (khong phai van ban tu do cua model).",
+   "domain": "fin:Reason",
+   "iri": "fin:reasonText",
+   "kind": "datatype",
+   "label_en": "reason text",
+   "label_vi": "nội dung lý do",
+   "range": "xsd:string",
+   "symmetric": false,
+   "transitive": false
+  },
+  {
+   "competency_questions": [],
+   "definition": "behaviour | holding | peer_region | rule_pass | rule_block.",
+   "domain": "fin:Reason",
+   "iri": "fin:reasonType",
+   "kind": "datatype",
+   "label_en": "reason type",
+   "label_vi": "loại lý do",
+   "range": "xsd:string",
+   "symmetric": false,
+   "transitive": false
+  },
+  {
    "competency_questions": [
     "CQ4"
    ],
@@ -1284,6 +1432,20 @@
   },
   {
    "competency_questions": [
+    "CQ4"
+   ],
+   "definition": "Ly do -> node bang chung tren do thi: lop san pham khach dang giu, hoac vung so sanh ti le dung san pham.",
+   "domain": "fin:Reason",
+   "iri": "fin:supportedBy",
+   "kind": "object",
+   "label_en": "supported by",
+   "label_vi": "dựa trên",
+   "range": "",
+   "symmetric": false,
+   "transitive": false
+  },
+  {
+   "competency_questions": [
     "CQ10",
     "CQ9"
    ],
@@ -1336,5 +1498,5 @@
    "transitive": false
   }
  ],
- "version": "1.0.0"
+ "version": "1.1.0"
 }

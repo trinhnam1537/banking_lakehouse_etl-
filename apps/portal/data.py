@@ -150,12 +150,16 @@ def sql_customer_uid(client_id: Any) -> str:
             f"AND natural_key = 'client_id={c}' AND class_iri LIKE '%Customer%' LIMIT 1")
 
 
-# Sản phẩm UC2 (track_a_pretrain.uc2_next_product.product) -> cờ đang sở hữu ở gold
+def _offers():
+    from transforms.onto import tbox as T
+
+    return T.offers()
+
+
+# Sản phẩm UC2 (track_a_pretrain.uc2_next_product.product) -> cờ đang sở hữu ở gold. Nhãn của sản phẩm CHÀO lấy từ
+# ontology (danh mục duy nhất, docs/ARCHITECTURE-ROLES.md); bảo hiểm / hộ gia đình chỉ có trong dữ liệu, không chào.
 PRODUCTS = {
-    "loan": ("has_loan", "Khoản vay"),
-    "card_classic": ("has_card_classic", "Thẻ Classic"),
-    "card_junior": ("has_card_junior", "Thẻ Junior"),
-    "card_gold": ("has_card_gold", "Thẻ Gold"),
+    **{o["code"]: (f"has_{o['code']}", o["label_vi"]) for o in _offers()},
     "insurance": ("has_insurance", "Bảo hiểm"),
     "household": ("has_household", "Thanh toán hộ gia đình"),
 }
@@ -310,7 +314,7 @@ def recommend_mbd(session, workgroup: str, client_id: str, k: int = 3):
 # dòng Lake Formation (repo hạ tầng, customer_gold_tables): portal KHÔNG tự lọc, không có đường vòng.
 RECO_TABLE = "track_a_gold.reco_topk_berka"
 RECO_SCORE_TABLE = "track_a_gold.reco_score_berka"
-RECO_PRODUCTS = ("loan", "card_classic", "card_junior", "card_gold")
+RECO_PRODUCTS = tuple(o["code"] for o in _offers())     # danh mục chào, thứ tự fin:offerRank
 RECO_COLS = "rank, product, product_label, p_calibrated, expected_value, reasons, pitch, variant, model_version, scored_month"
 
 

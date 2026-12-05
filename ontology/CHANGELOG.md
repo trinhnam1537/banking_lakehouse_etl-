@@ -8,6 +8,19 @@ Phiên bản (semver) ghi vào cột `ontology_version` của mọi dòng `track
 | Sửa nhãn, định nghĩa, chú thích | patch (`1.0.x`) | Chỉ catalog agent đổi |
 | Đổi nghĩa, xoá lớp / quan hệ, đổi cách sinh `uid` | **major** | Dựng lại toàn bộ, kiểm lại trích dẫn agent và embedding |
 
+## 1.1.0 (05-12-2026)
+
+Danh mục sản phẩm chào, luật đủ điều kiện và lý do gợi ý chuyển vào ontology (docs/ARCHITECTURE-ROLES.md): ontology là
+nguồn duy nhất cho hệ gợi ý, portal, agent và mapping; trước đó danh mục lặp ở 5 nơi trong code.
+
+- Annotation trên lớp sản phẩm: `fin:offerCode`, `fin:offerRank` (thứ tự = chỉ số `product` của model),
+  `fin:assumedValue` (giả định), `fin:pitch`. Đặt cho `Loan`, `ClassicCard`, `JuniorCard`, `GoldCard`.
+- Lớp `fin:EligibilityRule` + annotation `fin:appliesTo`, `fin:onFeature`, `fin:minValue`, `fin:maxValue`; 3 cá thể
+  (thẻ vàng: số dư bình quân 3 tháng ≥ 50.000; vay: không thấu chi 3 tháng; thẻ junior: 25–60 tuổi).
+- Lớp `fin:Reason`, quan hệ `fin:hasReason` (Recommendation → Reason), `fin:supportedBy` (Reason → bằng chứng),
+  thuộc tính `fin:reasonType`, `fin:reasonText`.
+- `tbox.json` có thêm mục `offers`. CQ4 trả lời bằng `hasReason` + luật.
+
 ## 1.0.0 (04-11-2026)
 
 - TBox đầu tiên: bên tham gia (`Party`, `Person`, `Organization`, `Customer`, `SanctionedEntity`, `Bank`), `Account`,
