@@ -636,16 +636,23 @@ dữ liệu tương lai.
 | LightGBM, không dùng KG (3 seed) | 0,810 | 0,899 |
 | LightGBM + đặc trưng KGE | 0,788 ± 0,021 | 0,881 ± 0,019 |
 | LightGBM + KGE, bỏ taxonomy | 0,795 ± 0,006 | 0,890 ± 0,004 |
-| **Gợi ý thuần KG** (TransE, có taxonomy ontology) | **0,544** | **0,703** |
-| Gợi ý thuần KG, bỏ taxonomy | 0,353 | 0,619 |
+| **Gợi ý thuần KG** (TransE, KG đầy đủ, 3 seed) | **0,549 ± 0,016** | **0,707 ± 0,017** |
+| Gợi ý thuần KG, bỏ taxonomy (3 seed) | 0,425 ± 0,089 | 0,654 ± 0,044 |
 | Độ phổ biến | 0,351 | 0,618 |
+
+Bảng trên đã sửa ngày 12-06. Bản đầu ghi "có taxonomy 0,544 / bỏ taxonomy 0,353" chỉ từ **một seed**. Ablation 3 seed
+(`kge_ablation.md`) cho thấy:
+- KG đầy đủ ổn định (độ lệch 0,016);
+- các biến thể bỏ bớt thành phần dao động mạnh (độ lệch 0,07–0,11): bỏ taxonomy; chỉ giữ sản phẩm + taxonomy;
+  taxonomy + cạnh giữ sản phẩm bị xáo.
 
 **Kết luận trung thực.**
 - **Với mô hình hành vi, KGE không cộng thêm gì.** LightGBM đã có tín hiệu `has_*` trực tiếp nên KGE thừa, còn làm tăng
   phương sai.
-- **Ontology có giá trị rõ khi không có dữ liệu hành vi.** Gợi ý thuần KG có taxonomy vượt độ phổ biến 19 điểm hit@1;
-  bỏ taxonomy thì tụt về đúng mức độ phổ biến. Trường hợp áp dụng: khởi động lạnh, khách mới chỉ có hồ sơ và sản
-  phẩm đang giữ.
+- **KG có giá trị khi không có dữ liệu hành vi.** Gợi ý thuần KG đầy đủ vượt độ phổ biến khoảng 20 điểm Hit@1, ổn định
+  qua 3 seed. Trường hợp áp dụng: khởi động lạnh, khách mới chỉ có hồ sơ và sản phẩm đang giữ.
+- **Chưa tách được đóng góp riêng của taxonomy ontology.** Bỏ taxonomy, hay bỏ vị trí và tài khoản, đều làm TransE dao
+  động mạnh; cần nhiều seed hơn mới kết luận được.
 
 ### 13.3 Vòng phản hồi khép kín (`online_loop.md`)
 
@@ -723,20 +730,24 @@ Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
 | Mô hình | Họ | Hit@1 | MAP@3 |
 |---|---|---:|---:|
 | **LightGBM + đặc trưng hành vi (hệ thống)** | học có giám sát | **0,804** | **0,894** |
-| TransE trên KG có taxonomy ontology | đồ thị tri thức | 0,544 | 0,703 |
-| TransE trên KG, bỏ taxonomy | đồ thị tri thức | 0,353 | 0,619 |
-| Độ phổ biến / ItemKNN / EASE / Markov trạng thái | không cá nhân hoá / lọc cộng tác / tuần tự | 0,351 | 0,618 |
-| LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác | 0,330 ± 0,023 | 0,595 ± 0,016 |
-| ALS fold-in | lọc cộng tác | 0,277 ± 0,150 | 0,551 ± 0,098 |
+| TransE trên KG đầy đủ (3 seed) | đồ thị tri thức | 0,549 ± 0,016 | 0,707 ± 0,017 |
+| TransE trên KG, bỏ taxonomy (3 seed) | đồ thị tri thức | 0,425 ± 0,089 | 0,654 ± 0,044 |
+| Độ phổ biến | không cá nhân hoá | 0,351 | 0,618 |
+| ItemKNN / EASE / Markov trạng thái / ALS fold-in | lọc cộng tác / tuần tự: **suy biến** (hạng 1 khác độ phổ biến ở 0% dòng có mua) | 0,351 | 0,618 |
+| LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác (khác độ phổ biến ở 15,5% dòng) | 0,330 ± 0,023 | 0,595 ± 0,016 |
 | Ngẫu nhiên trong sản phẩm đủ điều kiện | — | 0,266 | 0,482 |
 
 **Bài học cho môn Hệ gợi ý.**
-- **Danh mục ngân hàng nhỏ** (4 sản phẩm chào; 72% khách giữ cùng sản phẩm household). Tín hiệu "khách giữ gì" không
-  đổi được thứ tự, nên lọc cộng tác thuần trùng độ phổ biến.
+- **Danh mục ngân hàng nhỏ** (4 sản phẩm chào; 75% dòng test không giữ sản phẩm chào nào, 72% khách giữ household).
+  Tín hiệu "khách giữ gì" không đổi được thứ tự. Lọc cộng tác thuần vì vậy **suy biến** về độ phổ biến, tức không áp
+  dụng được, chứ không phải "ngang độ phổ biến".
+- **ALS: chẩn đoán trước khi công bố.** Với phạt nhỏ, kết quả đổi theo khởi tạo (± 0,10 MAP@3) vì 2 sản phẩm quá hiếm.
+  Chọn phạt trên valid theo trung bình 3 seed thì co về độ phổ biến.
 - **Đây là bài toán dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm tương tự.** Mô hình thắng là mô hình nhìn vào
   hành vi giao dịch và vòng đời khách.
-- **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG có vị trí, tài khoản
-  và taxonomy ontology thì vượt độ phổ biến 19 điểm Hit@1. Đây là vai trò cho khởi động lạnh.
+- **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG đầy đủ (vị trí,
+  tài khoản, taxonomy) vượt độ phổ biến khoảng 20 điểm Hit@1, ổn định. Đây là vai trò cho khởi động lạnh. Phần riêng
+  của taxonomy chưa tách được (14.1 không khẳng định).
 
 ### 14.2 Reco API và sự kiện lên lake
 
@@ -765,3 +776,44 @@ Vòng chạy bằng persona data engineer, không cần TerraformAdmin.
   do chính lời chào gây ra.
 - **Thăng hạng:** chỉ khi cận dưới CI 95% của chênh lệch MAP@3 > 0.
 - **`Ranker.save` không còn tự ghi CHAMPION.**
+
+**Kết quả vòng hằng tháng (12-06, 7 lần chào 2023-02 → 2023-09, simulator tới 2023-10-01).**
+
+Vòng phản hồi (`online_loop_first.md`, `online_loop_all.md`):
+
+| Cách đo | Hạng 1 (thật 2,50) | Hạng 2 (thật 1,90) | Hạng 3 (thật 1,60) | A/B v2 so với độ phổ biến |
+|---|---|---|---|---|
+| **Lần chào đầu tiên của mỗi khách** (đúng thiết kế) | 2,02 [1,38; 3,71] | 2,87 [1,33; 11,8] | không ước lượng được (holdout 41 cặp, 0 lượt mua) | 10,1% / 9,5%, p = 0,49 |
+| Gộp 7 tháng (khách × tháng, CI theo khách thật) | 1,97 [1,53; 2,64] | 1,45 [1,08; 2,12] | **9,50 [3,28; 22,1]: lệch** | 7,21% / 6,57%, CI cụm [−0,001; +0,014] |
+
+**Bài học phương pháp.** Gộp nhiều tháng tăng cỡ mẫu nhưng mắc **thiên lệch chọn mẫu động**:
+- khách holdout không được chào nên không mua, và cặp có xu hướng thấp của họ lặp lại mỗi tháng;
+- danh sách của khách được chào thì thay đổi sau mỗi lần mua.
+
+Hạng 1–2 có đủ lượt mua nên vẫn đúng; hạng 3 (2 lượt mua ở holdout) lệch hẳn. Cách đo đúng là theo lần chào đầu tiên,
+hoặc gộp có điều chỉnh mang sang. Bootstrap phải lấy cụm theo khách thật: các tháng của cùng khách không độc lập.
+
+**Huấn luyện lại có kiểm soát** (`retrain.md`):
+
+| Thiết lập | Giá trị |
+|---|---|
+| Mốc chia tập | LABEL_END 2023-09; train < 2022-07 ≤ valid < 2023-01 ≤ test (6 tháng live 2023-01 → 06) |
+| Cặp đã được chào bị bỏ | 43.899 |
+
+| Mô hình | Hit@1 | MAP@3 |
+|---|---:|---:|
+| Champion `v2-20261205-1600` | 0,663 | 0,810 |
+| Challenger `v2-20261206-0323` | 0,664 | 0,813 |
+| Độ phổ biến | 0,629 | 0,790 |
+
+- **Chênh MAP@3 = +0,003, CI [−0,003; +0,009], nên giữ champion.** Cổng thăng hạng hoạt động đúng: không thay mô hình
+  khi không có bằng chứng.
+- **Trình bày đây là bằng chứng pipeline MLOps chạy được** (phát hiện trôi → gom nhãn → challenger → cổng), không phải
+  bằng chứng mô hình tốt lên.
+- **Trôi do simulator sinh hành vi khác lịch sử, không phải thị trường thay đổi.** Hàm mua ẩn của simulator chỉ phụ thuộc
+  vài biến, nên mọi mô hình chỉ hơn độ phổ biến chút ít trên tháng live.
+
+**Sự cố vận hành trong lúc chạy (đã sửa):**
+- `INSERT ... SELECT *` ghép sai cột khi thứ tự cột đổi;
+- hàm chờ silver coi lần chạy trùng bị khoá (`JobLocked`) và bảng CDC không có dòng mới là lỗi;
+- credential persona sống 1 giờ, phải làm mới giữa các vòng.

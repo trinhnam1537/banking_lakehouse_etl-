@@ -72,23 +72,41 @@ def sim_forward(days: int, profile: str, instance: str = "", log=print) -> str:
     return last[-1] if last else ""
 
 
+def sim_date(last_line: str = "") -> dt.date:
+    """Ngày nghiệp vụ hiện tại của simulator: từ dòng log cuối ('YYYY-MM-DD trans=...') hoặc max(trans_date) ở silver."""
+    if last_line[:10].count("-") == 2:
+        return dt.date.fromisoformat(last_line[:10])
+    from recsys.data import athena_df
+
+    d = athena_df("SELECT CAST(max(trans_date) AS varchar) AS d FROM silver_corebank.trans", use_cache=False)
+    return dt.date.fromisoformat(str(d["d"].iat[0])[:10])
+
+
+def days_to_next_month(d: dt.date) -> int:
+    """Số ngày để simulator sang ngày 1 của tháng kế tiếp: mỗi vòng chấm đúng một tháng mới."""
+    nxt = (d.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+    return max(1, (nxt - d).days)
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     from . import refresh as RF
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--cycles", type=int, default=6)
-    ap.add_argument("--days", type=int, default=30, help="so ngay nghiep vu moi vong")
+    ap.add_argument("--days", type=int, default=0, help="so ngay moi vong; 0 = toi ngay 1 thang sau (khop ranh gioi thang)")
     ap.add_argument("--profile", default=RF.OPS_PROFILE)
     ap.add_argument("--skip-first-refresh", action="store_true", help="vong 1 dung ban cham da publish")
     a = ap.parse_args(argv)
     t0 = time.time()
     log = []
+    last = ""
     for i in range(1, a.cycles + 1):
         print(f"=== vong {i}/{a.cycles} [{time.time() - t0:.0f}s]")
         if not (i == 1 and a.skip_first_refresh):
             RF.main(["--source", "--gold"])          # chấm + publish + xuất chào + DynamoDB
-        last = sim_forward(a.days, a.profile)
+        days = a.days or days_to_next_month(sim_date(last if i > 1 else ""))
+        last = sim_forward(days, a.profile)
         log.append({"cycle": i, "sim": last, "elapsed_s": round(time.time() - t0)})
     print("=== keo du lieu cuoi (khong publish: giu danh sach chao vong cuoi)")
     RF.main(["--source", "--gold", "--no-publish"])

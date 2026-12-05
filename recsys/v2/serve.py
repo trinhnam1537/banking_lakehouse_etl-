@@ -256,10 +256,14 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
     be.run_sql(f"CREATE EXTERNAL TABLE {database}.{stage} ({cols}) STORED AS PARQUET "
                f"LOCATION 's3://{bucket}/{prefix}/_staging/{table}/{run}/'")
     try:
-        glue.get_table(DatabaseName=database, Name=table)
+        tcols = [c["Name"] for c in glue.get_table(DatabaseName=database, Name=table)["Table"]["StorageDescriptor"]["Columns"]]
         exists = True
     except glue.exceptions.EntityNotFoundException:
-        exists = False
+        tcols, exists = [], False
+    if exists and set(tcols) != set(df.columns):
+        be.run_sql(f"DROP TABLE IF EXISTS {database}.{stage}")
+        raise ValueError(f"{table}: cot lech bang dich (thieu {sorted(set(tcols) - set(df.columns))}, "
+                         f"thua {sorted(set(df.columns) - set(tcols))}); doi schema thi tao lai bang co chu dich")
     if exists:
         # KHÔNG drop: drop bảng làm Lake Formation xoá filter dòng + quyền của persona khách trên bảng này.
         # DELETE + INSERT trên Iceberg = một snapshot mới mỗi lần chấm (time travel theo phiên bản mô hình).
@@ -267,7 +271,10 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
         doms = sorted(df["domain"].dropna().astype(str).unique()) if "domain" in df else []
         where = (" WHERE domain IN (" + ", ".join("'" + x.replace("'", "") + "'" for x in doms) + ")") if doms else ""
         be.run_sql(f"DELETE FROM {database}.{table}{where}")
-        be.run_sql(f"INSERT INTO {database}.{table} SELECT * FROM {database}.{stage}")
+        # Chọn cột THEO TÊN, đúng thứ tự của bảng: thứ tự cột của DataFrame có thể đổi giữa các lần chấm
+        # (12-06: reco_reason đổi thứ tự -> INSERT ... SELECT * ghép sai cột, TYPE_MISMATCH)
+        sel = ", ".join(f'"{c}"' for c in tcols)
+        be.run_sql(f"INSERT INTO {database}.{table} SELECT {sel} FROM {database}.{stage}")
     else:
         be.run_sql(f"CREATE TABLE {database}.{table} WITH (table_type = 'ICEBERG', is_external = false, "
                    f"location = 's3://{bucket}/{prefix}/{table}/', format = 'PARQUET') AS SELECT * FROM {database}.{stage}")
