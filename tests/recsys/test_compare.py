@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+pytest.importorskip("lightgbm")  # import truoc numpy/pandas (thu tu import tren Windows, xem test_explain)
 np = pytest.importorskip("numpy")
 pd = pytest.importorskip("pandas")
 
