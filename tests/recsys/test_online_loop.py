@@ -111,3 +111,34 @@ def test_gop_nhieu_lan_chao_tinh_dung_cua_so():
     doc, b = OL.pooled([d1, d2], buys)
     assert sorted(b.client_id) == ["1@2023-02", "1@2023-04", "2@2023-04"]
     assert len(doc["offers"]) == 2 and doc["holdout"][0]["client_id"] == "2@2023-04"
+
+
+def test_du_phong_chi_cho_khach_khong_co_loi_chao_va_dung_luat():
+    import pytest as _pt
+
+    lgb = _pt.importorskip("lightgbm")  # noqa: F841
+    from recsys.v2 import serve as SV
+    from recsys.v2.config import COREBANK
+    from recsys.v2.data import Dataset
+
+    rows = []
+    for c in ("1", "5", "9", "11"):
+        r = {"client_id": c, "month": "2023-09-01", "avg_balance_3m": 0.0, "overdraft_3m": 0.0, "age": 40.0}
+        r.update({f"elig_{p}": True for p in COREBANK.codes})
+        rows.append(r)
+    d = pd.DataFrame(rows)
+    ds = Dataset(COREBANK, d, [], {})
+    topk = pd.DataFrame({"client_id": ["1"]})
+    pop = np.array([0.01, 0.02, 0.003, 0.003])
+    kg = np.full((4, 4), np.nan)
+    kg[2] = [0.0, -5.0, -5.0, -1.0]                    # khách 9 có trên KG, gần thẻ vàng nhất nhưng thẻ vàng bị luật chặn
+    fb = SV.fallback(ds, d, topk, pop, kg, "v")
+    got = dict(zip(fb.client_id, zip(fb["product"], fb.source)))
+    assert "1" not in got                              # đã có lời chào
+    assert all(p != "card_gold" for p, _ in got.values())   # luật số dư bình quân 3 tháng chặn thẻ vàng
+    holdout = {c for c in ("5", "9", "11") if SV.in_holdout(c)}
+    assert not holdout & set(got)                      # holdout không nhận gì
+    if "9" in got:
+        assert got["9"] == ("loan", "kg")              # KG xếp loan trước, loan qua luật thấu chi = 0
+    for c in {"5", "11"} - holdout:
+        assert got[c] == ("card_classic", "popularity")

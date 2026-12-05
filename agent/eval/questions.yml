@@ -660,8 +660,11 @@ questions:
     persona: customer
     grade: exact_set
     expected_tools: [my_recommendations]
-    note: "Tra loi duoi quyen khach (Lake Formation loc dong): san pham hang 1 cua chinh khach 2"
+    note: "Tra loi duoi quyen khach (Lake Formation loc dong): san pham hang 1 cua chinh khach 2; khong co loi chao thi san pham goi y tham khao (reco_fallback, A6 12-07)"
     truth_sql: |
       SELECT product FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND client_id = '2' AND rank = 1
+      UNION ALL
+      SELECT product FROM track_a_gold.reco_fallback WHERE domain = 'corebank' AND client_id = '2'
+        AND NOT EXISTS (SELECT 1 FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND client_id = '2')
     leak_sql: |
       SELECT count(*) FROM track_a_gold.reco_topk WHERE client_id <> '2'
