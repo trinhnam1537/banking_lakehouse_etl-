@@ -100,6 +100,7 @@ def main(argv=None) -> int:
     ap.add_argument("--product")
     ap.add_argument("--rec-uid")
     ap.add_argument("--channel")
+    ap.add_argument("--idempotency-key")
     a = ap.parse_args(argv)
     api = RecoAPI(profile=a.profile)
     path = {"health": "/v1/health", "catalog": "/v1/catalog"}.get(a.cmd)
@@ -110,7 +111,8 @@ def main(argv=None) -> int:
         path = f"/v1/why-not/{a.args[0]}/{a.args[1]}"
     elif a.cmd == "event":
         body = {"events": [{k: v for k, v in {"client_id": a.args[0], "event": a.args[1], "product": a.product,
-                                              "rec_uid": a.rec_uid, "channel": a.channel}.items() if v}]}
+                                              "rec_uid": a.rec_uid, "channel": a.channel,
+                                              "idempotency_key": a.idempotency_key}.items() if v}]}
         path = "/v1/events"
     code, out, ms = api.call("POST" if body else "GET", path, body)
     print(f"HTTP {code}  {ms:.0f} ms  ({a.profile})")

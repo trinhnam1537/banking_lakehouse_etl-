@@ -88,7 +88,7 @@ class ApiEventLog:
         if self._api is None:
             self._api = RecoAPI(url=self.url, profile=self.profile)
         self._api.events([{k: v for k, v in {"client_id": ev.client_id, "event": ev.event_type, "product": ev.product,
-                                             "rec_uid": rec_uid, "ts": ev.ts,
+                                             "rec_uid": rec_uid, "ts": ev.ts, "idempotency_key": ev.event_id,
                                              "channel": SURFACE_CHANNEL.get(ev.surface, "api")}.items() if v}])
 
     def sql(self) -> str:
