@@ -77,10 +77,10 @@ def ease(tr: pd.DataFrame, lam: float = 50.0) -> np.ndarray:
     return B
 
 
-def als(tr: pd.DataFrame, k: int = 3, alpha: float = 20.0, reg: float = 0.1, iters: int = 15, seed: int = 0):
+def als(tr: pd.DataFrame, k: int = 3, alpha: float = 20.0, reg: float = 0.1, iters: int = 15, seed: int = 0, X=None):
     """ALS ngầm định (confidence 1 + alpha·x). Trả về hàm fold-in: holdings -> điểm."""
     rng = np.random.default_rng(seed)
-    X = interactions(tr)
+    X = interactions(tr) if X is None else X
     n_u, n_i = X.shape
     U = rng.normal(0, 0.1, (n_u, k))
     V = rng.normal(0, 0.1, (n_i, k))
@@ -209,9 +209,13 @@ def run(seeds: int = 3, epochs: int = 200, log=print) -> dict:
         return EV.ranking(Yva, S + tie_va, Eva)["map@3"]
 
     lam = max((10.0, 50.0, 200.0, 1000.0), key=lambda l: on_valid((Hva @ ease(tr, l))[:, off]))
-    grid = [(k, a) for k in (2, 3, 4, 5) for a in (1.0, 5.0, 20.0, 40.0)]
-    k_als, a_als = max(grid, key=lambda g: on_valid(als(tr, k=g[0], alpha=g[1])(Hva)[:, off]))
-    log(f"  chon tren valid: EASE lambda={lam}, ALS k={k_als} alpha={a_als}")
+    # ALS: 6 sản phẩm, 2 sản phẩm rất hiếm -> nhân tử của chúng không xác định được với phạt nhỏ, kết quả đổi theo
+    # khởi tạo (chẩn đoán 12-06). Chọn (k, alpha, reg) theo TRUNG BÌNH 3 seed trên valid, không theo một lần chạy may mắn.
+    Xtr = interactions(tr)
+    grid = [(k, a, r) for k in (2, 3) for a in (1.0, 5.0, 20.0) for r in (0.1, 1.0, 10.0, 100.0)]
+    k_als, a_als, r_als = max(grid, key=lambda g: np.mean([on_valid(als(tr, k=g[0], alpha=g[1], reg=g[2], seed=s, X=Xtr)(Hva)[:, off])
+                                                          for s in range(3)]))
+    log(f"  chon tren valid: EASE lambda={lam}, ALS k={k_als} alpha={a_als} reg={r_als}")
     det["EASE"] = (Hte @ ease(tr, lam))[:, off] + tie
     det["Markov trên tập sản phẩm đang giữ"] = markov(tr, ds)(te)
     from .model import Ranker
@@ -223,7 +227,7 @@ def run(seeds: int = 3, epochs: int = 200, log=print) -> dict:
     cover = 0.0
     for s in range(seeds):
         log(f"  seed {s}: ALS ...")
-        stoch["ALS (fold-in)"].append(als(tr, k=k_als, alpha=a_als, seed=s)(Hte)[:, off] + tie)
+        stoch["ALS (fold-in)"].append(als(tr, k=k_als, alpha=a_als, reg=r_als, seed=s, X=Xtr)(Hte)[:, off] + tie)
         log(f"  seed {s}: LightGCN ...")
         sc, known = lightgcn(tr, ds, epochs=epochs, seed=s, log=log)
         full = sc(te, np.zeros(len(ITEMS)))
@@ -235,7 +239,13 @@ def run(seeds: int = 3, epochs: int = 200, log=print) -> dict:
 
     res = {"n_train": len(tr), "n_test": len(te), "test_months": sorted(map(str, set(te["month"]))),
            "codes": list(ds.domain.codes), "lightgcn_coverage": cover, "rows": [],
-           "tuned_on_valid": {"ease_lambda": lam, "als_k": k_als, "als_alpha": a_als}}
+           "tuned_on_valid": {"ease_lambda": lam, "als_k": k_als, "als_alpha": a_als, "als_reg": r_als}}
+    buy = (Y * E).sum(1) > 0
+
+    def top1(S):
+        return np.argmax(np.where(E, S, -np.inf), 1)[buy]
+
+    t_pop = top1(det["Độ phổ biến"])
     nt = EV.nontrivial(E)
 
     def add(name, Ss, family):
@@ -248,6 +258,10 @@ def run(seeds: int = 3, epochs: int = 200, log=print) -> dict:
             row[k + "_sd"] = float(np.std([r[k] for r in rs]))
             row["nt_" + k] = float(np.mean([r[k] for r in rn]))
         row["vs_pop"] = EV.bootstrap_diff(Y, Ss[0], det["Độ phổ biến"], E, n=500)
+        tops = [top1(S) for S in Ss]
+        row["top1_differs_pop"] = float(np.mean([(t != t_pop).mean() for t in tops]))   # 0 = suy biến về độ phổ biến
+        if len(Ss) > 1:
+            row["seed_agreement"] = float((np.array(tops) == tops[0]).all(0).mean())
         res["rows"].append(row)
 
     rnd = EV.random_ranking(Y, E)
@@ -298,19 +312,29 @@ def to_md(r: dict) -> str:
          "Sinh bởi `python -m recsys.v2.compare`.", "",
          f"Siêu tham số chọn trên tập valid (không nhìn test): {r.get('tuned_on_valid')}.", "",
          "## 1. Toàn bộ tập test", "",
-         "| Mô hình | Họ | Hit@1 | MAP@3 | NDCG@3 | MAP@3 so với độ phổ biến (CI 95%) |", "|---|---|---:|---:|---:|---|"]
+         "Cột \"hạng 1 khác độ phổ biến\": % dòng có mua mà sản phẩm hạng 1 của mô hình khác của độ phổ biến. Bằng 0% thì "
+         "mô hình **suy biến** về độ phổ biến (không áp dụng được cho bài toán này), không phải \"ngang độ phổ biến\". "
+         "\"Đồng thuận seed\": % dòng mà mọi seed chọn cùng hạng 1.", "",
+         "| Mô hình | Họ | Hit@1 | MAP@3 | NDCG@3 | Hạng 1 khác độ phổ biến | Đồng thuận seed | MAP@3 so với độ phổ biến (CI 95%) |",
+         "|---|---|---:|---:|---:|---:|---:|---|"]
     for x in rows:
         b = x.get("vs_pop", {}).get("map@3")
         ci = f"{b[0]:+.4f} [{b[1]:+.4f}; {b[2]:+.4f}]" if b else "-"
-        L.append(f"| {x['model']} | {x['family']} | {_f(x, 'hit@1')} | {_f(x, 'map@3')} | {_f(x, 'ndcg@3')} | {ci} |")
+        d = x.get("top1_differs_pop")
+        dd = "-" if d is None else (f"{d:.1%}" + (" (suy biến)" if d < 0.005 and "phổ biến" not in x["model"] else ""))
+        ag = f"{x['seed_agreement']:.1%}" if "seed_agreement" in x else "-"
+        L.append(f"| {x['model']} | {x['family']} | {_f(x, 'hit@1')} | {_f(x, 'map@3')} | {_f(x, 'ndcg@3')} | {dd} | {ag} | {ci} |")
     L += ["", f"## 2. Dòng có ít nhất 2 sản phẩm đủ điều kiện ({r['nontrivial_rows']:,} dòng: bài toán xếp hạng thật sự)", "",
           "| Mô hình | Hit@1 | MAP@3 | NDCG@3 |", "|---|---:|---:|---:|"]
     for x in sorted(r["rows"], key=lambda x: -x["nt_map@3"]):
         L.append(f"| {x['model']} | {x['nt_hit@1']:.4f} | {x['nt_map@3']:.4f} | {x['nt_ndcg@3']:.4f} |")
     L += ["", "## 3. Đọc kết quả", "",
-          "- **Lọc cộng tác thuần (ItemKNN, EASE, Markov) trùng độ phổ biến; ALS chỉ hơn một chút và rất bất ổn giữa các "
-          "seed.** Với 6 sản phẩm, khi số chiều ẩn gần số sản phẩm thì fold-in chỉ chép lại sản phẩm đang giữ, nên ALS "
-          "đổi kết quả mạnh theo seed và siêu tham số. Danh mục chỉ có 4 sản phẩm chào, và phần lớn khách giữ cùng một tổ hợp. Thông tin \"khách giữ gì\" gần như "
+          "- **ItemKNN, EASE và Markov suy biến hoàn toàn về độ phổ biến** (hạng 1 khác độ phổ biến ở ~0% dòng có mua): "
+          "75% dòng test không giữ sản phẩm chào nào, phần còn lại chỉ có household, mà household đồng xuất hiện với mọi "
+          "sản phẩm theo đúng tỉ lệ nền. Các mô hình này **không áp dụng được** cho bài toán, không phải \"ngang độ phổ biến\".",
+          "- **ALS cũng suy biến.** Với phạt nhỏ, nhân tử của thẻ junior (1,2%) và thẻ vàng (0,3%) không xác định được: "
+          "hạng 1 đổi theo khởi tạo, MAP@3 dao động ± 0,10 (chẩn đoán 12-06). Khi chọn phạt trên valid theo trung bình 3 seed "
+          "(reg = 100), ALS co về độ phổ biến và cả 3 seed đồng thuận 100%. Danh mục chỉ có 4 sản phẩm chào, và phần lớn khách giữ cùng một tổ hợp. Thông tin \"khách giữ gì\" gần như "
           "không đổi được thứ tự giữa các sản phẩm: tỉ lệ mua nền của từng sản phẩm lấn át.",
           "- **LightGCN trên đồ thị khách – sản phẩm thuần cũng không hơn**, vì đồ thị không có gì ngoài chính các tương tác đó.",
           "- **KG có ontology (vị trí, tài khoản, cạnh subClassOf) vượt hẳn đồ thị thuần cộng tác.** Ngữ cảnh mà KG mang "

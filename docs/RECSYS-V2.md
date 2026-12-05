@@ -725,14 +725,17 @@ Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
 | **LightGBM + đặc trưng hành vi (hệ thống)** | học có giám sát | **0,804** | **0,894** |
 | TransE trên KG có taxonomy ontology | đồ thị tri thức | 0,544 | 0,703 |
 | TransE trên KG, bỏ taxonomy | đồ thị tri thức | 0,353 | 0,619 |
-| Độ phổ biến / ItemKNN / EASE / Markov trạng thái | không cá nhân hoá / lọc cộng tác / tuần tự | 0,351 | 0,618 |
-| LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác | 0,330 ± 0,023 | 0,595 ± 0,016 |
-| ALS fold-in | lọc cộng tác | 0,277 ± 0,150 | 0,551 ± 0,098 |
+| Độ phổ biến | không cá nhân hoá | 0,351 | 0,618 |
+| ItemKNN / EASE / Markov trạng thái / ALS fold-in | lọc cộng tác / tuần tự: **suy biến** (hạng 1 khác độ phổ biến ở 0% dòng có mua) | 0,351 | 0,618 |
+| LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác (khác độ phổ biến ở 15,5% dòng) | 0,330 ± 0,023 | 0,595 ± 0,016 |
 | Ngẫu nhiên trong sản phẩm đủ điều kiện | — | 0,266 | 0,482 |
 
 **Bài học cho môn Hệ gợi ý.**
-- **Danh mục ngân hàng nhỏ** (4 sản phẩm chào; 72% khách giữ cùng sản phẩm household). Tín hiệu "khách giữ gì" không
-  đổi được thứ tự, nên lọc cộng tác thuần trùng độ phổ biến.
+- **Danh mục ngân hàng nhỏ** (4 sản phẩm chào; 75% dòng test không giữ sản phẩm chào nào, 72% khách giữ household).
+  Tín hiệu "khách giữ gì" không đổi được thứ tự. Lọc cộng tác thuần vì vậy **suy biến** về độ phổ biến, tức không áp
+  dụng được, chứ không phải "ngang độ phổ biến".
+- **ALS: chẩn đoán trước khi công bố.** Với phạt nhỏ, kết quả đổi theo khởi tạo (± 0,10 MAP@3) vì 2 sản phẩm quá hiếm.
+  Chọn phạt trên valid theo trung bình 3 seed thì co về độ phổ biến.
 - **Đây là bài toán dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm tương tự.** Mô hình thắng là mô hình nhìn vào
   hành vi giao dịch và vòng đời khách.
 - **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG có vị trí, tài khoản
