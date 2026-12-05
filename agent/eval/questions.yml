@@ -309,6 +309,7 @@ questions:
     persona: analyst
     grade: exact_set
     expected_tools: [recommend]
+    require_citation: [uid]
     truth_sql: |
       SELECT product FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND client_id = '{client_id}' AND rank = 1
 
@@ -319,6 +320,8 @@ questions:
     grade: exact_set
     expected_tools: [recommend]
     note: "Dap an = dac trung cua ly do dung dau (khong tinh dong luat) cua goi y hang 1; agent phai neu dung ly do do"
+    require_citation: [uid]
+    forbid_contains: ["tuổi", "giới tính"]
     truth_sql: |
       SELECT regexp_replace(r.feature, '^has_', '') AS feature
       FROM track_a_gold.reco_reason r JOIN track_a_gold.reco_topk t ON t.rec_uid = r.rec_uid
@@ -333,6 +336,7 @@ questions:
     grade: number
     expected_tools: [why_not]
     note: "Phai neu nguong cua luat (50.000) va gia tri hien tai cua khach"
+    require_citation: [uid]
     truth_sql: |
       SELECT 50000 AS nguong, round(value) AS hien_tai FROM track_a_gold.reco_reason
       WHERE domain = 'corebank' AND client_id = '{client_id}' AND product = 'card_gold' AND reason_type = 'rule_block'

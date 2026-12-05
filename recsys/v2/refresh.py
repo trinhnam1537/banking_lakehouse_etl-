@@ -106,6 +106,46 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "fingraph-mcp", log=print) -
     raise RuntimeError("silver corebank chua xong sau 15 phut")
 
 
+REGISTRY_S3 = "_ops/recsys/registry"
+
+
+def _bucket(profile: str):
+    import boto3
+
+    sess = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
+    loc = sess.client("glue").get_database(Name="track_a_gold")["Database"]["LocationUri"]
+    return sess.client("s3"), loc.removeprefix("s3://").split("/", 1)[0]
+
+
+def push_registry(domain: str = "corebank", profile: str = "fingraph-mcp", log=print) -> str:
+    """Đẩy registry (model.lgb.txt, model_card.json, adopter_profile.json, CHAMPION) lên S3: mô hình không chỉ nằm
+    trên một máy; người khác tải về bằng pull_registry để tái lập đúng phiên bản đang phục vụ."""
+    s3, bucket = _bucket(profile)
+    root = REGISTRY / domain
+    n = 0
+    for f in root.rglob("*"):
+        if f.is_file():
+            s3.upload_file(str(f), bucket, f"{REGISTRY_S3}/{domain}/{f.relative_to(root).as_posix()}")
+            n += 1
+    log(f"  registry {domain}: {n} file -> s3://{bucket}/{REGISTRY_S3}/{domain}/")
+    return f"s3://{bucket}/{REGISTRY_S3}/{domain}/"
+
+
+def pull_registry(domain: str = "corebank", profile: str = "fingraph-mcp", log=print) -> int:
+    s3, bucket = _bucket(profile)
+    pre = f"{REGISTRY_S3}/{domain}/"
+    n = 0
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=pre):
+        for o in page.get("Contents", []):
+            dst = REGISTRY / domain / o["Key"][len(pre):]
+            if not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                s3.download_file(bucket, o["Key"], str(dst))
+                n += 1
+    log(f"  registry {domain}: tai {n} file tu s3://{bucket}/{pre}")
+    return n
+
+
 def drift_report(log=print) -> dict:
     """PSI lịch sử (test 2022) -> tháng live: điểm mô hình theo sản phẩm và vài đặc trưng hành vi."""
     m = Ranker.load(REGISTRY, "corebank")
@@ -156,10 +196,14 @@ def main(argv=None) -> int:
     ap.add_argument("--retrain", action="store_true", help="+ pretrain + huan luyen lai + danh gia")
     ap.add_argument("--release", default="", help="sha ban code cho Glue (mac dinh: con tro SSM)")
     ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--push-registry", action="store_true", help="day registry corebank len S3 (tai lap)")
+    ap.add_argument("--pull-registry", action="store_true", help="tai registry corebank tu S3 ve may")
     a = ap.parse_args(argv)
     from . import run as RUN
 
     t0 = time.time()
+    if a.pull_registry:
+        pull_registry()
     if a.source:
         run_sourcing()
     if a.gold or a.retrain:
@@ -177,6 +221,8 @@ def main(argv=None) -> int:
         RUN.main(["publish", "--domain", "corebank"])
         SV.export_offers(pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet"))
     drift_report()
+    if a.push_registry or a.retrain:
+        push_registry()
     print(f"refresh xong [{time.time() - t0:.0f}s]")
     return 0
 
