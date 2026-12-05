@@ -23,6 +23,10 @@ REGISTRY = {
     "onto.build_graph": "transforms.onto.build_graph",
     "onto.export_neptune": "transforms.onto.export_neptune",
     "onto.derive": "transforms.onto.derive",
+    # Bao tri Iceberg (gom file nho, delete file, het han snapshot, file mo coi): chay trong job cua DUNG tang
+    "gold.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
+    "pretrain.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
+    "onto.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
 }
 
 

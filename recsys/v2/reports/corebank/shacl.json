@@ -1,0 +1,27 @@
+{
+ "month": "2023-10-01",
+ "clients": 5862,
+ "candidates": 18643,
+ "violations": 5594,
+ "seconds": 54.2,
+ "vs_python": {
+  "shacl_blocked": 5594,
+  "python_blocked": 5594,
+  "both": 5594,
+  "only_shacl": [],
+  "only_python": [],
+  "agree": true
+ },
+ "by_rule": {
+  "fin:rule_gold_min_balance": 2636,
+  "fin:rule_junior_age": 1885,
+  "fin:rule_loan_no_overdraft": 1073
+ },
+ "vs_gold_rule_block": {
+  "gold": 5594,
+  "shacl": 5594,
+  "both": 5594,
+  "only_gold": [],
+  "only_shacl_n": 0
+ }
+}
