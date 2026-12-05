@@ -52,6 +52,30 @@ REASON_VI = {
 NOT_A_REASON = {"product"}
 
 
+def _rec_uid(domain, client_id, product, scored_month, version):
+    from .explain import rec_uid
+
+    return rec_uid(domain, client_id, product, scored_month, version)
+
+
+def _cust_uid(domain, client_id):
+    from .explain import customer_uid
+
+    return customer_uid(domain, client_id)
+
+
+def _prod_uid(iri):
+    from transforms.onto import ids
+
+    return ids.product_uid(iri)
+
+
+def _headline(reasons, rec, label):
+    from .explain import headline
+
+    return headline(reasons, rec, label)
+
+
 def reason_text(name: str) -> str:
     return REASON_VI.get(name, name.replace("_", " "))
 
@@ -106,25 +130,41 @@ def recommend(ds: Dataset, d: pd.DataFrame, model: Ranker, k: int = 3, events: I
     EV = np.where(ok, P * value[None, :] + 1e-9 * model.rank_scores(ds, d), -np.inf)
     R = EV if rank_by is None else np.where(ok, rank_by, -np.inf)
     order = np.argsort(-R, axis=1, kind="stable")[:, :k]
+    picked = [[int(j) for j in order[i] if np.isfinite(EV[i, j])] for i in range(len(d))]
+    version = model.meta.get("version", "")
+    reasons_df = pd.DataFrame()
+    sens = np.zeros(len(d))
+    if explain:
+        from . import explain as X
+
+        status = {"held": ~elig, "rule_fail": elig & ~rules, "cooldown": elig & rules & blocked,
+                  "low_p": elig & rules & ~blocked & (P < dom.min_p_show)}
+        reasons_df = X.explain(ds, d, model, picked, P, status, profile=getattr(model, "profile", None))
+        if any(picked):
+            top1 = np.array([p[0] if p else 0 for p in picked])
+            sens = X.sensitive_share(model.shap(ds, d, top1), model.fcols)
     rows = []
-    reasons = {}
-    if explain and rank_by is None:
-        for r in range(min(k, len(dom.codes))):
-            reasons[r] = model.contributions(ds, d, order[:, r])
     for i in range(len(d)):
-        for r in range(order.shape[1]):
-            j = order[i, r]
-            if not np.isfinite(EV[i, j]):
-                continue
+        sm = str(d[ds.month_col].iat[i])
+        for r, j in enumerate(picked[i]):
             prod = dom.products[j]
-            why = ("; ".join(reason_text(n) for n, _ in reasons[r][i] if n not in NOT_A_REASON)
-                   if r in reasons else policy_reason)
-            rows.append({"domain": dom.name, "client_id": ids[i], "scored_month": str(d[ds.month_col].iat[i]),
+            ruid = _rec_uid(dom.name, ids[i], prod.code, sm, version)
+            if len(reasons_df):
+                mine = reasons_df[(reasons_df.rec_uid == ruid) & (reasons_df.status == "shown")]
+                why = "; ".join(mine[mine.reason_type != "rule_pass"].text_vi) or policy_reason
+                head = _headline(reasons_df, ruid, prod.label_vi)
+            else:
+                why, head = policy_reason, prod.label_vi
+            rows.append({"domain": dom.name, "client_id": ids[i], "scored_month": sm,
                          "rank": r + 1, "product": prod.code, "product_label": prod.label_vi, "product_iri": prod.iri,
                          "p_calibrated": float(P[i, j]), "expected_value": float(EV[i, j]), "reasons": why,
-                         "pitch": prod.pitch, "variant": variant, "model_version": model.meta.get("version", ""),
-                         "created_at": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
+                         "pitch": prod.pitch, "variant": variant, "model_version": version,
+                         "created_at": dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                         "rec_uid": ruid, "customer_uid": _cust_uid(dom.name, ids[i]),
+                         "product_uid": _prod_uid(prod.iri), "headline_vi": head,
+                         "sensitive_share": float(sens[i]) if r == 0 else None})
     out = pd.DataFrame(rows)
+    out.attrs["reasons"] = reasons_df
     out.attrs["filtered"] = {"not_eligible": int((~elig).sum()), "rule": int((elig & ~rules).sum()),
                              "suppressed": int((elig & rules & blocked).sum()),
                              "below_min_p": int((elig & rules & ~blocked & (P < dom.min_p_show)).sum())}
@@ -176,7 +216,10 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
     if exists:
         # KHÔNG drop: drop bảng làm Lake Formation xoá filter dòng + quyền của persona khách trên bảng này.
         # DELETE + INSERT trên Iceberg = một snapshot mới mỗi lần chấm (time travel theo phiên bản mô hình).
-        be.run_sql(f"DELETE FROM {database}.{table}")
+        # Bảng chung nhiều miền (cột `domain`, vd reco_topk): chỉ thay dòng của miền đang ghi
+        doms = sorted(df["domain"].dropna().astype(str).unique()) if "domain" in df else []
+        where = (" WHERE domain IN (" + ", ".join("'" + x.replace("'", "") + "'" for x in doms) + ")") if doms else ""
+        be.run_sql(f"DELETE FROM {database}.{table}{where}")
         be.run_sql(f"INSERT INTO {database}.{table} SELECT * FROM {database}.{stage}")
     else:
         be.run_sql(f"CREATE TABLE {database}.{table} WITH (table_type = 'ICEBERG', is_external = false, "

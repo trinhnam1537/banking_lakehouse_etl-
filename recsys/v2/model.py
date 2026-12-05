@@ -170,12 +170,18 @@ class Ranker:
             return raw
         return self.predict(ds, d) + 1e-9 * raw
 
-    def contributions(self, ds: Dataset, d: pd.DataFrame, product_idx: np.ndarray, top: int = 4) -> List[List[tuple]]:
-        """SHAP: với mỗi dòng, `top` đặc trưng đẩy điểm của sản phẩm product_idx[i] lên nhiều nhất [(tên, đóng góp)]."""
+    def shap(self, ds: Dataset, d: pd.DataFrame, product_idx: np.ndarray) -> np.ndarray:
+        """SHAP đầy đủ (n, len(fcols)) của sản phẩm product_idx[i] cho dòng i (log-odds thô, trước hiệu chỉnh)."""
         L = to_long(ds, d, only_eligible=False)
         n = len(d)
-        rows = L.iloc[product_idx * n + np.arange(n)]     # to_long(only_eligible=False) xếp theo sản phẩm rồi dòng
-        C = self.booster.predict(_X(rows, self.fcols), num_iteration=self.booster.best_iteration, pred_contrib=True)[:, :-1]
+        rows = L.iloc[np.asarray(product_idx) * n + np.arange(n)]   # to_long(only_eligible=False): theo sản phẩm rồi dòng
+        return self.booster.predict(_X(rows, self.fcols), num_iteration=self.booster.best_iteration,
+                                    pred_contrib=True)[:, :-1]
+
+    def contributions(self, ds: Dataset, d: pd.DataFrame, product_idx: np.ndarray, top: int = 4) -> List[List[tuple]]:
+        """SHAP: với mỗi dòng, `top` đặc trưng đẩy điểm của sản phẩm product_idx[i] lên nhiều nhất [(tên, đóng góp)]."""
+        n = len(d)
+        C = self.shap(ds, d, product_idx)
         out = []
         for i in range(n):
             idx = np.argsort(-C[i])[:top]
@@ -203,4 +209,6 @@ class Ranker:
                 booster=lgb.Booster(model_file=str(d / "model.lgb.txt")),
                 calibrators={c: Isotonic(v["x"], v["y"]) for c, v in card["calibrators"].items()}, meta=card)
         m.booster.best_iteration = 0       # file đã cắt đúng best_iteration khi lưu
+        prof = d / "adopter_profile.json"  # hồ sơ người từng mua (recsys/v2/explain.py), có thể chưa có ở model cũ
+        m.profile = json.loads(prof.read_text(encoding="utf-8")) if prof.exists() else None
         return m

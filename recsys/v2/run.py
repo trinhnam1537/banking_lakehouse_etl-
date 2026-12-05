@@ -63,10 +63,17 @@ def baselines(ds: Dataset, te, log=print) -> dict:
 
 # ---------------------------------------------------------------------------------------------- train
 def cmd_train(ds: Dataset, log=print) -> Ranker:
+    from . import explain as X
+
     m = Ranker.fit(ds, log=log)
     version = time.strftime("v2-%Y%m%d-%H%M")
     m.meta["version"] = version
+    if "region" in ds.df:            # mã vùng cố định cho lúc phục vụ (data.region_codes)
+        m.meta["region_categories"] = sorted(ds.df["region"].dropna().astype(str).unique())
     path = m.save(REGISTRY, version)
+    if ds.domain.name in ("berka", "corebank"):   # hồ sơ người từng mua: so sánh trong lý do gợi ý
+        m.profile = X.adopter_profile(ds)
+        X.save_profile(m.profile, path / "adopter_profile.json")
     log(f"  luu {path}")
     return m
 
@@ -271,7 +278,14 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
     đầy đủ (mọi sản phẩm đủ điều kiện) cho trang chiến dịch."""
     import pandas as pd
 
-    d = SV.latest(ds)
+    from .data import serving_frame
+
+    if ds.domain.name == "corebank":     # tháng LIVE từ gold (pre-train bỏ 3 tháng cuối vì chưa có nhãn)
+        ds = serving_frame("corebank", region_categories=m.meta.get("region_categories"))
+        d = ds.df
+        log(f"  phuc vu thang {d[ds.month_col].max()}: {len(d):,} khach")
+    else:
+        d = SV.latest(ds)
     ev = ON.EventLog(EVENTS / f"{ds.domain.name}.jsonl").read()
     grp = np.array([ON.assign(c) for c in d[ds.id_col].astype(str)])
     tr = ds.split("train")
@@ -284,20 +298,32 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
         parts.append(SV.recommend(ds, dv, m, k=k, events=ev, variant=v, rank_by=rank_by,
                                   policy_reason="sản phẩm được nhiều khách chọn nhất"))
     out = pd.concat(parts, ignore_index=True)
+    reasons = pd.concat([p.attrs.get("reasons", pd.DataFrame()) for p in parts], ignore_index=True)
+    if ds.domain.name == "berka":   # bảng reco_topk_berka đã có quyền LF: giữ nguyên schema cũ (INSERT SELECT *)
+        out = out[LEGACY_TOPK_COLS]
+    else:
+        SV.save_local(reasons, REPORTS / ds.domain.name / "reco_reason.parquet")
     path = SV.save_local(out, REPORTS / ds.domain.name / "reco_topk.parquet")
     full = SV.recommend(ds, d, m, k=len(ds.domain.codes), events=(), variant="all", explain=False)
     SV.save_local(full[["domain", "client_id", "scored_month", "product", "product_label", "p_calibrated",
                         "expected_value", "model_version"]], REPORTS / ds.domain.name / "reco_score.parquet")
     log(f"  {out.client_id.nunique():,} khach, {len(out):,} goi y ({out.variant.value_counts().to_dict()}) -> {path}; "
-        f"bang diem {len(full):,} dong; loc treatment: {parts[0].attrs['filtered']}")
+        f"bang diem {len(full):,} dong; {len(reasons):,} dong ly do; loc treatment: {parts[0].attrs['filtered']}")
     return out
+
+
+LEGACY_TOPK_COLS = ["domain", "client_id", "scored_month", "rank", "product", "product_label", "product_iri",
+                    "p_calibrated", "expected_value", "reasons", "pitch", "variant", "model_version", "created_at"]
+# Bảng phục vụ CHUNG cho miền mới (cột `domain`); Berka giữ bảng riêng đã cấp quyền
+PUBLISH_TABLES = {"berka": {"reco_topk": "reco_topk_berka", "reco_score": "reco_score_berka"},
+                  "corebank": {"reco_topk": "reco_topk", "reco_reason": "reco_reason", "reco_score": "reco_score"}}
 
 
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["train", "evaluate", "online", "score", "publish", "all"])
-    ap.add_argument("--domain", choices=["mbd", "berka"], required=True)
+    ap.add_argument("--domain", choices=["mbd", "berka", "corebank"], required=True)
     ap.add_argument("--version", default=None)
     ap.add_argument("--k", type=int, default=3)
     a = ap.parse_args(argv)
@@ -305,8 +331,8 @@ def main(argv=None) -> int:
     if a.cmd == "publish":
         import pandas as pd
 
-        for name in ("reco_topk", "reco_score"):
-            SV.publish(pd.read_parquet(REPORTS / a.domain / f"{name}.parquet"), table=f"{name}_{a.domain}")
+        for name, table_name in PUBLISH_TABLES[a.domain].items():
+            SV.publish(pd.read_parquet(REPORTS / a.domain / f"{name}.parquet"), table=table_name)
         return 0
     ds = load(a.domain)
     print(f"{a.domain}: {len(ds.df):,} dong, {ds.df[ds.id_col].nunique():,} khach [{time.time() - t0:.0f}s]")
@@ -321,7 +347,7 @@ def main(argv=None) -> int:
         card.write_text(json.dumps(c, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     if a.cmd in ("online", "all") and a.domain == "mbd" or a.cmd == "online":
         cmd_online(ds, m)
-    if a.cmd in ("score", "all") and a.domain == "berka" or a.cmd == "score":
+    if a.cmd in ("score", "all") and a.domain in ("berka", "corebank") or a.cmd == "score":
         cmd_score(ds, m, a.k)
     print(f"xong [{time.time() - t0:.0f}s]")
     return 0
