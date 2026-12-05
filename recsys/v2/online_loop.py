@@ -54,6 +54,11 @@ def purchases_sql(start: str, window: int) -> str:
             f"WHERE acquired_month >= DATE '{start}' AND acquired_month < date_add('month', {int(window)}, DATE '{start}')")
 
 
+def cluster(client_id: str) -> str:
+    """'123@2023-05' -> '123': cụm bootstrap là khách thật khi gộp nhiều tháng (pooled)."""
+    return str(client_id).split("@", 1)[0]
+
+
 def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -> dict:
     bought = set(zip(buys.client_id.astype(str), buys["product"]))
     off = pd.DataFrame(doc["offers"])
@@ -68,6 +73,19 @@ def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -
     res["ab"] = {"control": {"clients": int(len(a)), "converted": int(a.bought.sum())},
                  "treatment": {"clients": int(len(b)), "converted": int(b.bought.sum())},
                  "test": two_proportion(int(a.bought.sum()), len(a), int(b.bought.sum()), len(b)) if len(a) and len(b) else None}
+    # Gộp nhiều tháng: đơn vị 'khách@tháng' của CÙNG khách không độc lập -> CI bootstrap theo KHÁCH THẬT (cụm)
+    rng0 = np.random.default_rng(seed)
+    if len(a) and len(b) and cl.client_id.str.contains("@").any():
+        cl["cluster"] = cl.client_id.map(cluster)
+        agg = cl.groupby(["variant", "cluster"]).bought.agg(["sum", "size"])
+        ga, gb = agg.loc["control"], agg.loc["treatment"]
+        diffs = []
+        for _ in range(n_boot):
+            sa = ga.iloc[rng0.integers(0, len(ga), len(ga))].sum()
+            sb = gb.iloc[rng0.integers(0, len(gb), len(gb))].sum()
+            diffs.append(sb["sum"] / sb["size"] - sa["sum"] / sa["size"])
+        res["ab"]["cluster_ci"] = [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))]
+        res["ab"]["clusters"] = int(cl.cluster.nunique())
     # 2. Gia tăng theo vị trí: tỉ lệ mua của cặp được chào / cặp holdout cùng hạng
     rng = np.random.default_rng(seed)
     rows = []
@@ -77,15 +95,17 @@ def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -
             continue
         ro, rh = o.bought.mean(), h.bought.mean()
         boots = []
-        oc, hc = o.client_id.unique(), h.client_id.unique()
-        og, hg = o.groupby("client_id").bought.agg(["sum", "size"]), h.groupby("client_id").bought.agg(["sum", "size"])
-        for _ in range(n_boot):          # bootstrap theo KHÁCH (các cặp của một khách không độc lập)
+        o, h = o.assign(cluster=o.client_id.map(cluster)), h.assign(cluster=h.client_id.map(cluster))
+        oc, hc = o.cluster.unique(), h.cluster.unique()
+        og, hg = o.groupby("cluster").bought.agg(["sum", "size"]), h.groupby("cluster").bought.agg(["sum", "size"])
+        for _ in range(n_boot):          # bootstrap theo KHÁCH THẬT (các cặp / các tháng của một khách không độc lập)
             so = og.loc[rng.choice(oc, len(oc))].sum()
             sh = hg.loc[rng.choice(hc, len(hc))].sum()
             if sh["sum"] > 0:
                 boots.append((so["sum"] / so["size"]) / (sh["sum"] / sh["size"]))
         rows.append({"rank": int(rank), "offered_pairs": int(len(o)), "offered_rate": float(ro),
-                     "holdout_pairs": int(len(h)), "holdout_rate": float(rh),
+                     "holdout_pairs": int(len(h)), "holdout_rate": float(rh), "holdout_buys": int(h.bought.sum()),
+                     "holdout_clusters": int(len(hc)),
                      "lift": float(ro / rh) if rh > 0 else None,
                      "lift_ci": [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))] if boots else None})
     res["incremental"] = rows
@@ -98,7 +118,7 @@ def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -
     return res
 
 
-def pooled(docs: List[dict], buys: pd.DataFrame) -> Tuple[dict, pd.DataFrame]:
+def pooled(docs: List[dict], buys: pd.DataFrame, first_only: bool = False) -> Tuple[dict, pd.DataFrame]:
     """Gộp NHIỀU lần chào (một lần mỗi tháng, recsys/v2/cycle.py) thành một phép đo: mỗi lời chào chỉ tính lượt mua
     trong [tháng chấm, tháng chấm kế tiếp), vì simulator luôn dùng danh sách chào mới nhất. Đơn vị = (khách, tháng):
     khách được gắn hậu tố '@YYYY-MM' để A/B và bootstrap không trộn hai tháng của cùng khách vào một cặp.
@@ -110,11 +130,19 @@ def pooled(docs: List[dict], buys: pd.DataFrame) -> Tuple[dict, pd.DataFrame]:
     b = buys.copy()
     b["m"] = b["acquired_month"].astype(str).str[:10]
     offers, hold, parts = [], [], []
-    for i, m in enumerate(months):
+    seen: set = set()                  # first_only: mỗi khách chỉ tính ở tháng ĐẦU TIÊN có trong danh sách (chống thiên
+    for i, m in enumerate(months):     # lệch chọn mẫu động: khách holdout không mua nên cặp xu hướng thấp lặp lại mỗi tháng)
+        keep = None
+        if first_only:
+            cur = {str(o["client_id"]) for o in by[m]["offers"] + by[m]["holdout"]}
+            keep = cur - seen
+            seen |= cur
         end = months[i + 1] if i + 1 < len(months) else "9999-12-31"
         tag = f"@{m[:7]}"
-        offers += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["offers"]]
-        hold += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["holdout"]]
+        offers += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["offers"]
+                   if keep is None or str(o["client_id"]) in keep]
+        hold += [{**o, "client_id": f"{o['client_id']}{tag}"} for o in by[m]["holdout"]
+                 if keep is None or str(o["client_id"]) in keep]
         w = b[(b["m"] >= m) & (b["m"] < end)]
         parts.append(pd.DataFrame({"client_id": w["client_id"].astype(str) + tag, "product": w["product"],
                                    "acquired_month": w["acquired_month"]}))
@@ -140,18 +168,23 @@ def to_md(r: dict, truth_uplift: float) -> str:
          f"| treatment (v2) | {ab['treatment']['clients']:,} | {ab['treatment']['converted']:,} | "
          f"{pct(ab['treatment']['converted'] / max(ab['treatment']['clients'], 1))} |", "",
          (f"Chênh lệch {t.get('diff', 0):+.4f}, CI 95% [{t['ci'][0]:+.4f}; {t['ci'][1]:+.4f}], p = {t['p_value']:.4g}."
-          if t else "Chưa đủ dữ liệu."), "",
+          if t else "Chưa đủ dữ liệu."),
+         (f"Gộp nhiều tháng: đơn vị là khách × tháng; CI bootstrap theo KHÁCH THẬT ({ab['clusters']:,} khách): "
+          f"[{ab['cluster_ci'][0]:+.4f}; {ab['cluster_ci'][1]:+.4f}]. Kiểm định z ở trên coi các tháng độc lập nên lạc quan hơn."
+          if ab.get("cluster_ci") else ""), "",
          "## 2. Tác động gia tăng của việc chào (được chào / holdout, cùng hạng gợi ý)", "",
-         "| Hạng | Cặp được chào | Tỉ lệ mua | Cặp holdout | Tỉ lệ mua | Hệ số (CI 95%, bootstrap theo khách) | Hệ số thật của simulator |",
+         "| Hạng | Cặp được chào | Tỉ lệ mua | Cặp holdout (khách, lượt mua) | Tỉ lệ mua | Hệ số (CI 95%, bootstrap theo khách thật) | Hệ số thật của simulator |",
          "|---:|---:|---:|---:|---:|---|---:|"]
     pos = {1: 1.0, 2: 0.6, 3: 0.4}
     for x in r["incremental"]:
         ci = f"[{x['lift_ci'][0]:.2f}; {x['lift_ci'][1]:.2f}]" if x["lift_ci"] else "-"
         lift = "-" if x["lift"] is None else f"{x['lift']:.2f}"
-        L.append(f"| {x['rank']} | {x['offered_pairs']:,} | {pct(x['offered_rate'])} | {x['holdout_pairs']:,} | "
+        hb = f" ({x.get('holdout_clusters', '-')}, {x.get('holdout_buys', '-')})"
+        L.append(f"| {x['rank']} | {x['offered_pairs']:,} | {pct(x['offered_rate'])} | {x['holdout_pairs']:,}{hb} | "
                  f"{pct(x['holdout_rate'])} | {lift} {ci} | {1 + truth_uplift * pos.get(x['rank'], 0.3):.2f} |")
     hp = r["holdout_prediction"]
-    L += ["", "Hệ số thật chỉ BIẾT được vì đây là thế giới giả lập: phép đo đúng khi hệ số ước lượng gần hệ số thật.", "",
+    L += ["", "Hệ số thật chỉ BIẾT được vì đây là thế giới giả lập: phép đo đúng khi hệ số ước lượng gần hệ số thật. "
+          "Hạng có rất ít lượt mua ở holdout (dưới khoảng 10) thì tỉ số không ổn định, CI bootstrap không đáng tin.", "",
           "## 3. Dự đoán trên holdout (không can thiệp)", "",
           f"{hp['clients']:,} khách holdout, {hp['buyers']:,} khách có mua trong cửa sổ; gợi ý hạng 1 trúng sản phẩm khách "
           f"tự mua ở {pct(hp['hit@1_among_buyers'])} số khách có mua.", ""]
@@ -164,6 +197,7 @@ def main(argv=None) -> int:
     ap.add_argument("--window", type=int, default=2, help="so thang tinh luot mua tu thang cham")
     ap.add_argument("--uplift", type=float, default=1.5, help="UPLIFT that cua simulator (de so sanh)")
     ap.add_argument("--all", action="store_true", help="gop moi lan chao trong lich su (vong hang thang)")
+    ap.add_argument("--first-only", action="store_true", help="--all: moi khach chi tinh lan chao dau tien")
     a = ap.parse_args(argv)
     from recsys.data import athena_df
 
@@ -172,8 +206,8 @@ def main(argv=None) -> int:
         first = min(str(d["scored_month"])[:10] for d in docs)
         last = max(str(d["scored_month"])[:10] for d in docs)
         span = (int(last[:4]) - int(first[:4])) * 12 + int(last[5:7]) - int(first[5:7]) + a.window
-        doc, buys = pooled(docs, athena_df(purchases_sql(first, span), use_cache=False))
-        name = "online_loop_all"
+        doc, buys = pooled(docs, athena_df(purchases_sql(first, span), use_cache=False), first_only=a.first_only)
+        name = "online_loop_first" if a.first_only else "online_loop_all"
     else:
         doc = load_offer_history()[-1]
         buys = athena_df(purchases_sql(doc["scored_month"][:10], a.window), use_cache=False)

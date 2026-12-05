@@ -1,0 +1,80 @@
+{
+ "scored_month": "2023-02-01 .. 2023-09-01 (7 lần chào)",
+ "model_version": "v2-20261205-1600",
+ "offers": 6315,
+ "holdout_pairs": 724,
+ "purchases_in_window": 3178,
+ "ab": {
+  "control": {
+   "clients": 2110,
+   "converted": 200
+  },
+  "treatment": {
+   "clients": 2127,
+   "converted": 215
+  },
+  "test": {
+   "rate_a": 0.0947867298578199,
+   "rate_b": 0.10108133521391631,
+   "diff": 0.006294605356096411,
+   "ci": [
+    -0.011602755951331381,
+    0.024191966663524203
+   ],
+   "lift": 0.06640808650681707,
+   "z": 0.6892127798614563,
+   "p_value": 0.49068937563917725
+  },
+  "cluster_ci": [
+   -0.011205628602686738,
+   0.024266583778412072
+  ],
+  "clusters": 4237
+ },
+ "incremental": [
+  {
+   "rank": 1,
+   "offered_pairs": 4237,
+   "offered_rate": 0.07387302336558886,
+   "holdout_pairs": 492,
+   "holdout_rate": 0.036585365853658534,
+   "holdout_buys": 18,
+   "holdout_clusters": 492,
+   "lift": 2.019195971992762,
+   "lift_ci": [
+    1.3813916996223117,
+    3.7055442315532
+   ]
+  },
+  {
+   "rank": 2,
+   "offered_pairs": 1666,
+   "offered_rate": 0.060024009603841535,
+   "holdout_pairs": 191,
+   "holdout_rate": 0.020942408376963352,
+   "holdout_buys": 4,
+   "holdout_clusters": 191,
+   "lift": 2.866146458583433,
+   "lift_ci": [
+    1.3327581032412965,
+    11.808523409363744
+   ]
+  },
+  {
+   "rank": 3,
+   "offered_pairs": 412,
+   "offered_rate": 0.08009708737864078,
+   "holdout_pairs": 41,
+   "holdout_rate": 0.0,
+   "holdout_buys": 0,
+   "holdout_clusters": 41,
+   "lift": null,
+   "lift_ci": null
+  }
+ ],
+ "holdout_prediction": {
+  "clients": 492,
+  "buyers": 40,
+  "hit@1_among_buyers": 0.45
+ }
+}
