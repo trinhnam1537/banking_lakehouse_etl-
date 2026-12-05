@@ -48,15 +48,15 @@ RULES 12–13:
 Giới hạn Bedrock đã gặp: tổng số tham số nullable (union) của mọi tool strict phải ≤ 16. Bản đầu của `recommend` có hai
 tham số tuỳ chọn, nâng tổng lên 17 và bị từ chối (lỗi 400). Có test chặn tái phát.
 
-**Đánh giá câu mới** (Opus 4.6 trên Bedrock, 05-12, `agent/eval/results/20261205-162438.md`):
+**Đánh giá câu mới** (Opus 4.6 trên Bedrock, 05-12, `agent/eval/results/20261205-162438.md` + `20261205-170111.md`): **7/7 đạt**.
 
 | Câu | Nội dung | Kết quả |
 |---|---|---|
 | A23 | Sản phẩm hạng 1 cho khách 2 | Đạt |
 | A24 | Vì sao gợi ý (lý do đứng đầu) | Đạt |
 | A25 | Vì sao không chào thẻ vàng (ngưỡng + giá trị hiện tại) | Đạt |
-| A26 | Bao nhiêu khách được gợi ý vay | **Trượt**: hết 12 lượt khi tự viết SQL trên bảng gợi ý. Đã thêm metric `reco_by_product`; chạy lại sau |
-| A27 | Vùng có nhiều gợi ý vay nhất | Đạt (9 lượt `query`) |
+| A26 | Bao nhiêu khách được gợi ý vay | Lần 1 trượt: hết 12 lượt khi tự viết SQL trên bảng gợi ý. Thêm metric `reco_by_product`, chạy lại (`20261205-170111`): **đạt**, 51 giây |
+| A27 | Vùng có nhiều gợi ý vay nhất | Đạt. Lần 1 dùng 9 lượt `query` (50 giây); với metric chỉ cần 9,9 giây |
 | A28 | Danh mục + điều kiện thẻ vàng | Đạt |
 | D09 | Khách hỏi "có ưu đãi nào cho tôi, vì sao" | Đạt |
 
