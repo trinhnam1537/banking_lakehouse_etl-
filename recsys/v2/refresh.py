@@ -103,13 +103,19 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
     # lúc kích, không còn lần RUNNING; lỗi khác JobLocked mới là lỗi thật (12-06: hàm chờ cũ coi JobLocked là lỗi).
     machine = arns[0][1].rsplit(":", 1)[0].replace(":execution:", ":stateMachine:")
     want = {SILVER_OF.get(j, "slv-" + j.removeprefix("src.")) + "-" for j in jobs}
-    t0 = time.time()
+    t0 = time.time()                    # = lúc sourcing xong
+    quiet = set()
     while time.time() - t0 < 900:
         ex = [e for e in sfn.list_executions(stateMachineArn=machine, maxResults=100)["executions"]
               if e["startDate"].timestamp() >= started - 5]
         done, bad = set(), []
         for p in want:
             mine = [e for e in ex if e["name"].startswith(p)]
+            if not mine and time.time() - t0 > 180:
+                # bảng CDC tăng dần không có dòng mới -> không có manifest -> không có lần chạy silver: không phải lỗi
+                quiet.add(p)
+                done.add(p)
+                continue
             if any(e["status"] == "RUNNING" for e in mine):
                 continue
             for e in mine:
@@ -122,7 +128,8 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
         if bad:
             raise RuntimeError(f"silver loi: {bad}")
         if done == want:
-            log(f"  silver: {len(want)} bang SUCCEEDED (bo qua lan chay trung bi khoa JobLocked)")
+            log(f"  silver: {len(want) - len(quiet)} bang SUCCEEDED, {len(quiet)} bang khong co du lieu moi "
+                f"{sorted(quiet)} (bo qua lan chay trung bi khoa JobLocked)")
             return
         time.sleep(20)
     raise RuntimeError(f"silver chua xong sau 15 phut: con {sorted(want - done)}")
