@@ -1,0 +1,49 @@
+{
+ "model_version": "v2-20261205-1600",
+ "month": "2023-01-01",
+ "clients": 4534,
+ "recommendations": 4168,
+ "coverage": {
+  "ge1": 0.9956813819577736,
+  "ge2": 0.9095489443378119,
+  "why_not_complete": 1.0
+ },
+ "reason_types": {
+  "behaviour": 8738,
+  "holding": 2847,
+  "rule_pass": 1879,
+  "peer_region": 410
+ },
+ "blocked_types": {
+  "low_probability": 7881,
+  "rule_block": 4453,
+  "already_held": 1583,
+  "lower_rank": 51
+ },
+ "faithful_sign": 1.0,
+ "faithful_value": 1.0,
+ "sensitive_reasons": 0,
+ "sensitive_shap_share_top1": 0.3076256088936789,
+ "top_behaviour_features": {
+  "avg_balance_3m": 3158,
+  "min_balance_3m": 2045,
+  "avg_balance": 1003,
+  "end_balance": 943,
+  "tenure_months": 534,
+  "inflow": 520,
+  "inflow_3m": 276,
+  "inflow_trend": 118
+ },
+ "deletion": {
+  "n": 2361,
+  "mean_drop_reasons": 0.020469871919516575,
+  "mean_drop_random": 0.0006796344171739232,
+  "share_reason_drop_gt_random": 0.9030072003388395
+ },
+ "stability": {
+  "prev_month": "2022-12-01",
+  "same_top1_share": 0.721277478224803,
+  "reason_jaccard_mean": 0.7613999614866166,
+  "pairs": 1731
+ }
+}

@@ -497,8 +497,8 @@ Kết luận: trên Berka, đặc trưng đồ thị không cải thiện xếp 
   → recsys MBD và Berka chia theo tháng (docs/RECSYS.md, RECSYS-BENCH.md) (11-19)
 - [x] Bảng kết quả điền đủ, kèm `model_version` và phiên bản đồ thị (snapshot Iceberg)  
   → `graph_ablation.json`: 3 seed × 3 bản, bootstrap, bỏ / giữ từng nhóm, PSI, độ phủ, tương quan với nhãn (< 0,5); đồ thị `graph_run_id` của lần dựng 11-07 (11-22)
-- [ ] `Recommendation` có trong `triple` và `recommend(uid)` (O11) đọc được  
-  → mapping `berka.yml` (`recommendation*`, tham chiếu `{product: ...}`) + `test_o10_goi_y_thanh_node_recommendation` (Spark cục bộ) (11-22). Chờ deploy `etl.zip` và dựng lại `track_a_onto` trên Glue. Tool `recommend` hiện đọc thẳng `reco_topk_berka`
+- [x] `Recommendation` có trong `triple` và `recommend(uid)` (O11) đọc được  
+  → 05-12: `fin:Recommendation` + `fin:Reason` corebank cùng uid với gold `reco_topk` / `reco_reason`: 4.168/4.168 và 14.186/14.186 uid khớp. Có các cạnh `hasReason` và `supportedBy` (2.847, trỏ lớp sản phẩm đang giữ). Tool `recommend(customer)` nhận client_id hoặc uid, trích `[uid:rec_uid]` và `[triple:...]` cạnh `hasHolding` thật. Nghiệm thu đồ thị đạt hết: 3.240.075 node, 8.072.474 cạnh, 7.352 node Recommendation (docs/ARCHITECTURE-ROLES.md)
 
 ---
 

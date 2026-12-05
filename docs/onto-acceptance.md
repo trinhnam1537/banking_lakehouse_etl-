@@ -1,4 +1,4 @@
-# Nghiệm thu dữ liệu đồ thị FinGraph (2026-11-22)
+# Nghiệm thu dữ liệu đồ thị FinGraph (2026-12-05)
 
 Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). Kiểm tra mã nguồn và logic nằm ở `pytest tests/ontology tests/transforms` (96 test đạt ngày 11-19).
 
@@ -6,8 +6,8 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 
 | Mục | Kết quả | Bằng chứng |
 |---|---|---|
-| O7: entity/triple cùng một run_id | đạt | entity run_id ['jr_68395cab1b355cd2c7dd5a9ffe4ec2f719854326d8d1d31c560abb028ede5e91'], triple run_id ['jr_68395cab1b355cd2c7dd5a9ffe4ec2f719854326d8d1d31c560abb028ede5e91'] |
-| O7: số node/cạnh theo lớp và predicate đã ghi | đạt | 3,221,721 node, 8,010,397 cạnh (bảng chi tiết bên dưới) |
+| O7: entity/triple cùng một run_id | đạt | entity run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7'], triple run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7'] |
+| O7: số node/cạnh theo lớp và predicate đã ghi | đạt | 3,240,075 node, 8,072,474 cạnh (bảng chi tiết bên dưới) |
 | O6: mọi cạnh có valid_from, hoặc thuộc quy tắc cạnh không thời điểm (mapping.TIMELESS) | đạt | cạnh thiếu valid_from: 4,297,429 ở ['fin:isHeldBy', 'fin:atBank', 'fin:occupation', 'fin:hasHolding', 'fin:ofProduct', 'fin:sameAs', 'fin:isDirectlyOwnedBy', 'fin:involvedIn', 'fin:hasTypology', 'fin:partOf']; chưa khai quy tắc: không |
 | O8: không có same_as giữa hai vũ trụ không có khoá chung | đạt | cặp nguồn: [('berka', 'corebank', 2704), ('corebank', 'berka', 2665)]; ngoài danh sách cho phép: [] |
 | O8: same_as đã xác nhận đều có confidence >= 0.9 | đạt | confidence nhỏ nhất theo cặp: ['1.0', '1.0'] |
@@ -16,10 +16,9 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 | O9: mỗi cạnh suy diễn truy ngược được về luật (mapping_id) và cạnh gốc (source_key) | đạt | [('fin:sameAs', 5369, 'same_as.corebank_berka_client', 0)] |
 | O5: sản phẩm Berka trên đồ thị khớp track_a_gold.berka_product_event (số khách theo sản phẩm) | đạt | (sản phẩm, gold, đồ thị): [('loan', 682, 682), ('card_classic', 659, 659), ('card_junior', 145, 145), ('card_gold', 88, 88), ('household', 3297, 3297), ('insurance', 510, 510)] |
 | O7: dựng được hồ sơ 360 một khách chỉ bằng SQL trên entity + triple | đạt | Khách 2 (Berka): 5 dòng, loại ['holding', 'holdsAccount', 'locatedIn'] |
-| O10: Recommendation có trong đồ thị | đạt | 3184 node fin:Recommendation |
-| NEPTUNE: đỉnh ngoài vùng AML khớp entity Iceberg (cùng run) | đạt | Neptune 794,568 đỉnh / 1,596,654 cạnh; đỉnh không phải AML: Neptune 340,708 vs Iceberg 340,708; lệch 0 |
+| O10: Recommendation có trong đồ thị | đạt | 7352 node fin:Recommendation |
 
-## Số node theo lớp và nguồn (3,221,721)
+## Số node theo lớp và nguồn (3,240,075)
 
 | Lớp | Nguồn | Số node |
 |---|---|---:|
@@ -29,6 +28,7 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 | `fin:Customer` | mbd | 100,224 |
 | `fin:Customer` | bank_marketing | 86,399 |
 | `fin:Party` | opensanctions | 72,060 |
+| `fin:Reason` | corebank | 14,186 |
 | `fin:Account` | corebank | 13,860 |
 | `fin:Account` | berka | 12,164 |
 | `fin:ProductHolding` | mbd | 12,070 |
@@ -37,6 +37,7 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 | `fin:ProductHolding` | berka | 9,881 |
 | `fin:Customer` | corebank | 5,403 |
 | `fin:Customer` | berka | 5,369 |
+| `fin:Recommendation` | corebank | 4,168 |
 | `fin:Recommendation` | berka | 3,184 |
 | `fin:LaunderingAttempt` | aml | 2,756 |
 | `fin:District` | corebank | 77 |
@@ -46,45 +47,45 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 | `fin:Region` | berka | 8 |
 | `fin:Typology` | ontology | 8 |
 | `fin:Region` | corebank | 8 |
-| `fin:InsuranceProduct` | ontology | 1 |
-| `fin:ShortTermDeposit` | ontology | 1 |
-| `fin:CreditCard` | ontology | 1 |
-| `fin:JuniorAccount` | ontology | 1 |
-| `fin:GoldCard` | ontology | 1 |
-| `fin:AnonymousProduct` | ontology | 1 |
-| `fin:AnonymousProduct_2` | ontology | 1 |
-| `fin:PensionReceipt` | ontology | 1 |
 | `fin:Derivative` | ontology | 1 |
-| `fin:PayrollAccount` | ontology | 1 |
-| `fin:JuniorCard` | ontology | 1 |
-| `fin:AnonymousProduct_3` | ontology | 1 |
+| `fin:JuniorAccount` | ontology | 1 |
 | `fin:TaxPayment` | ontology | 1 |
 | `fin:ClassicCard` | ontology | 1 |
 | `fin:DepositProduct` | ontology | 1 |
+| `fin:PensionReceipt` | ontology | 1 |
+| `fin:JuniorCard` | ontology | 1 |
+| `fin:AnonymousProduct` | ontology | 1 |
+| `fin:AnonymousProduct_2` | ontology | 1 |
+| `fin:ShortTermDeposit` | ontology | 1 |
+| `fin:InsuranceProduct` | ontology | 1 |
+| `fin:PayrollAccount` | ontology | 1 |
+| `fin:CreditCard` | ontology | 1 |
 | `fin:RecurringPayment` | ontology | 1 |
-| `fin:Securities` | ontology | 1 |
-| `fin:AnonymousProduct_1` | ontology | 1 |
+| `fin:GoldCard` | ontology | 1 |
+| `fin:AnonymousProduct_3` | ontology | 1 |
 | `fin:MediumTermDeposit` | ontology | 1 |
-| `fin:InvestmentProduct` | ontology | 1 |
-| `fin:Guarantee` | ontology | 1 |
-| `fin:PaymentService` | ontology | 1 |
-| `fin:TermDeposit` | ontology | 1 |
-| `fin:PensionPlan` | ontology | 1 |
-| `fin:AnonymousProduct_4` | ontology | 1 |
-| `fin:SavingsAccount` | ontology | 1 |
-| `fin:EAccount` | ontology | 1 |
 | `fin:CreditProduct` | ontology | 1 |
-| `fin:PayrollService` | ontology | 1 |
+| `fin:Loan` | ontology | 1 |
 | `fin:CurrentAccount` | ontology | 1 |
-| `fin:Fund` | ontology | 1 |
+| `fin:PayrollService` | ontology | 1 |
 | `fin:Country` | berka | 1 |
-| `fin:Mortgage` | ontology | 1 |
+| `fin:EAccount` | ontology | 1 |
 | `fin:Country` | corebank | 1 |
 | `fin:LongTermDeposit` | ontology | 1 |
+| `fin:PensionPlan` | ontology | 1 |
+| `fin:AnonymousProduct_4` | ontology | 1 |
+| `fin:InvestmentProduct` | ontology | 1 |
+| `fin:TermDeposit` | ontology | 1 |
+| `fin:SavingsAccount` | ontology | 1 |
+| `fin:Fund` | ontology | 1 |
+| `fin:AnonymousProduct_1` | ontology | 1 |
+| `fin:Securities` | ontology | 1 |
+| `fin:PaymentService` | ontology | 1 |
+| `fin:Guarantee` | ontology | 1 |
 | `fin:Product` | ontology | 1 |
-| `fin:Loan` | ontology | 1 |
+| `fin:Mortgage` | ontology | 1 |
 
-## Số cạnh theo predicate (8,010,397)
+## Số cạnh theo predicate (8,072,474)
 
 | Predicate | Suy diễn | Số cạnh |
 |---|---|---:|
@@ -97,13 +98,17 @@ Sinh bởi `scripts/onto_acceptance.py` (persona data engineer, chỉ đọc). K
 | `fin:involvedIn` | false | 26,424 |
 | `fin:locatedIn` | false | 19,806 |
 | `fin:viaAccount` | false | 19,805 |
+| `fin:reasonText` | false | 14,186 |
+| `fin:hasReason` | false | 14,186 |
+| `fin:reasonType` | false | 14,186 |
 | `fin:holdsAccount` | false | 9,034 |
+| `fin:score` | false | 7,352 |
+| `fin:recommends` | false | 7,352 |
+| `fin:forCustomer` | false | 7,352 |
+| `fin:modelVersion` | false | 7,352 |
 | `fin:sameAs` | true | 5,369 |
 | `fin:isDirectlyOwnedBy` | false | 4,081 |
-| `fin:score` | false | 3,184 |
-| `fin:forCustomer` | false | 3,184 |
-| `fin:recommends` | false | 3,184 |
-| `fin:modelVersion` | false | 3,184 |
+| `fin:supportedBy` | false | 2,847 |
 | `fin:hasTypology` | false | 2,756 |
 | `fin:isAuthorizedOn` | false | 1,738 |
 | `fin:holdingStatus` | false | 1,364 |

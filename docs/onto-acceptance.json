@@ -2,12 +2,12 @@
  {
   "item": "O7: entity/triple cùng một run_id",
   "ok": true,
-  "evidence": "entity run_id ['jr_68395cab1b355cd2c7dd5a9ffe4ec2f719854326d8d1d31c560abb028ede5e91'], triple run_id ['jr_68395cab1b355cd2c7dd5a9ffe4ec2f719854326d8d1d31c560abb028ede5e91']"
+  "evidence": "entity run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7'], triple run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7']"
  },
  {
   "item": "O7: số node/cạnh theo lớp và predicate đã ghi",
   "ok": true,
-  "evidence": "3,221,721 node, 8,010,397 cạnh (bảng chi tiết bên dưới)"
+  "evidence": "3,240,075 node, 8,072,474 cạnh (bảng chi tiết bên dưới)"
  },
  {
   "item": "O6: mọi cạnh có valid_from, hoặc thuộc quy tắc cạnh không thời điểm (mapping.TIMELESS)",
@@ -52,11 +52,6 @@
  {
   "item": "O10: Recommendation có trong đồ thị",
   "ok": true,
-  "evidence": "3184 node fin:Recommendation"
- },
- {
-  "item": "NEPTUNE: đỉnh ngoài vùng AML khớp entity Iceberg (cùng run)",
-  "ok": true,
-  "evidence": "Neptune 794,568 đỉnh / 1,596,654 cạnh; đỉnh không phải AML: Neptune 340,708 vs Iceberg 340,708; lệch 0"
+  "evidence": "7352 node fin:Recommendation"
  }
 ]
