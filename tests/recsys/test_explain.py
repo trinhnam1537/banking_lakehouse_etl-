@@ -87,7 +87,7 @@ def test_vi_sao_khong_va_luat(served):
     picked = set(zip(out.client_id, out["product"]))
     blocked = R[R.status == "blocked"]
     assert not set(zip(blocked.client_id, blocked["product"])) & picked
-    assert set(blocked.reason_type) <= {"already_held", "rule_block", "cooldown", "low_probability"}
+    assert set(blocked.reason_type) <= {"already_held", "rule_block", "cooldown", "low_probability", "lower_rank"}
     rb = blocked[blocked.reason_type == "rule_block"]
     assert len(rb) and (rb.evidence_uid == "fin:rule_b").all() and (rb.value < 0).all()
     # sản phẩm có luật mà được gợi ý thì có dòng rule_pass trỏ về luật trong ontology

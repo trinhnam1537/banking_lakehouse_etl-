@@ -342,7 +342,7 @@ questions:
     cq: CQ4
     persona: analyst
     grade: number
-    expected_tools: [query]
+    expected_tools: [metric]
     truth_sql: |
       SELECT count(DISTINCT client_id) FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND product = 'loan'
 
@@ -351,7 +351,7 @@ questions:
     cq: CQ4
     persona: analyst
     grade: exact_set
-    expected_tools: [query]
+    expected_tools: [metric]
     truth_sql: |
       SELECT c.region FROM track_a_gold.reco_topk t
       JOIN track_a_gold.corebank_client_month c

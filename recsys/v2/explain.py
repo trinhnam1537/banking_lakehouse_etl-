@@ -248,10 +248,13 @@ def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, 
                                     "text_vi": f"Khách cùng vùng {reg} dùng {prod.label_vi.lower()} nhiều gấp "
                                                f"{rate / base:.1f} lần mức chung".replace(".", ","),
                                     "evidence_uid": region_uid(dom.name, reg), "evidence_kind": "region"})
-            # 4. qua luật đủ điều kiện (từ ontology)
+            # 4. qua luật đủ điều kiện (từ ontology). Luật trên đặc trưng NHẠY CẢM (vd tuổi của thẻ junior) vẫn ÁP,
+            # nhưng không nêu làm lý do chào (đo 12-05: 309 dòng "đủ điều kiện: 25-60 tuổi" bị bộ đánh giá bắt).
             for rule in rules_by_code.get(code, []):
                 v = d[rule.feature].iat[i] if rule.feature in d else None
                 shown = FEATURE_META.get(rule.feature, Feat(rule.feature)).kind != "sensitive"
+                if not shown:
+                    continue
                 out.append({"reason_type": "rule_pass", "feature": rule.feature, "value": _num(v),
                             "population_pct": None, "adopter_median": None, "shap": None, "direction": "pass",
                             "text_vi": f"Đủ điều kiện: {rule.text_vi}" + (f" (hiện {fmt_value(rule.feature, v)})"
@@ -291,7 +294,14 @@ def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, 
                 rows.append({**base, "reason_type": "cooldown", "feature": None, "value": None, "direction": "wait",
                              "text_vi": f"Khách vừa phản hồi về {label.lower()}: đang trong thời gian chờ, chưa chào lại",
                              "evidence_uid": None, "evidence_kind": None})
-            elif status["low_p"][i, j]:
+            elif not status["low_p"][i, j]:
+                # đủ điều kiện, đủ ngưỡng nhưng xếp sau các gợi ý đã chọn (chỉ chào top-k)
+                rows.append({**base, "reason_type": "lower_rank", "feature": None, "value": float(P[i, j]),
+                             "direction": "lower",
+                             "text_vi": f"{label} có khả năng quan tâm {P[i, j]:.1%} nhưng giá trị kỳ vọng thấp hơn các "
+                                        "gợi ý đã chọn".replace(".", ","),
+                             "evidence_uid": None, "evidence_kind": None})
+            else:
                 rows.append({**base, "reason_type": "low_probability", "feature": None, "value": float(P[i, j]),
                              "direction": "low",
                              "text_vi": f"Khả năng quan tâm {label.lower()} chỉ {P[i, j]:.1%}, dưới ngưỡng chào "

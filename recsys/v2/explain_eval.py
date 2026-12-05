@@ -32,7 +32,9 @@ from .run import REGISTRY, REPORTS
 
 def _score(ds, d, m):
     out = SV.recommend(ds, d, m, k=3)
-    return out, out.attrs["reasons"]
+    reasons = out.attrs.pop("reasons")
+    out.attrs = {}            # pandas so sánh attrs khi merge / concat: DataFrame trong attrs -> lỗi
+    return out, reasons
 
 
 def deletion_test(ds, d, m, top: pd.DataFrame, R: pd.DataFrame, seed: int = 0) -> dict:
