@@ -1,7 +1,5 @@
-# Silver OpenSanctions delta: thay doi thuc the giua cac phien ban (ADD / MOD / DEL).
-# Nguon: entry sourcing `opensanctions_delta` (httpfile, CDC1 theo ma phien ban, 6 gio) -> landing/opensanctions/delta/
-# Bang SU KIEN: append, khoa (delta_version, entity_id). delta_version sap xep duoc theo thoi gian.
-# Dung de bao canh bao "khach vua bi them vao danh sach cam van" ma khong phai so hai anh chup.
+# Silver OpenSanctions delta (ADD/MOD/DEL, entry `opensanctions_delta`): bang SU KIEN append, khoa (delta_version, entity_id).
+# Dung canh bao "khach vua bi them vao danh sach cam van" ma khong phai so hai anh chup.
 
 name: opensanctions_entity_change
 description: OpenSanctions - su kien thay doi thuc the theo phien ban delta

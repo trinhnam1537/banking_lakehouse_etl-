@@ -1,25 +1,4 @@
-"""So sánh với các họ thuật toán gợi ý chuẩn trên CÙNG tập test thời gian (corebank, RECSYS-V2 mục 14).
-
-Bài toán: với mỗi (khách, tháng chụp m), xếp hạng các sản phẩm khách CHƯA giữ theo khả năng mua trong 3 tháng sau m.
-Mọi mô hình chấm ra ma trận S (dòng × sản phẩm chào), đo bằng cùng `evaluate.ranking` (Hit@1, MAP@3, NDCG@3) trên
-các sản phẩm đủ điều kiện, có bootstrap so với độ phổ biến.
-
-Các họ được so:
-  - Không cá nhân hoá:  ngẫu nhiên trong sản phẩm đủ điều kiện, độ phổ biến.
-  - Lọc cộng tác (chỉ dùng "khách giữ / mua sản phẩm nào"):
-      ItemKNN  cosine giữa sản phẩm, điểm = tổng độ tương tự với sản phẩm đang giữ;
-      EASE     tự mã hoá tuyến tính dạng đóng (Steck 2019), B = I - P / diag(P), P = (XᵀX + λI)⁻¹;
-      ALS      phân rã ma trận ngầm định (Hu và cộng sự 2008), vector khách tính lại (fold-in) từ sản phẩm giữ TẠI m.
-  - Tuần tự / trạng thái: Markov trên tập sản phẩm đang giữ (64 trạng thái), lùi về độ phổ biến khi trạng thái hiếm.
-  - Đồ thị: LightGCN (He và cộng sự 2020) trên đồ thị khách – sản phẩm của tập train, BPR, 3 lớp lan truyền.
-  - Mô hình của hệ thống: LightGBM đa nhiệm + đặc trưng hành vi (champion trong registry).
-
-Chống rò rỉ: mọi mô hình chỉ học trên split train (tháng < VALID_START). ItemKNN / EASE / ALS / Markov dùng sản phẩm
-khách giữ TẠI tháng chụp của dòng test (biết được ở m); LightGCN theo đúng cách transductive chuẩn (vector khách học
-trên train, khách mới không có vector thì lùi về độ phổ biến, báo cáo độ phủ).
-
-    python -m recsys.v2.compare [--seeds 3] [--epochs 200]
-"""
+"""So sánh với các họ thuật toán gợi ý chuẩn (ItemKNN, EASE, ALS, Markov, LightGCN...) trên cùng tập test thời gian corebank."""
 
 from __future__ import annotations
 

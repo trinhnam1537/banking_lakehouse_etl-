@@ -1,15 +1,4 @@
-"""Client Reco API (Lambda Function URL, AuthType AWS_IAM): ký SigV4 bằng credential của role persona.
-
-Đây là cách một kênh (CRM / app ngân hàng / tổng đài) lấy gợi ý: không đọc Athena, không cần biết lakehouse. Portal
-dùng client này ở trang RM (vai CRM) và "Ưu đãi cho bạn" (vai app số).
-
-    $env:FINGRAPH_RECO_API_URL = "<terraform output reco_api.url>"
-    python -m recsys.v2.api_client health
-    python -m recsys.v2.api_client recommend 874 [--profile fg-analyst-mcp]
-    python -m recsys.v2.api_client why-not 874 card_gold
-    python -m recsys.v2.api_client event 874 accept --product card_classic --rec-uid <uid>
-    python -m recsys.v2.api_client recommend 3 --profile fg-client2-mcp      # 403: khách chỉ xem của mình
-"""
+"""Client Reco API (Lambda Function URL, AWS_IAM): ký SigV4 bằng credential persona; kênh lấy gợi ý không cần lakehouse."""
 
 from __future__ import annotations
 

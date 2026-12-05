@@ -1,7 +1,4 @@
-# MBD-mini detail/geo — nam trong detail.tar.gz (1,97 GB, chung archive voi trx/geo/dialog).
-# TAT: qua lon cho Python Shell (1 GB RAM, ghi ~10 GB NDJSON). Huong xu ly sau: tai archive ve
-# landing/_inbox/mbd/ (mot lan), giai nen thanh parquet, roi entry s3file tren profile src-spark.
-# Tai lieu: docs/sourcing/uc2-datasets.md muc "MBD detail".
+# MBD-mini detail/geo (detail.tar.gz 1,97 GB): TAT vi qua lon cho Python Shell; huong sau: parquet + s3file src-spark.
 
 name: mbd_detail_geo
 source_type: httpfile

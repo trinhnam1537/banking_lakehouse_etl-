@@ -1,17 +1,4 @@
-"""Tool của agent (bước O11): HẸP, CÓ KIỂU, mỗi kết quả kèm uid / triple_id để trích dẫn.
-
-Vì sao tool hẹp thay vì để LLM tự viết SQL: text-to-SQL trên schema thô ra câu đúng cú pháp nhưng
-sai nghĩa (không biết đi disp -> card, không biết "thẻ tín dụng" gồm mọi lớp con). Mỗi tool ở đây
-mã hoá sẵn một đường đi đúng trên đồ thị; LLM chỉ chọn tool và điền tham số.
-
-Mọi tham số đi vào SQL đều được KIỂM bằng regex hoặc escape trước (uid 32 hex, lớp `fin:Xxx`,
-ngày ISO): chặn SQL injection từ prompt. Tool `query` chỉ cho SELECT/WITH trên database cho phép,
-và dù vậy vẫn chạy dưới workgroup Athena của persona (trần quét) + quyền Lake Formation của persona:
-lớp kiểm ở đây là lớp thứ nhất, không phải lớp duy nhất.
-
-Backend tách riêng (run_sql) để test không cần AWS và để sau này đổi sang Neptune (openCypher)
-cho truy vấn nhiều bước nhảy mà không đổi hợp đồng tool (docs/NEPTUNE.md).
-"""
+"""Tool hẹp, có kiểu của agent (mỗi kết quả kèm uid để trích); mọi tham số SQL được kiểm regex/escape chống injection."""
 
 from __future__ import annotations
 
@@ -128,8 +115,7 @@ def sql_entity(uid: str) -> str:
 
 
 # ---------------------------------------------------------------- hệ gợi ý (docs/ARCHITECTURE-ROLES.md)
-# Bảng phục vụ CHUNG (recsys/v2/refresh.py publish): gợi ý + lý do có cấu trúc, miền corebank ở tháng live.
-# rec_uid / reason_uid = uid của node fin:Recommendation / fin:Reason trên đồ thị (cùng khoá tự nhiên).
+# Bảng phục vụ chung (recsys/v2/refresh.py publish); rec_uid / reason_uid = uid node trên đồ thị.
 RECO_DOMAIN = "corebank"
 
 
@@ -179,10 +165,7 @@ def sql_neighborhood(uid: str, predicate_iri: Optional[str], direction: str, lim
 
 
 def sql_count_holders(product_class: str, region_label: Optional[str], as_of: Optional[str]) -> str:
-    """CQ2: số khách giữ sản phẩm thuộc lớp X (gồm MỌI lớp con, qua bảng subclass).
-
-    Trả cả dòng TỔNG theo nguồn (class_iri = '*'): số khách KHÁC NHAU giữ ít nhất một lớp con. Cộng các dòng theo lớp
-    con là SAI khi một khách giữ nhiều lớp con (đánh giá 11-18, câu A03: cộng ra 1.574, đúng là 1.404)."""
+    """CQ2: số khách giữ sản phẩm lớp X (gồm lớp con); dòng tổng '*' đếm khách khác nhau, không cộng các lớp con."""
     c, d = _cls(product_class), _date(as_of)
     region = ""
     if region_label:
@@ -209,8 +192,7 @@ ORDER BY c.source_system, (p.class_iri IS NULL) DESC, customers DESC""".strip()
 
 
 # ---------------------------------------------------------------- openCypher (Neptune)
-# Mọi giá trị vào truy vấn đi qua `params` — không ghép chuỗi. Độ dài đường đi không tham số hoá được
-# trong openCypher nên chèn SỐ NGUYÊN đã kiểm biên (int + min/max), không bao giờ chèn chuỗi.
+# Giá trị đi qua `params`, không ghép chuỗi; độ dài đường đi chỉ chèn số nguyên đã kiểm biên.
 
 LINK_TYPES = ("transfersTo", "isHeldBy", "involvedIn", "isDirectlyOwnedBy", "sameAs", "holdsAccount",
               "isAuthorizedOn", "atBank", "hasHolding", "ofProduct")
@@ -249,9 +231,7 @@ def cypher_aml_transfers(hops: int) -> str:
 
 
 def sql_sanctions_review(uid: Optional[str], min_confidence: Optional[float], limit: int) -> str:
-    """Hàng đợi người duyệt O8 (track_a_onto.same_as_review): cặp khách nội bộ ~ thực thể OpenSanctions có
-    confidence [0.6, 0.9) — CHƯA thành cạnh sameAs. evidence là cờ (name=exact|fuzzy:0.91; birth=...; country=...),
-    không chứa tên; nhãn khách là 'Khách N' (không PII), nhãn bên cấm vận là tên công khai của OpenSanctions."""
+    """Hàng đợi duyệt O8: cặp khách ~ thực thể OpenSanctions confidence [0.6, 0.9), chưa thành sameAs; không chứa PII."""
     try:
         lo = 0.6 if min_confidence is None else float(min_confidence)
     except (TypeError, ValueError):
@@ -566,11 +546,7 @@ class Tools:
 
 
 class AthenaBackend:
-    """Chạy SQL qua Athena dưới workgroup của persona (trần quét, nơi ghi kết quả).
-
-    Credential là của PERSONA người hỏi (assume role trước khi tạo session boto3): Lake Formation
-    lọc dữ liệu ở tầng lưu trữ, nên prompt injection không đọc được thứ persona không được đọc.
-    """
+    """Chạy SQL qua Athena bằng credential và workgroup của persona người hỏi (Lake Formation lọc ở tầng lưu trữ)."""
 
     def __init__(self, workgroup: str, session=None, region: str = "ap-southeast-1", timeout_s: int = 60):
         import boto3

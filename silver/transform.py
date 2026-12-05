@@ -1,14 +1,4 @@
-"""Cột chuỗi -> cột có kiểu + cột kỹ thuật ds_* + khử trùng lặp + quality.
-
-Thứ tự trong `build()` là có chủ ý:
-
-  transform -> cast -> default -> expr -> filter -> technical -> dedup -> quality
-
-  - expr đứng SAU cast: `price * qty` phải nhân số, không nhân chuỗi.
-  - filter đứng SAU cast: điều kiện viết trên kiểu thật (`d >= date'2024-01-01'`).
-  - dedup đứng SAU technical: cần ds_key và ds_cdc_index để chọn bản mới nhất.
-  - quality đứng CUỐI: đếm trên đúng thứ sắp ghi.
-"""
+"""Cột chuỗi -> có kiểu + ds_* + dedup + quality; thứ tự build() cố ý: transform->cast->default->expr->filter->technical->dedup->quality."""
 
 from __future__ import annotations
 
@@ -139,11 +129,7 @@ def add_technical(df, cfg: SilverConfig, run_id: str, source_label: str,
 
 
 def dedup(df, cfg: SilverConfig):
-    """Mỗi ds_key giữ bản ghi có ds_cdc_index lớn nhất.
-
-    Hoà thì ưu tiên dòng raw đọc sau (`_x_ord`) — cùng mốc thì bản kéo sau
-    là bản đúng hơn. Không có key thì không khử (bảng sự kiện).
-    """
+    """Mỗi ds_key giữ bản có ds_cdc_index lớn nhất (hoà thì lấy dòng đọc sau); không có key thì không khử."""
     from pyspark.sql import Window
     from pyspark.sql import functions as F
 

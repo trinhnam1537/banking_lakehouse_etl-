@@ -1,21 +1,4 @@
-"""Điểm vào của Glue job và của chạy tay.
-
-Ba nguồn cấu hình, theo thứ tự ưu tiên:
-
-  --config <duong/dan.yml>          đọc từ file      (chay tay, kiem thu)
-  --CONFIG_SNAPSHOT <b64>           ảnh chụp do Lambda trigger đã đọc, áp
-                                    override và kiểm tra — lần chạy dùng
-                                    ĐÚNG cấu hình đã được duyệt, kể cả khi
-                                    bảng config đổi giữa chừng
-  --JOB_CONFIG_TABLE + --JOB_NAME   đọc từ DynamoDB  (Glue job chạy thật)
-
-Cả ba đi qua cùng một hàm `from_dict()` nên cùng một bộ kiểm tra.
-
-Glue truyền tham số dạng `--KEY value` và tự chen thêm vài tham số của riêng
-nó, nên dùng `parse_known_args`. Tham số VIẾT HOA không nhận ra được đẩy vào
-biến môi trường — đó là cách entry YAML tham chiếu `${KAFKA_BOOTSTRAP}` được,
-vì Glue không cho đặt biến môi trường tuỳ ý cho job.
-"""
+"""Điểm vào Glue job / chạy tay: cấu hình từ --config, --CONFIG_SNAPSHOT hoặc DynamoDB, cùng kiểm qua from_dict()."""
 
 from __future__ import annotations
 
@@ -29,11 +12,7 @@ from .runner import SourceRunner
 
 
 def _promote_to_env(unknown_args) -> None:
-    """Biến tham số `--TEN_HOA value` thành biến môi trường `TEN_HOA`.
-
-    Chỉ nhận tham số VIẾT HOA để không nuốt nhầm cờ nội bộ của Glue
-    (`--job-bookmark-option`, `--enable-metrics`...).
-    """
+    """Biến tham số `--TEN_HOA value` thành biến môi trường (chỉ VIẾT HOA để không nuốt cờ nội bộ của Glue)."""
     i = 0
     promoted = []
     while i < len(unknown_args):

@@ -1,17 +1,5 @@
-# Mapping core banking (silver_corebank) -> FinGraph. Buoc O5, docs/ONTOLOGY-BUILD.md; thiet ke: ONTOLOGY.md 5.1.
-#
-# CUNG cau truc va dinh nghia san pham voi berka.yml (corebank duoc nap tu Berka, truc thoi gian
-# doi +24 nam, simulator sinh them giao dich hang ngay). Sua mot file thi sua ca file kia;
-# test_mapping kiem hai file co cung tap id muc.
-#
-# Khac Berka:
-#   - Bang silver la SCD2: {silver_corebank.x} = phien ban HIEN HANH (ds_is_current).
-#   - Lich su SCD2 (ds_valid_from/to) CHUA dua vao valid_from/to: do la ngay he thong NHIN THAY
-#     thay doi (ngay ingest), khong phai ngay nghiep vu. Tron hai truc se lam hong dac trung
-#     point-in-time. Truc nghiep vu lay tu cot nghiep vu (opened_date, granted_date...).
-#   - counterparty_account khong nullif 0 o silver -> loc them `<> 0`.
-#   - Khach co status ACTIVE | CLOSED -> thuoc tinh `status`.
-#   - Nhan KHONG dung full_name (PII): "Khach 2".
+# Mapping core banking -> FinGraph (O5): CUNG cau truc voi berka.yml (sua ca hai, test_mapping kiem); {silver_corebank.x} = ban hien hanh.
+# valid_from/to lay tu cot nghiep vu, KHONG tu ds_valid_from/to (ngay ingest) de giu point-in-time; nhan khong dung full_name.
 
 source_system: corebank
 database: silver_corebank
@@ -88,9 +76,7 @@ entities:
     attributes:
       external: "'true'"
 
-  # Goi y + ly do co cau truc cua he goi y (docs/ARCHITECTURE-ROLES.md): ban CHEP kiem toan cua bang phuc vu
-  # track_a_gold.reco_topk / reco_reason (python -m recsys.v2.refresh). Khoa tu nhien TRUNG recsys/v2/explain.py
-  # (REC_KEY) nen uid tren do thi = rec_uid / reason_uid o gold: agent trich mot id, doc tu dau cung duoc.
+  # Goi y + ly do: ban chep kiem toan cua track_a_gold.reco_topk/reco_reason; khoa TRUNG REC_KEY nen uid = rec_uid/reason_uid.
   - id: recommendation
     class: fin:Recommendation
     from: track_a_gold.reco_topk

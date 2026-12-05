@@ -1,9 +1,4 @@
-"""Điều phối hệ gợi ý v2. Xem recsys/v2/__init__.py và docs/RECSYS-V2.md.
-
-    python -m recsys.v2.run all --domain mbd        # train + evaluate + online
-    python -m recsys.v2.run all --domain berka      # train + evaluate + score
-    python -m recsys.v2.run publish --domain berka  # đưa reco_topk lên track_a_gold (persona analyst)
-"""
+"""Điều phối hệ gợi ý v2 (train / evaluate / online / score / publish). Xem recsys/v2/__init__.py và docs/RECSYS-V2.md."""
 
 from __future__ import annotations
 
@@ -273,9 +268,7 @@ def online_md(r: dict) -> str:
 
 # ---------------------------------------------------------------------------------------------- score
 def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
-    """Bảng PHỤC VỤ: mỗi khách nhận danh sách của NHÓM thử nghiệm của mình (online.assign theo băm client_id):
-    treatment = v2 (giá trị kỳ vọng), control = sản phẩm phổ biến nhất (cách làm khi chưa có mô hình). Kèm bảng điểm
-    đầy đủ (mọi sản phẩm đủ điều kiện) cho trang chiến dịch."""
+    """Bảng phục vụ theo nhóm thử nghiệm (treatment = v2, control = phổ biến nhất) kèm bảng điểm đầy đủ cho trang chiến dịch."""
     import pandas as pd
 
     from .data import serving_frame

@@ -1,34 +1,5 @@
-"""PRE-TRAIN — UC2 "sản phẩm tiếp theo": bộ dữ liệu huấn luyện từ gold Berka.
-
-Đầu vào: track_a_gold.berka_client_month + berka_product_event (transforms.gold.berka_uc2).
-Đầu ra (track_a_pretrain):
-
-  uc2_next_product        mỗi dòng = (khách, tháng chụp m, sản phẩm p CHƯA giữ tại m)
-      label = 1 nếu khách mua p trong H tháng SAU m (m+1 .. m+H), ngược lại 0
-      đặc trưng = toàn bộ cột của client_month tại m (kể cả has_* của sản phẩm khác)
-      split = train | valid | test theo THỜI GIAN của m
-  uc2_next_product_stats  (split, product): số dòng, số dương, tỉ lệ dương — kiểm nhanh
-                          trước khi huấn luyện (mất cân bằng, tập nào rỗng)
-
-Dạng "dài" (một dòng một cặp khách-sản phẩm) thay vì 6 cột nhãn: mô hình xếp hạng
-(LightGBM lambdarank, two-tower) và mô hình propensity theo từng sản phẩm đều đọc thẳng
-được; cột `product` làm đặc trưng phân loại hoặc làm khoá lọc.
-
-Ba điều kiện chống rò rỉ (leakage), là lý do tầng này tách khỏi gold:
-  1. Đặc trưng ở m chỉ dùng dữ liệu <= cuối tháng m (bất biến của gold).
-  2. Bỏ cặp (khách, p) mà khách ĐÃ giữ p tại m — không có gì để dự đoán.
-  3. Chia tập theo thời gian, không ngẫu nhiên: train < VALID_START <= valid < TEST_START <= test.
-     Bỏ tháng chụp có cửa sổ nhãn vượt quá dữ liệu (m + H > tháng cuối) — nhãn 0 ở đó là
-     "chưa biết", không phải "không mua".
-  Thêm: bỏ tháng có tenure < MIN_TENURE (chưa đủ lịch sử cho đặc trưng 3 tháng).
-
-Tham số: GOLD_DB, PRETRAIN_DB, HORIZON_MONTHS (3), MIN_TENURE (3),
-         VALID_START (1997-07-01), TEST_START (1998-01-01), FEATURE_VERSION (v1),
-         SOURCE_PREFIX (berka -> đọc <prefix>_client_month / <prefix>_product_event),
-         OUT_TABLE (uc2_next_product), LABEL_END (rỗng = tháng cuối của dữ liệu).
-LABEL_END: tháng cuối mà nhãn còn đáng tin. Corebank: simulator (từ 2023-01) không tạo vay / thẻ mới cho khách cũ,
-nên nhãn sau 2022-12 là 0 GIẢ; mọi tháng chụp có cửa sổ nhãn vượt LABEL_END bị bỏ (như vượt tháng cuối).
-"""
+"""PRE-TRAIN UC2 "sản phẩm tiếp theo": dạng dài (khách, tháng m, sản phẩm chưa giữ), label = mua trong H tháng sau m.
+Chống rò rỉ: đặc trưng <= cuối tháng m, chia tập theo thời gian, bỏ tháng có cửa sổ nhãn vượt dữ liệu / LABEL_END."""
 
 from __future__ import annotations
 

@@ -1,16 +1,4 @@
-"""Đánh giá ONLINE của hệ gợi ý v2 (docs/RECSYS-V2.md mục 6): nhật ký sự kiện, thử nghiệm A/B, interleaving, bandit.
-
-Đồ án chưa có người dùng thật ở quy mô đủ để thử nghiệm, nên có HAI phần tách bạch:
-
-1. Hạ tầng online THẬT (dùng ngay trên portal): sự kiện `RecoEvent` (impression / click / accept / dismiss) ghi JSONL
-   (`EventLog`), gán nhóm thử nghiệm ổn định theo băm client_id (`assign`), và `online_metrics` tính CTR, tỉ lệ nhận,
-   tỉ lệ bỏ qua theo nhóm + sản phẩm từ log. Đây là thứ sẽ chạy khi có người dùng.
-
-2. Mô phỏng để kiểm chứng PHƯƠNG PHÁP (không phải kết quả kinh doanh): khách ảo trả lời theo nhãn THẬT của tập test
-   (khách có mua sản phẩm k trong tháng sau thì dễ nhận lời chào k), có thiên lệch vị trí và mệt mỏi khi bị chào lặp.
-   Trên đó chạy: A/B (z-test hai tỉ lệ, kiểm SRM, cỡ mẫu / power, hiện tượng "nhìn trộm" làm tăng dương tính giả),
-   interleaving team-draft (nhạy hơn A/B), và bandit Thompson (học online, đo regret).
-"""
+"""Đánh giá online hệ gợi ý v2: hạ tầng thật (nhật ký sự kiện, gán nhóm, chỉ số) + mô phỏng A/B, interleaving, bandit."""
 
 from __future__ import annotations
 
@@ -73,10 +61,7 @@ SILVER_EVENTS = "silver_corebank.reco_event"
 
 
 class ApiEventLog:
-    """Nhật ký sự kiện qua lake (thay file JSONL cục bộ, docs/SAN-PHAM-CUOI.md mục 5.2):
-    ghi bằng Reco API (POST /v1/events -> S3 _inbox -> sourcing reco_events -> silver_corebank.reco_event),
-    đọc từ silver bằng Athena dưới persona. Cùng giao diện write / read với EventLog; `variant` tính lại bằng `assign`
-    (băm ổn định) nên không cần lưu."""
+    """Nhật ký sự kiện qua lake: ghi bằng Reco API, đọc silver_corebank.reco_event qua Athena; cùng giao diện với EventLog."""
 
     def __init__(self, profile: str, workgroup: str, url: Optional[str] = None, lookback_days: int = 365):
         self.profile, self.workgroup, self.url, self.lookback = profile, workgroup, url, int(lookback_days)
@@ -193,9 +178,7 @@ def srm(na: int, nb: int, share_b: float = 0.5) -> Dict:
 # ============================================================================== 3. mô phỏng phản hồi khách
 @dataclass
 class ResponseModel:
-    """Khách ảo: P(click | hiển thị sản phẩm k ở vị trí r) = examine[r] * (a_buy nếu nhãn thật = 1, ngược lại a_no).
-    P(accept | click) = c_buy / c_no. Mệt mỏi: mỗi lần đã bị chào cùng sản phẩm trước đó nhân hệ số fatigue.
-    Bỏ qua (dismiss) với xác suất d_no khi không click. Tham số là GIẢ ĐỊNH, ghi trong báo cáo."""
+    """Khách ảo: xác suất click/accept theo vị trí và nhãn thật, có mệt mỏi khi chào lặp; tham số là giả định."""
     examine: tuple = (1.0, 0.6, 0.4)
     a_buy: float = 0.5
     a_no: float = 0.03

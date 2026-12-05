@@ -1,8 +1,4 @@
-"""Reader REST API (sourcing/readers/api.py).
-
-Không gọi mạng thật: hoặc thay `_fetch` bằng hàm giả trả từng trang, hoặc thay
-`urllib.request.urlopen` khi cần test chính phần HTTP (retry, mã lỗi).
-"""
+"""Reader REST API (sourcing/readers/api.py): không gọi mạng, thay `_fetch` hoặc `urlopen` bằng bản giả."""
 
 from __future__ import annotations
 

@@ -1,9 +1,5 @@
-# Silver Berka — tai lieu: docs/sourcing/berka.md (muc "Silver")
-# Nguon: entry sourcing `berka_order` -> landing/berka/order/ (manifest -> Lambda trigger -> entry nay)
-#
-# Ten bang silver la `standing_order` (khong phai `order`: tu khoa SQL), cung ten voi
-# silver_corebank.standing_order. CDC5, nguon tinh -> simple overwrite_table.
-# k_symbol trong o nguon la '' (1.379 dong) -> NULL.
+# Silver Berka (docs/sourcing/berka.md): entry sourcing `berka_order` -> bang `standing_order` (`order` la tu khoa SQL), simple overwrite_table.
+# k_symbol trong o nguon la '' -> NULL.
 
 name: berka_standing_order
 description: Lenh chuyen tien dinh ky (Berka goc)

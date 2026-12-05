@@ -1,20 +1,5 @@
--- "Hệ thống cho vay" giả lập theo Home Credit Default Risk (Kaggle 2018), 7 bảng.
--- Nạp: simulators/lending/seed.py (file Kaggle nếu có, không thì sinh tổng hợp cùng schema).
--- Sinh mới: simulators/lending/simulate.py.
---
--- Những gì khác bản Kaggle, và vì sao (tầng sourcing cần):
---   * Bảng con không có khoá đơn (bureau_balance, pos_cash_balance, credit_card_balance,
---     installments_payments có dòng TRÙNG) -> thêm `id bigserial`: vừa là khoá, vừa là
---     mốc CDC1 chia khúc (reader JDBC chỉ nhận MỘT cột mốc).
---   * created_at / updated_at + trigger cho bảng bị sửa (application, bureau,
---     previous_application) -> mốc CDC1 theo thời gian.
---   * application.customer_ref = core.client.client_id: hồ sơ vay nối về khách core banking
---     (bảng ánh xạ GIẢ LẬP, ghi rõ trong docs/sources/lending.md).
---   * application_date: ngày nộp thật; các cột DAYS_* giữ nguyên nghĩa "số ngày tính tới
---     ngày nộp" như nguồn (silver đổi thành ngày tuyệt đối).
---   * TARGET (vỡ nợ) KHÔNG nằm trong hệ thống nguồn: là nhãn đến sau, simulator ghi
---     thành file nhãn riêng (landing/_inbox/lending/labels/).
---   * Cột ít dùng của application (122 cột gốc) nằm trong `extra jsonb` thay vì mất đi.
+-- "Hệ thống cho vay" giả lập theo Home Credit Default Risk (Kaggle 2018), 7 bảng; nạp bằng seed.py, sinh mới bằng simulate.py.
+-- Khác Kaggle cho sourcing: thêm id/created_at/updated_at làm mốc CDC1, customer_ref nối khách core, TARGET tách thành file nhãn.
 
 CREATE SCHEMA IF NOT EXISTS lending;
 

@@ -1,9 +1,4 @@
-"""Fixture dùng chung cho test framework sourcing.
-
-Mọi thứ AWS (DynamoDB, S3, Secrets Manager, SQS) đều giả lập bằng `moto`
-trong bộ nhớ — test không bao giờ chạm tài khoản thật, không tốn tiền, và
-chạy được trong CI mà không cần credential.
-"""
+"""Fixture chung cho test sourcing: mọi dịch vụ AWS giả lập bằng `moto`, không cần credential thật."""
 
 from __future__ import annotations
 

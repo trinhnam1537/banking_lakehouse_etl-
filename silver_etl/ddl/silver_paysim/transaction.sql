@@ -1,6 +1,4 @@
--- silver_paysim.transaction — giao dich vi dien tu PaySim (6,36 trieu dong / 31 ngay).
--- Sinh tu entry `paysim_transaction` (simple append), SUA TAY:
---   PARTITIONED BY (ds_partition_date): = ngay nghiep vu (txn_date), ~205 nghin dong/ngay.
+-- silver_paysim.transaction — giao dich vi PaySim (6,36 trieu dong / 31 ngay); simple append, SUA TAY partition theo txn_date.
 -- Khoa: txn_ref -> silver_paysim.fraud_label.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_paysim.transaction (
     `txn_ref` string COMMENT 'Ma doi soat do doi tac cap (PS + so dong goc)',

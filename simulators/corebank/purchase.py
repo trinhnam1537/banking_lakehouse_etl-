@@ -1,19 +1,4 @@
-"""Hành vi MUA SẢN PHẨM của khách hiện hữu: khép vòng phản hồi của hệ gợi ý (docs/KE-HOACH-HOAN-THIEN.md P1-6).
-
-Trước đây simulator chỉ sinh giao dịch và khách mới, không ai mua vay / thẻ, nên tháng live không có nhãn và không đo
-được tác động của gợi ý. Module này thêm:
-
-  1. XU HƯỚNG MUA ẨN ("sự thật" của thế giới giả lập, hệ gợi ý KHÔNG biết): xác suất mua mỗi tháng của khách với sản
-     phẩm chưa giữ = tỉ lệ nền × exp(hệ số · đặc trưng chuẩn hoá). Tỉ lệ nền lấy theo lịch sử Berka (vay ~1%/tháng,
-     thẻ classic ~1,5%, junior ~0,3%, vàng ~0,3%); hệ số dựa trên số dư, thu nhập, tuổi.
-  2. HIỆU ỨNG ĐƯỢC CHÀO: nếu khách đang được chào sản phẩm (danh sách chào do hệ gợi ý xuất ra S3, có nhóm A/B), xác
-     suất nhân (1 + UPLIFT × hệ số vị trí). Vị trí 1 / 2 / 3 = 1,0 / 0,6 / 0,4 (khớp recsys/v2/online.py).
-  3. Ghi lượt mua như hệ thống thật: INSERT core.loan / core.card -> sourcing CDC -> silver -> gold
-     (corebank_product_event). Kèm bảng kiểm toán core.sim_purchase (sự thật để kiểm chứng phép đo, KHÔNG được
-     sourcing đọc: hệ gợi ý chỉ thấy lượt mua qua dữ liệu nghiệp vụ như ngân hàng thật).
-
-Vì biết UPLIFT thật, phép đo A/B trên lake (recsys/v2/online_loop.py) kiểm chứng được: ước lượng có gần sự thật không.
-"""
+"""Hành vi mua sản phẩm của khách hiện hữu (xu hướng ẩn + hiệu ứng được chào UPLIFT) để khép vòng phản hồi của hệ gợi ý."""
 
 from __future__ import annotations
 

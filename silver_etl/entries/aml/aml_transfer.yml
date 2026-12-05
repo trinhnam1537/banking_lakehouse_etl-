@@ -1,11 +1,5 @@
-# Silver IBM AML — tai lieu: docs/sourcing/ibm-aml.md, docs/sourcing/spark-sourcing.md muc 3
-# Nguon: entry sourcing `aml_transfers_history` -> landing/aml/transfers_history/ (file lo, cot phang)
-# Phan Kafka (aml/transfers, ban tin boc trong `value`) se la entry thu hai ghi CUNG bang nay
-# (simple append, moi entry mot ds_source) khi aml_transfers duoc bat.
-#
-# Bang SU KIEN: giao dich chi INSERT -> simple append, idempotent theo manifest.
-# 32 trieu dong / ~16 ngay -> partition theo NGAY nghiep vu (~2 trieu dong/partition).
-# KHONG co nhan o day (xem silver_aml.label, den tre 14 ngay).
+# Silver IBM AML (docs/sourcing/ibm-aml.md): entry sourcing `aml_transfers_history`; ban Kafka sau nay ghi CUNG bang (ds_source rieng).
+# Bang SU KIEN: simple append idempotent theo manifest, partition theo NGAY nghiep vu; KHONG co nhan (xem silver_aml.label).
 
 name: aml_transfer
 description: IBM AML - giao dich chuyen tien lien ngan hang (khong nhan), append theo manifest

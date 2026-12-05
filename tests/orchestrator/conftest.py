@@ -1,9 +1,4 @@
-"""Fixture cho Lambda trigger.
-
-DynamoDB giả lập bằng moto. Step Functions thì dùng một client GIẢ tự viết:
-test cần kiểm tra đúng input gửi đi và điều khiển trạng thái execution trả
-về (RUNNING rồi SUCCEEDED...), việc mà moto không cho chỉnh.
-"""
+"""Fixture Lambda trigger: DynamoDB bằng moto, Step Functions bằng client giả để điều khiển trạng thái execution."""
 
 from __future__ import annotations
 

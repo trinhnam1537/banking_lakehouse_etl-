@@ -15,9 +15,7 @@ pytestmark = requires_spark
 
 @pytest.fixture(autouse=True)
 def _ctas_writer(monkeypatch):
-    """Thay the bang nguyen khoi (writeTo().createOrReplace() / CTAS) goi Hadoop NativeIO ma
-    winutils tren may Windows nay khong ho tro; Glue (Linux) khong gap. Test dung CREATE TABLE +
-    INSERT OVERWRITE (cung bang Iceberg, cung ghi de toan bo du lieu); code production giu nguyen."""
+    """Thay CTAS (NativeIO loi winutils tren Windows) bang CREATE TABLE + INSERT OVERWRITE; production giu nguyen."""
     def ctas(df, db, name, partition_by=None, comment=""):
         view = f"_v_{name}"
         df.createOrReplaceTempView(view)

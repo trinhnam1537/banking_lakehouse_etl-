@@ -1,5 +1,4 @@
--- silver_bank_marketing.contact_full — UCI Bank Marketing bank-full (45.211 lan goi, 2008-2010).
--- Sinh tu entry `bank_marketing_contact_full` (simple overwrite_table: bo tinh, CDC5). Khong partition.
+-- silver_bank_marketing.contact_full — UCI bank-full (45.211 lan goi, 2008-2010); overwrite_table, khong partition.
 -- Khoa: (source_file, source_row) — nguon khong co ma khach. Nhan UC2: subscribed.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_bank_marketing.contact_full (
     `source_file` string COMMENT 'File goc trong archive UCI',

@@ -1,20 +1,4 @@
-"""Lý do gợi ý CÓ CẤU TRÚC (docs/ARCHITECTURE-ROLES.md mục 4): thay chuỗi tên đặc trưng SHAP bằng lý do có giá trị
-thật, so sánh với tổng thể và với người từng mua, luật đủ điều kiện, và "vì sao KHÔNG" cho sản phẩm bị loại.
-
-Mỗi dòng lý do (bảng track_a_gold.reco_reason):
-  reason_type   behaviour | holding | peer_region | rule_pass   (status = shown, gắn với một gợi ý)
-                already_held | rule_block | cooldown | low_probability  (status = blocked: trả lời "vì sao không")
-  feature, value, population_pct (phân vị trong khách cùng tháng chấm), adopter_median (trung vị của người từng
-  mua sản phẩm, tập train), shap, direction, text_vi, evidence_uid / evidence_kind (node trên đồ thị hoặc IRI luật)
-
-Nguyên tắc (có test):
-  1. Đặc trưng NHẠY CẢM / bối cảnh (giới tính, tuổi, vùng, tháng trong năm, đặc trưng quận, `product`) không bao giờ
-     thành lý do, kể cả khi SHAP lớn. Tỉ trọng SHAP của chúng ghi ở `sensitive_share` để báo cáo.
-  2. Trung thực: lý do hành vi chỉ lấy đặc trưng có SHAP > 0 cho ĐÚNG sản phẩm được gợi ý; con số hiển thị là giá
-     trị trong dòng đặc trưng.
-  3. uid tất định: rec_uid / reason_uid = transforms.onto.ids.make_uid(...) với cùng khoá tự nhiên mà mapping đồ thị
-     dùng, nên gold và KG có chung id (agent trích dẫn một id).
-"""
+"""Lý do gợi ý có cấu trúc (reco_reason) kèm "vì sao không"; không dùng đặc trưng nhạy cảm, trung thực SHAP, uid tất định."""
 
 from __future__ import annotations
 
@@ -75,8 +59,7 @@ FEATURE_META: Dict[str, Feat] = {
     "region_code": Feat("vùng", COUNT, "sensitive"), "product": Feat("tỉ lệ nền sản phẩm", RATIO, "sensitive"),
 }
 # Lớp ontology của sản phẩm "đang giữ" (bằng chứng): sản phẩm chào lấy từ ontology, cộng hai sản phẩm chỉ có trong dữ liệu
-# Nhóm đặc trưng tương quan mạnh: mỗi nhóm chỉ nêu MỘT lý do (mạnh nhất). Không gom thì "số dư bình quân 3 tháng",
-# "số dư thấp nhất 3 tháng", "số dư cuối tháng" cùng xuất hiện, đọc lặp và giả tạo cảm giác có 3 bằng chứng độc lập.
+# Nhóm đặc trưng tương quan mạnh: mỗi nhóm chỉ nêu MỘT lý do (mạnh nhất) để tránh lý do lặp.
 FAMILY = {
     **{f: "balance" for f in ("avg_balance_3m", "avg_balance", "min_balance_3m", "min_balance", "end_balance")},
     **{f: "inflow" for f in ("inflow_3m", "inflow", "inflow_trend")},
@@ -89,9 +72,7 @@ HELD_IRI = {"has_household": "fin:RecurringPayment", "has_insurance": "fin:Insur
 
 SHOWABLE = {"behaviour", "holding"}
 MAX_BEHAVIOUR = 3
-# Lý do hành vi phải ĐÓNG GÓP ĐÁNG KỂ: >= 10% tổng SHAP dương của gợi ý và >= 0,02 log-odds. Không có đặc trưng nào
-# đạt thì KHÔNG bịa lý do hành vi (chỉ còn lý do đang giữ / luật): đặc trưng nhiễu có SHAP dương rất nhỏ vẫn trung thực
-# với mô hình nhưng vô nghĩa với người đọc (đo trên dữ liệu thử: 50% "lý do" số 1 là nhiễu khi không có ngưỡng).
+# Lý do hành vi phải đóng góp đáng kể (>= 10% SHAP dương và >= 0,02 log-odds); không đạt thì không bịa lý do hành vi.
 MIN_SHAP_SHARE, MIN_SHAP_ABS = 0.10, 0.02
 PEER_MIN_RATIO, PEER_MIN_N = 1.2, 30
 REC_KEY = ("client_id", "product", "scored_month", "model_version")
@@ -182,10 +163,7 @@ def _behaviour_text(name: str, v, pct: float, adopter: Optional[float], product_
 
 def explain(ds, d: pd.DataFrame, model, picked: List[List[int]], P: np.ndarray, status: Dict[str, np.ndarray],
             profile: Optional[Dict] = None, region_col: str = "region") -> pd.DataFrame:
-    """Sinh bảng lý do cho các dòng `d` (một dòng = một khách ở tháng chấm).
-
-    picked[i] = chỉ số sản phẩm ĐƯỢC gợi ý (theo thứ hạng) cho dòng i.
-    status = {"held", "rule_fail", "cooldown", "low_p"}: ma trận (n, K) bool lý do bị loại, dùng cho dòng blocked."""
+    """Sinh bảng lý do cho các dòng `d`; picked = sản phẩm được gợi ý, status = ma trận lý do bị loại cho dòng blocked."""
     dom = ds.domain
     codes, prods = dom.codes, dom.products
     version = model.meta.get("version", "")

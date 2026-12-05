@@ -1,5 +1,4 @@
--- silver_opensanctions.entity — thuc the FtM day du (~305 nghin, ca thuc the lien quan), lich su SCD2.
--- Sinh tu entry `opensanctions_entity` (scd2, snapshot). properties: map<string, array<string>>.
+-- silver_opensanctions.entity — thuc the FtM day du (~305 nghin), SCD2 snapshot; properties: map<string, array<string>>.
 -- Hien hanh: WHERE ds_is_current AND ds_record_status <> 'D'. Khoa: entity_id.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_opensanctions.entity (
     `entity_id` string COMMENT 'Ma OpenSanctions (NK-... hoac ma nguon)',

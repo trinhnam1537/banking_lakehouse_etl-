@@ -1,12 +1,4 @@
-"""Các họ mô hình so sánh cho MBD-mini. Mọi hàm nhận (tr, va, te) đã chia theo thời gian và trả về
-(S_valid, S_test): ma trận xác suất (n, 4) ĐÃ HIỆU CHỈNH về thang gốc (bù lấy mẫu âm), để so được giữa
-các mô hình và trộn (ensemble) được.
-
-Quy ước huấn luyện chung (giống recsys.trainer để so công bằng):
-  - lấy mẫu âm trên TRAIN với tỉ lệ NEG_RATE, giữ mọi dòng dương, seed = SEED + j;
-  - dừng sớm theo average precision (PR-AUC) trên VALID, patience 100;
-  - TEST chỉ dùng một lần để báo cáo.
-"""
+"""Các họ mô hình so sánh cho MBD-mini: trả (S_valid, S_test) xác suất đã hiệu chỉnh về thang gốc, huấn luyện giống recsys.trainer."""
 
 from __future__ import annotations
 
@@ -63,9 +55,7 @@ def lgb_per_product(tr, va, te, cols, params=None, log=print, tag="lgb"):
 
 
 def lgb_tune(tr, va, cols, n_trials=16, log=print):
-    """Tìm siêu tham số ngẫu nhiên. Tiêu chí chọn = MAP@3 trên VALID (mục tiêu thật: xếp hạng sản phẩm cho từng
-    khách), KHÔNG phải PR-AUC trung bình: thử nghiệm đầu cho thấy tối ưu PR-AUC từng sản phẩm làm MAP@3 giảm
-    (điểm giữa các sản phẩm lệch thang). Không chạm tập test."""
+    """Tìm siêu tham số ngẫu nhiên, chọn theo MAP@3 trên VALID (tối ưu PR-AUC từng sản phẩm làm MAP@3 giảm)."""
     from recsys import metrics as M
 
     rng = np.random.default_rng(123)
@@ -178,10 +168,7 @@ SEQ_INPUTS = ["trx_m", "dtd", "log_tc", "zero_streak", "moy"]
 
 
 def gru_sequence(df, splits, log=print, epochs=12, hidden=64, seed=SEED):
-    """Mạng hồi quy GRU nhân quả: đầu ra ở bước m chỉ thấy đầu vào bước <= m. Đầu vào bước m gồm hoạt động
-    giao dịch tới m và nhãn của bước m-1 (lag1: việc mua trong tháng m, đã biết). Nhãn bước m là việc mua
-    tháng m+1 => không rò rỉ. Mất mát BCE có trọng số dương theo sản phẩm (thay cho lấy mẫu âm) => đầu ra đã
-    ở thang xác suất gốc khi pos_weight được bù lại (xem calibrate_weighted)."""
+    """GRU nhân quả (bước m chỉ thấy đầu vào <= m, không rò nhãn); BCE có pos_weight thay cho lấy mẫu âm."""
     import torch
     from torch import nn
 

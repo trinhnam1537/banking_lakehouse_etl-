@@ -1,9 +1,5 @@
--- Sinh tu entry `corebank_trans` (writer: simple), SUA TAY mot cho:
---   PARTITIONED BY (months(ds_partition_date)) — partition transform cua Iceberg.
---   ds_partition_date = ngay nghiep vu (trans_date). Theo ngay thi ~2.200 partition
---   x ~500 dong = qua nhieu file nho; theo thang ~75 partition x ~14 nghin dong.
---   Truy van loc `ds_partition_date = DATE'...'` van duoc Iceberg cat tia theo thang.
--- runner van tu them cot moi cua entry (ALTER TABLE ADD COLUMNS).
+-- Entry `corebank_trans` (simple), SUA TAY: PARTITIONED BY months(ds_partition_date=trans_date) de tranh qua nhieu file nho theo ngay.
+-- Loc theo ngay van duoc cat tia theo thang; runner van tu ADD COLUMNS cot moi.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_corebank.trans (
     `trans_id` bigint,
     `account_id` int,

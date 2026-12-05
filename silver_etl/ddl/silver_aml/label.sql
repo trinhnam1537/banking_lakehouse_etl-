@@ -1,5 +1,4 @@
--- silver_aml.label — nhan rua tien tung giao dich, den tre 14 ngay (chi huan luyen / danh gia).
--- Sinh tu entry `aml_label` (simple append). Khong partition: 2 cot, ~32 trieu dong, file Parquet nho.
+-- silver_aml.label — nhan rua tien tung giao dich, den tre 14 ngay; entry `aml_label` (simple append), khong partition.
 -- Khoa: txn_id -> silver_aml.transfer.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_aml.label (
     `txn_id` string COMMENT 'Khoa noi voi silver_aml.transfer',

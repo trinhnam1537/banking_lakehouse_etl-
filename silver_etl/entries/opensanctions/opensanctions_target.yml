@@ -1,10 +1,5 @@
-# Silver OpenSanctions targets (bo `sanctions`, targets.simple.csv ~72 nghin doi tuong) — docs/sourcing/opensanctions.md
-# Nguon: entry sourcing `opensanctions_targets` (httpfile, CDC5 hang tuan) -> landing/opensanctions/targets/
-# Moi lan la ANH CHUP DAY DU -> SCD2 snapshot: doi tuong bi go khoi danh sach thi dong ban cu (D).
-# last_seen doi moi lan crawl -> hash: false (khong sinh phien ban rac).
-# Cot nhieu gia tri trong CSV noi bang ';' -> silver tach thanh array<string>.
-# Dung cho: sang loc khach (khop ten + ngay sinh + quoc gia voi corebank.client), ontology SanctionedEntity.
-# Giay phep CC BY-NC 4.0 (phi thuong mai).
+# Silver OpenSanctions targets (~72 nghin): SCD2 snapshot (go khoi danh sach -> D), last_seen -> hash: false, cot ';' -> array.
+# Dung sang loc khach va ontology SanctionedEntity. Giay phep CC BY-NC 4.0 (phi thuong mai).
 
 name: opensanctions_target
 description: OpenSanctions - doi tuong bi cam van (nguoi, to chuc, tau...), lich su SCD2

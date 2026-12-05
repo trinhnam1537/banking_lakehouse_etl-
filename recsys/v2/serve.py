@@ -1,14 +1,4 @@
-"""Tầng phục vụ của hệ gợi ý v2: từ xác suất mô hình -> danh sách gợi ý người dùng cuối đọc được.
-
-Bốn bước sau mô hình (docs/RECSYS-V2.md mục 7):
-  1. Đủ điều kiện: bỏ sản phẩm khách đang giữ (đã có trong dữ liệu) + luật đủ điều kiện từ ontology (domain.rules, fin:EligibilityRule).
-  2. Chính sách liên hệ: không chào lại sản phẩm khách vừa bỏ qua (cool-down) hoặc vừa nhận; đọc từ nhật ký sự kiện.
-  3. Xếp hạng theo GIÁ TRỊ KỲ VỌNG = p_cal x giá trị sản phẩm; bỏ gợi ý có p_cal < min_p_show ("không gợi ý còn hơn
-     gợi ý tồi").
-  4. Giải thích: 3 đặc trưng SHAP đóng góp lớn nhất -> câu tiếng Việt; kèm gợi ý cách nói chuyện cho RM.
-
-Xuất: DataFrame `reco_topk` (một dòng mỗi (khách, hạng)) -> parquet + bảng Iceberg track_a_gold.reco_topk (publish).
-"""
+"""Tầng phục vụ v2: đủ điều kiện -> chính sách liên hệ -> xếp theo giá trị kỳ vọng -> giải thích, xuất reco_topk."""
 
 from __future__ import annotations
 
@@ -228,11 +218,7 @@ def export_offers(topk: pd.DataFrame, profile: str = "fg-analyst-mcp", database:
 def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analyst-mcp",
             workgroup: str = "fingraph-dev-analyst", database: str = "track_a_gold", region: str = "ap-southeast-1",
             log=print) -> str:
-    """Ghi bảng gợi ý vào track_a_gold dưới persona ANALYST (quyền ghi gold đã có: IAM S3GhiGold + LF CREATE_TABLE).
-
-    Cách làm: parquet -> s3://<gold>/_staging/<table>/<run>/ -> bảng external tạm -> lần đầu CTAS Iceberg <table>,
-    các lần sau DELETE + INSERT (giữ quyền LF) -> xoá bảng tạm. Bảng do analyst tạo nên analyst có ALL trên nó,
-    không đụng bảng của pipeline."""
+    """Ghi bảng gợi ý vào track_a_gold dưới persona analyst (staging parquet -> CTAS lần đầu, sau đó DELETE + INSERT)."""
     import io
 
     import boto3
@@ -265,9 +251,7 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
         raise ValueError(f"{table}: cot lech bang dich (thieu {sorted(set(tcols) - set(df.columns))}, "
                          f"thua {sorted(set(df.columns) - set(tcols))}); doi schema thi tao lai bang co chu dich")
     if exists:
-        # KHÔNG drop: drop bảng làm Lake Formation xoá filter dòng + quyền của persona khách trên bảng này.
-        # DELETE + INSERT trên Iceberg = một snapshot mới mỗi lần chấm (time travel theo phiên bản mô hình).
-        # Bảng chung nhiều miền (cột `domain`, vd reco_topk): chỉ thay dòng của miền đang ghi
+        # KHÔNG drop (Lake Formation sẽ xoá filter dòng + quyền khách); DELETE + INSERT, bảng nhiều miền chỉ thay dòng của miền đang ghi
         doms = sorted(df["domain"].dropna().astype(str).unique()) if "domain" in df else []
         where = (" WHERE domain IN (" + ", ".join("'" + x.replace("'", "") + "'" for x in doms) + ")") if doms else ""
         be.run_sql(f"DELETE FROM {database}.{table}{where}")

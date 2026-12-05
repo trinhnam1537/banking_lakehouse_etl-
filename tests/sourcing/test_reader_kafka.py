@@ -1,8 +1,4 @@
-"""Reader Kafka (JDBC: test_reader_jdbc.py).
-
-confluent-kafka do profile Glue cài, test không cần: consumer được thay bằng
-bản giả tối thiểu nạp qua `sys.modules`.
-"""
+"""Reader Kafka: consumer confluent-kafka thay bằng bản giả nạp qua `sys.modules`."""
 
 from __future__ import annotations
 

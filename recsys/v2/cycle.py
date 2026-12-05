@@ -1,16 +1,4 @@
-"""Vòng vận hành hằng tháng của hệ gợi ý trên thế giới giả lập core banking (R2, docs/SAN-PHAM-CUOI.md mục 7).
-
-Mỗi vòng = một tháng nghiệp vụ, đúng thứ tự một ngân hàng chạy thật:
-  1. sourcing core banking -> silver -> gold (refresh --source --gold)
-  2. chấm tháng live mới nhất, publish gold, xuất danh sách chào (S3), đẩy bảng phục vụ DynamoDB (Reco API)
-  3. kênh liên hệ chào khách; simulator sinh `days` ngày nghiệp vụ, khách mua theo xu hướng ẩn + hiệu ứng được chào
-Sau N vòng có nhãn mua thật cho các tháng 2023 -> recsys/v2/retrain.py huấn luyện challenger và so với champion.
-
-Chạy bằng persona data engineer (FINGRAPH_OPS_PROFILE, mặc định fg-de-mcp): chạy job Glue, gọi Lambda trigger, SSM
-AWS-RunShellScript trên máy nguồn. Không cần TerraformAdmin, nên không bị giới hạn 1 giờ sau MFA.
-
-    python -m recsys.v2.cycle --cycles 6 --days 30
-"""
+"""Vòng vận hành hằng tháng của hệ gợi ý trên core banking giả lập: sourcing -> chấm/publish -> chào khách -> simulator."""
 
 from __future__ import annotations
 

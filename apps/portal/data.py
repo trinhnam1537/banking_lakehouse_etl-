@@ -1,9 +1,4 @@
-"""Truy vấn và logic của FinGraph Portal, tách khỏi giao diện để test không cần AWS.
-
-Mọi truy vấn chạy bằng credential của PERSONA người dùng (profile AWS của role persona), qua workgroup
-Athena của persona đó. Lake Formation lọc ở tầng lưu trữ: analyst không thấy cột PII, khách hàng chỉ
-thấy dòng của mình. Portal KHÔNG tự lọc hay che gì thêm, nên phân quyền chỉ có một nơi quyết định.
-"""
+"""Truy vấn và logic của portal (tách khỏi UI để test); chạy dưới persona, không tự lọc/che, phân quyền do Lake Formation."""
 
 from __future__ import annotations
 
@@ -189,11 +184,7 @@ RECOMMENDABLE = ("loan", "card_classic", "card_junior", "card_gold")
 
 def recommend(profile: Dict[str, Any], rates: Sequence[Dict[str, Any]], min_n: int = 30,
               top: int = 3, allowed: Sequence[str] = RECOMMENDABLE) -> List[Dict[str, Any]]:
-    """Gợi ý sản phẩm baseline: sản phẩm khách CHƯA có, xếp theo tỉ lệ mua của nhóm khách tương tự.
-
-    Nhóm quá nhỏ (< min_n dòng) thì dùng tỉ lệ toàn bộ để không gợi ý theo nhiễu. lift = nhóm / toàn bộ.
-    Đây là mốc so sánh cho model gợi ý (pipeline pretrain), không phải model.
-    """
+    """Gợi ý baseline: sản phẩm khách chưa có, xếp theo tỉ lệ mua của nhóm tương tự (nhóm < min_n dùng tỉ lệ toàn bộ)."""
     out = []
     for r in rates:
         p = r.get("product")
@@ -310,10 +301,7 @@ def recommend_mbd(session, workgroup: str, client_id: str, k: int = 3):
 
 
 # ------------------------------------------------------------------ hệ gợi ý v2 (recsys/v2, docs/RECSYS-V2.md)
-# MỘT bộ gợi ý cho mọi trang (docs/ARCHITECTURE-ROLES.md): bảng chung do `python -m recsys.v2.refresh` publish
-# (persona analyst), miền corebank ở tháng LIVE. Khách đọc reco_topk / reco_reason qua filter dòng Lake Formation
-# (repo hạ tầng, customer_gold_tables): portal KHÔNG tự lọc theo khách, không có đường vòng. reco_score (điểm mọi khách,
-# trang chiến dịch) không cấp cho khách.
+# Một bộ gợi ý chung (recsys.v2.refresh publish); khách đọc qua filter dòng Lake Formation, reco_score không cấp cho khách.
 RECO_DOMAIN = "corebank"
 RECO_TABLE = "track_a_gold.reco_topk"
 RECO_REASON_TABLE = "track_a_gold.reco_reason"
@@ -371,9 +359,7 @@ def sql_campaign_size(product: str) -> str:
 
 
 def reco_event_log(persona: Optional["Persona"] = None):
-    """Nhật ký sự kiện gợi ý (impression / click / accept / dismiss). Có Reco API (FINGRAPH_RECO_API_URL) thì ghi qua API
-    và đọc từ silver_corebank.reco_event dưới persona; không thì file JSONL cục bộ (FINGRAPH_RECO_EVENTS, chế độ thử).
-    Không chứa PII: chỉ mã khách, sản phẩm, loại sự kiện, kênh."""
+    """Nhật ký sự kiện gợi ý: qua Reco API nếu có FINGRAPH_RECO_API_URL, không thì file JSONL cục bộ; không chứa PII."""
     from recsys.v2.online import ApiEventLog, EventLog
 
     if persona is not None and os.environ.get("FINGRAPH_RECO_API_URL"):

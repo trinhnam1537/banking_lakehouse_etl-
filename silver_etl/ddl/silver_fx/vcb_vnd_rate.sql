@@ -1,5 +1,4 @@
--- silver_fx.vcb_vnd_rate — ty gia Vietcombank, VND cho 1 don vi ngoai te (~20 dong tien/ngay tu 06/2020).
--- Sinh tu entry `vcb_vnd_rate` (simple append theo manifest). Khong partition (bang nho).
+-- silver_fx.vcb_vnd_rate — ty gia Vietcombank (VND / 1 don vi ngoai te, tu 06/2020); simple append, khong partition.
 -- Khoa: (rate_date, currency_code).
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_fx.vcb_vnd_rate (
     `published_at` timestamp COMMENT 'Thoi diem VCB cap nhat bang ty gia (UTC)',

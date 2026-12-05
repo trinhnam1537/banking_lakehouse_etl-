@@ -1,8 +1,5 @@
-# Silver UCI Bank Marketing (bank-additional-full.csv, 41.188 dong, 05/2008-11/2010)
-# Nguon: entry sourcing `bank_marketing_additional` -> landing/bank_marketing/additional/
-# Khac bang full: KHONG co balance/day, CO day_of_week va 5 chi so kinh te vi mo theo quy.
-# Ten cot goc co dau cham (emp.var.rate) -> path dung `\.` (dau cham that trong ten khoa).
-# pdays = 999 nghia la chua tung goi (bang full dung -1).
+# Silver UCI Bank Marketing bank-additional-full (41.188 dong): khac ban full — khong balance/day, co day_of_week + 5 chi so vi mo.
+# Ten cot co dau cham -> path dung `\.`; pdays = 999 nghia la chua tung goi.
 
 name: bank_marketing_contact_additional
 description: Bank Marketing (bank-additional-full) - lan goi + chi so kinh te vi mo

@@ -1,8 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_account` -> landing/corebank/account/ (manifest -> Lambda trigger -> entry nay)
-#
-# SCD2. balance doi moi ngay co giao dich -> moi ngay mot phien ban cho tai khoan hoat dong:
-# bang nay tra loi duoc "so du cuoi ngay D" ma khong phai cong don so giao dich.
+# Silver core banking (docs/sourcing/corebank.md muc 6): entry sourcing `corebank_account`.
+# SCD2: balance doi moi ngay co giao dich -> tra loi duoc "so du cuoi ngay D" khong can cong don.
 
 name: corebank_account
 description: Tai khoan tien gui - thuoc tinh va so du, lich su SCD2

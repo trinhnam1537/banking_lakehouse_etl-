@@ -1,10 +1,5 @@
-# Core banking gia lap: Postgres corebank (Berka doi +24 nam + simulator tu 2023-01-01).
-# Phan tich nguon, schema, credential: docs/sourcing/corebank.md
-# Tren AWS: Postgres o may EC2 "he thong nguon" (repo ha tang, modules/kafka), mo 5432 ra
-# internet CHI SSL; Glue src-shell (ngoai VPC, co psycopg2) doc qua IP public trong secret.
-# Chay tren may: python -m local.run_entry corebank_trans
-# So giao dich CHI INSERT (sua sai bang but toan dao) -> trans_id tang dan la moc chat.
-# Chia khuc 50.000 dong: moi khuc mot truy van ngan, khong giu snapshot hang gio.
+# Core banking gia lap (Postgres corebank, docs/sourcing/corebank.md); chay may: python -m local.run_entry corebank_trans
+# CHI INSERT -> trans_id tang dan la moc chat; chia khuc 50.000 dong de khong giu snapshot hang gio.
 
 name: corebank_trans
 source_type: jdbc

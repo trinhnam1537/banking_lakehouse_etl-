@@ -1,17 +1,4 @@
-"""Đọc file theo LUỒNG: CSV / NDJSON / JSON, có hoặc không gzip. XLSX là ngoại lệ (xem `_iter_xlsx`).
-
-Dùng chung cho reader `s3file` (file trong S3) và `httpfile` (file tải qua HTTP).
-
-Trước đây reader `s3file` gọi `Body.read()` rồi parse thành list: file 470 MB
-(PaySim) cần vài GB RAM trong khi Glue Python Shell có 1 GB. Ở đây luồng byte đi
-thẳng qua gzip -> giải mã -> parser, mỗi lần chỉ giữ một dòng; reader gom thành
-lô `batch_size` bản ghi.
-
-Mỗi bản ghi đi kèm số thứ tự trong file (`_src_row`, đếm từ 1, không tính header).
-Nhiều file nguồn không có khoá nghiệp vụ (PaySim không có mã giao dịch): cặp
-(`_src_file`, `_src_row`) là khoá tự nhiên để silver khử trùng khi một file bị
-đọc lại (at-least-once).
-"""
+"""Đọc file theo LUỒNG (CSV / NDJSON / JSON / XLSX, có gzip) cho s3file và httpfile; `_src_row` + `_src_file` là khoá tự nhiên để silver khử trùng."""
 
 from __future__ import annotations
 
@@ -80,10 +67,7 @@ def iter_records(
     sheet: str = "",
     header_row: int = 1,
 ) -> Iterator[Tuple[int, Dict[str, Any]]]:
-    """Sinh (số thứ tự, bản ghi). `stream` là luồng byte bất kỳ có `.read(n)`.
-
-    `sheet`, `header_row` chỉ dùng cho xlsx.
-    """
+    """Sinh (số thứ tự, bản ghi) từ luồng byte có `.read(n)`; `sheet`, `header_row` chỉ dùng cho xlsx."""
     binary = io.BufferedReader(_Raw(stream), buffer_size=1024 * 1024)
     if gzip_on:
         binary = gzip.GzipFile(fileobj=binary, mode="rb")
@@ -131,11 +115,7 @@ def iter_records(
 
 
 def _iter_parquet(binary, name: str):
-    """Parquet -> dict từng dòng, đọc theo row group (pyarrow, profile src-shell cài sẵn).
-
-    Kiểu: số/chuỗi/bool/list giữ nguyên; ngày giờ -> ISO; decimal -> chuỗi (như
-    json.dumps(default=str) của writer). Mảng embedding (MBD dialog) giữ là list số.
-    """
+    """Parquet -> dict từng dòng theo row group (ngày giờ -> ISO, decimal -> chuỗi, list giữ nguyên)."""
     import pyarrow.parquet as pq  # import tai cho: chi entry parquet can
 
     body = binary.read(MAX_PARQUET_BYTES + 1)
@@ -150,13 +130,7 @@ def _iter_parquet(binary, name: str):
 
 
 def iter_archive(stream, kind: str, patterns, *, name: str = "") -> Iterator[Tuple[str, Any]]:
-    """Sinh (đường dẫn member, luồng byte) cho mỗi member khớp `patterns` (fnmatch).
-
-    kind = "zip" | "tar.gz". Zip LỒNG zip khai bằng dấu `!`:
-        "bank-additional.zip!bank-additional/bank-additional-full.csv"
-    (UCI Bank Marketing: archive ngoài chứa hai zip con). Caller phải đọc HẾT member
-    trước khi lấy member sau — tar.gz đọc tuần tự, không quay lại được.
-    """
+    """Sinh (member, luồng byte) cho member khớp `patterns` (zip | tar.gz, zip lồng dùng `!`); phải đọc HẾT member trước khi lấy member sau."""
     import fnmatch
     import tarfile
     import zipfile
@@ -215,13 +189,7 @@ def _cell(v: Any) -> Any:
 
 
 def _iter_xlsx(binary, name: str, sheet: str, header_row: int):
-    """Một sheet XLSX -> dict theo dòng header.
-
-    `data_only=True`: lấy GIÁ TRỊ đã tính của ô công thức, không lấy chuỗi
-    "=SUM(...)". File chưa từng được Excel mở lại sau khi sửa công thức thì giá
-    trị cache có thể rỗng — giới hạn của định dạng, không phải của reader.
-    Dòng trống hoàn toàn bị bỏ qua.
-    """
+    """Một sheet XLSX -> dict theo dòng header (data_only=True: lấy giá trị cache của ô công thức, bỏ dòng trống)."""
     # Import tai cho: chi entry xlsx can openpyxl (profile src-shell cai san)
     from openpyxl import load_workbook
 
@@ -270,13 +238,7 @@ def _check_header(header, name: str) -> None:
 
 
 def _iter_csv(text, delimiter: str, name: str, repeated_header: bool):
-    """CSV -> dict theo header. `repeated_header`: dòng nào có ô đầu trùng tên cột
-    đầu của header là một HEADER MỚI, áp cho các dòng sau nó.
-
-    File tỷ giá năm của CNB đổi danh sách tiền tệ giữa năm bằng cách chèn một
-    dòng `Date|...` mới: đọc như CSV thường thì mọi dòng sau đó lệch cột mà không
-    báo lỗi gì.
-    """
+    """CSV -> dict theo header; `repeated_header`: dòng có ô đầu trùng tên cột đầu là HEADER MỚI (tỷ giá CNB đổi cột giữa năm)."""
     rows = csv.reader(text, delimiter=delimiter)
     header = next(rows, None)
     if not header:

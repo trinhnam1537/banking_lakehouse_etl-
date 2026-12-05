@@ -1,31 +1,5 @@
-"""GOLD — UC2 gợi ý sản phẩm ngân hàng, dữ liệu Berka (silver_berka).
-
-Hai bảng, đều tính lại toàn bộ từ silver mỗi lần (createOrReplace):
-
-  berka_product_event   (client_id, product, acquired_month, source)
-      Tháng ĐẦU TIÊN khách sở hữu mỗi sản phẩm — "sự kiện mua" là nhãn của UC2.
-  berka_client_month    (client_id, month) — ảnh chụp CUỐI THÁNG của mỗi khách
-      hồ sơ + hành vi giao dịch (1 và 3 tháng gần nhất) + cờ đang giữ từng sản phẩm.
-
-Sáu sản phẩm suy ra được từ Berka (1993-1998):
-
-  loan           loan.granted_date                     tài khoản -> khách OWNER
-  card_classic   card.issued_date, card_type=classic   thẻ gắn disp -> khách (OWNER/DISPONENT)
-  card_junior    card_type=junior
-  card_gold      card_type=gold
-  insurance      giao dịch đầu tiên k_symbol=POJISTNE  (lệnh định kỳ trả phí bảo hiểm)
-  household      giao dịch đầu tiên k_symbol=SIPO      (lệnh định kỳ thanh toán hộ gia đình)
-
-Vì sao bảo hiểm/hộ gia đình lấy từ GIAO DỊCH chứ không từ standing_order: bảng lệnh
-định kỳ của Berka là ảnh chụp cuối kỳ, KHÔNG có ngày tạo — không biết khách bắt đầu
-khi nào. Khoản trừ POJISTNE/SIPO đầu tiên trên sổ giao dịch là mốc sớm nhất quan sát được.
-
-Point-in-time: mọi đặc trưng của tháng m chỉ dùng giao dịch có trans_date <= cuối tháng m.
-Tầng pre-train dựa vào bất biến này để không rò rỉ tương lai vào đặc trưng.
-
-Tham số (--KHOA): SOURCE_DB (silver_berka), GOLD_DB (track_a_gold), TABLE_PREFIX (berka -> berka_product_event,
-berka_client_month). Corebank (Berka dời +24 năm + simulator) chạy cùng logic: transforms.gold.corebank_uc2.
-"""
+"""GOLD UC2 Berka: berka_product_event (tháng đầu sở hữu 6 sản phẩm) + berka_client_month (ảnh chụp cuối tháng).
+Point-in-time: đặc trưng tháng m chỉ dùng giao dịch <= cuối tháng m; bảo hiểm/hộ gia đình lấy từ giao dịch POJISTNE/SIPO đầu tiên."""
 
 from __future__ import annotations
 

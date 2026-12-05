@@ -204,9 +204,7 @@ def _spark_available() -> bool:
 
 @pytest.mark.skipif(not _spark_available(), reason="can pyspark + Java")
 def test_runner_s3file_cdc1_doc_file_moi_dat_ten_cot_lay_mau(joblog_table, tmp_path):
-    """SparkSourceRunner thật (dry run): liệt kê file sau mốc trên S3 (moto), Spark đọc
-    bản local cùng khoá, đặt tên cột theo vị trí (header trùng tên kiểu IBM AML gốc),
-    lấy mẫu theo khoá. Dry run không ghi S3 và không tiến mốc."""
+    """SparkSourceRunner dry run: lọc file sau mốc, đặt tên cột theo vị trí (header trùng), lấy mẫu; không ghi, không tiến mốc."""
     import gzip
 
     import boto3

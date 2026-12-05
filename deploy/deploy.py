@@ -1,24 +1,4 @@
-"""Deploy code ETL lên một môi trường — KHÔNG dùng Terraform.
-
-Repo hạ tầng dựng sẵn nền tảng và công bố tên mọi thứ ở SSM
-`/fingraph/<env>/platform/*`. Script này đọc các tên đó rồi:
-
-  1. build etl.zip, upload  _ops/etl/releases/<sha>/etl.zip
-  2. upload bootstrap       _ops/etl/bootstrap/glue_bootstrap.py   (khoá cố định)
-     upload DDL silver      _ops/silver/ddl/**.sql
-     upload script Glue     _ops/glue-scripts/*.py   (bronze_ingest, onto_closure — khoá
-                            cố định mà module glue_jobs của repo hạ tầng trỏ tới)
-  3. update-function-code   mọi Lambda trong platform/lambda_functions
-  4. con trỏ release        SSM <release_param> = <sha>
-  5. config-sync            YAML -> bảng job_config (src, slv)
-
-Thứ tự có chủ ý: code mới lên TRƯỚC (1-4), cấu hình SAU (5). Cấu hình mới có
-thể dùng khoá mà chỉ code mới hiểu; ngược lại thì code mới vẫn đọc được cấu
-hình cũ. Lần chạy Glue nào cũng ghim một release cụ thể, nên đổi con trỏ giữa
-lúc job đang chạy không ảnh hưởng job đó.
-
-    python -m deploy.deploy --env dev --sha <commit> [--dry-run]
-"""
+"""Deploy code ETL (không Terraform): code mới lên TRƯỚC (build/upload/Lambda/con trỏ release), config-sync SAU vì config mới có thể cần code mới."""
 
 from __future__ import annotations
 

@@ -1,12 +1,4 @@
-# Berka (PKDD'99): du lieu THAT da an danh cua mot ngan hang Sec, 1993-1998.
-# Nguon: MariaDB cong khai cua CTU, relational.fel.cvut.cz:3306, database `financial`
-# (BAN GOC, khong phai Financial_std). Phan tich nguon: docs/sourcing/berka.md.
-#
-# Quyen cua khach tren tai khoan: type = OWNER (4.500, dung 1 OWNER moi tai khoan)
-# hoac DISPONENT (869, nguoi duoc uy quyen). Day la CANH cua do thi so huu:
-# client --OWNER/DISPONENT--> account. FK: client_id, account_id.
-# 5.369 dong, khoa chinh disp_id. Nguon TINH (khong co updated_at) va nho ->
-# CDC5: moi lan chay keo lai toan bo, ghi de partition hom nay.
+# Berka (CTU MariaDB `financial`, docs/sourcing/berka.md) — quyen OWNER/DISPONENT cua khach tren tai khoan, 5.369 dong, khoa disp_id; CDC5.
 
 name: berka_disp
 source_type: jdbc

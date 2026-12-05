@@ -1,24 +1,5 @@
 """Nạp lịch sử hệ thống cho vay vào Postgres lending.
-
-    python -m simulators.lending.seed                    # file Kaggle nếu có, không thì tổng hợp
-    python -m simulators.lending.seed --applicants 5000
-    python -m simulators.lending.seed --synthetic        # bắt buộc tổng hợp
-
-Bộ Kaggle (cần tài khoản + đồng ý luật cuộc thi, KHÔNG được phân phối lại):
-    kaggle competitions download -c home-credit-default-risk -p data/home-credit
-    -> giải nén để có data/home-credit/application_train.csv, bureau.csv, ...
-
-Chế độ Kaggle LẤY MẪU THEO SK_ID_CURR rồi kéo mọi dòng con của đúng các hồ sơ đó:
-giữ toàn vẹn tham chiếu xuống 6 bảng con mà giảm khối lượng hàng chục lần
-(bureau_balance gốc 27 triệu dòng). File được đọc theo luồng, không nạp vào RAM.
-
-Cả hai chế độ:
-  * application_date: ngày trong năm trước SIM_EPOCH; status = DISBURSED
-    (application_train của Kaggle là các khoản đã giải ngân)
-  * customer_ref: ~70% hồ sơ gán cho khách core banking (nếu corebank đã seed),
-    còn lại là khách chưa có tài khoản — ánh xạ GIẢ LẬP, tất định theo seed
-  * TARGET -> file nhãn landing/_inbox/lending/labels/ (không vào DB nguồn)
-"""
+Dùng file Kaggle (lấy mẫu theo SK_ID_CURR, đọc theo luồng) nếu có, không thì tổng hợp; TARGET ra file nhãn."""
 
 from __future__ import annotations
 

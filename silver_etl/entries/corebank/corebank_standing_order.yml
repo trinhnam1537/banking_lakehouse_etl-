@@ -1,6 +1,5 @@
 # Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
 # Nguon: entry sourcing `corebank_standing_order` -> landing/corebank/standing_order/ (manifest -> Lambda trigger -> entry nay)
-#
 name: corebank_standing_order
 description: Lenh chuyen tien dinh ky - SCD2
 owner: namth

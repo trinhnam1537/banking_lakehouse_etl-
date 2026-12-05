@@ -1,7 +1,4 @@
-# Su kien kenh lien he cua he goi y (hien thi / nhap / chap nhan / bo qua): Reco API (Lambda, repo ha tang
-# modules/recsys_api) ghi NDJSON vao landing/_inbox/reco/events/dt=YYYY-MM-DD/<epoch_ms>-<rand>.jsonl.
-# Gom theo lo (khong moi su kien mot job): job nay quet inbox, nap vao landing + manifest -> silver reco_event.
-# Thay file recsys/v2/events/*.jsonl cuc bo (docs/SAN-PHAM-CUOI.md muc 5.2, S3).
+# Su kien he goi y do Reco API ghi vao landing/_inbox/reco/events/; job gom theo lo -> landing + manifest -> silver reco_event.
 
 name: reco_events
 source_type: s3file

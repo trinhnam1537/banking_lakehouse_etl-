@@ -1,30 +1,4 @@
-"""KG EMBEDDING THEO LÁT THỜI GIAN cho hệ gợi ý (docs/KE-HOACH-HOAN-THIEN.md P1-5, hướng O-C).
-
-    python -m recsys.v2.kge          # corebank, ~5 phút -> reports/corebank/kge.{md,json}
-
-Câu hỏi: KG có làm gợi ý CHÍNH XÁC hơn không, và tầng ONTOLOGY (taxonomy sản phẩm) đóng góp gì?
-Thí nghiệm O10 trước (recsys/v2/graph.py) dùng đặc trưng đồ thị THỦ CÔNG và cho kết quả âm. Ở đây học biểu diễn
-(embedding) của khách / sản phẩm / vị trí / tài khoản từ chính KG bằng TransE:
-
-  bộ ba (từ track_a_onto, nguồn corebank):
-    khách  -holds->       lớp sản phẩm (có ngày bắt đầu giữ)     cạnh có thời điểm
-    khách  -locatedIn->   quận -partOf-> vùng                       tĩnh
-    khách  -hasAccount->  tài khoản (holdsAccount, isAuthorizedOn)  có thời điểm
-    lớp    -subClassOf->  lớp cha (TBox ontology)                   TẦNG ONTOLOGY: bật / tắt để đo đóng góp
-
-  CHỐNG RÒ RỈ THỜI GIAN (điểm quan trọng nhất): embedding tĩnh học trên toàn bộ đồ thị đã "biết" khách sẽ mua gì
-  -> nhãn lọt vào đặc trưng. Ở đây huấn luyện lại ở mỗi mốc 6 tháng chỉ trên cạnh có valid_from < mốc; dòng ở tháng m
-  dùng embedding của mốc gần nhất <= m (mọi cạnh trong đó xảy ra trước m, nhãn là mua SAU m).
-
-  đặc trưng: own_kge = -|| e_khách + r_holds - e_sản_phẩm || (độ hợp lý TransE của "khách giữ sản phẩm") cho từng
-  sản phẩm, đưa vào mô hình multi-task dạng dài như own_* khác.
-
-So sánh (cùng tập test thời gian, cùng tham số, 3 seed):
-  base            không KG
-  kge             + điểm TransE (đồ thị có taxonomy ontology)
-  kge_no_onto     + điểm TransE (đồ thị BỎ cạnh subClassOf): đóng góp của tầng ontology = kge - kge_no_onto
-  kg_only         xếp hạng CHỈ bằng điểm TransE (bộ gợi ý dự đoán liên kết thuần KG), so với độ phổ biến
-"""
+"""KG embedding (TransE) theo lát thời gian cho gợi ý: đo đóng góp của KG và tầng ontology, huấn luyện theo mốc để chống rò rỉ."""
 
 from __future__ import annotations
 
@@ -125,9 +99,7 @@ def train_transe(triples: np.ndarray, n_ent: int, n_rel: int, dim: int = 32, epo
 
 def snapshot_triples(g: Dict[str, pd.DataFrame], cut: pd.Timestamp, ent: Dict[str, int], with_onto: bool,
                      loc: bool = True, acc: bool = True, shuffle_seed=None):
-    """Bộ ba có hiệu lực TRƯỚC mốc `cut` (cạnh có thời điểm) + cạnh tĩnh.
-    Ablation: loc / acc bật tắt cạnh vị trí / tài khoản; shuffle_seed xáo SẢN PHẨM của cạnh giữ (giữ số cạnh, thời
-    điểm và phân bố sản phẩm, phá liên kết khách - sản phẩm)."""
+    """Bộ ba có hiệu lực trước mốc `cut` + cạnh tĩnh; loc/acc/shuffle_seed để ablation."""
     t = []
     h = g["hold"][g["hold"].since < cut]
     prods = h["product"].to_numpy()

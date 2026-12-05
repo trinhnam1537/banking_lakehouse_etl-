@@ -1,7 +1,5 @@
-# Silver su kien kenh cua he goi y (landing/reco/events/, entry sourcing `reco_events`). Mot dong = mot su kien.
-# Do Reco API ghi (POST /v1/events): portal RM (vai CRM), app khach, kenh khac. Doc boi recsys.v2.online (cool-down,
-# A/B) va trang Giam sat goi y. Noi: rec_uid = track_a_gold.reco_topk.rec_uid = node fin:Recommendation tren KG.
-# Khong PII: ma khach, san pham, loai su kien, kenh, ten role goi API.
+# Silver su kien kenh he goi y do Reco API ghi (landing/reco/events/, entry `reco_events`); doc boi recsys.v2.online va trang Giam sat.
+# Noi: rec_uid = track_a_gold.reco_topk.rec_uid = node fin:Recommendation. Khong PII.
 
 name: corebank_reco_event
 description: He goi y - su kien kenh (impression / click / accept / dismiss) tu Reco API

@@ -1,11 +1,4 @@
-"""Đặc trưng v2 cho MBD-mini: tính bằng pandas TRÊN bảng đặc trưng gốc của recsys.mbd (không thêm truy vấn Athena).
-
-Quy tắc chống rò rỉ (giống recsys.mbd): dòng (khách, m) chỉ được dùng
-  - hoạt động giao dịch tới hết tháng m (trans_count luỹ kế, diff_trans_date của chính dòng m),
-  - nhãn của các dòng TRƯỚC m (t{k} của dòng m-1 là việc mua trong tháng m, đã biết vào ngày báo cáo m).
-Nhãn t{k} của chính dòng m (mua trong tháng m+1) KHÔNG bao giờ vào đặc trưng. Mọi phép "shift" dưới đây đều
-theo khách và theo thứ tự report_month; rolling chỉ nhìn về quá khứ.
-"""
+"""Đặc trưng v2 cho MBD-mini tính bằng pandas; chống rò rỉ: dòng (khách, m) chỉ dùng dữ liệu tới m và nhãn các dòng trước m."""
 
 from __future__ import annotations
 

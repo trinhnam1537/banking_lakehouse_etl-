@@ -1,18 +1,5 @@
 """Sinh hoạt động mới của hệ thống cho vay, từng ngày nghiệp vụ.
-
-    python -m simulators.lending.simulate --days 30
-    python -m simulators.lending.simulate --live --sleep 60
-
-Mỗi ngày:
-  * hồ sơ mới (status SUBMITTED), ~0,2% số hồ sơ hiện có
-  * hồ sơ SUBMITTED >= 2 ngày -> APPROVED / REJECTED (UPDATE -> updated_at đổi)
-  * hồ sơ APPROVED >= 1 ngày  -> DISBURSED + một hợp đồng trong previous_application
-  * hợp đồng đang chạy, đúng ngày kỳ hạn: một dòng installments_payments + pos_cash_balance
-  * thỉnh thoảng bureau đổi credit_day_overdue (tin CIC cập nhật)
-  * khoản giải ngân đủ 90 ngày: quyết định vỡ nợ -> nhãn trễ (landing/_inbox/lending/labels/)
-
-Ngày bắt đầu = ngày sau application_date lớn nhất, không sớm hơn SIM_EPOCH.
-"""
+Hồ sơ mới -> duyệt -> giải ngân -> trả góp, bureau cập nhật, vỡ nợ sau 90 ngày thành nhãn trễ."""
 
 from __future__ import annotations
 

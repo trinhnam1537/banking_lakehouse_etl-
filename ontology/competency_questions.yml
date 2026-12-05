@@ -1,9 +1,5 @@
-# Cau hoi nang luc (competency questions) — buoc O1, docs/ONTOLOGY-BUILD.md.
-# Ontology "xong" khi tra loi duoc cac cau duoi day (bo test nghiem thu O12).
-#   purpose: M = model goi y san pham, A = AI agent
-#   concepts: lop / quan he PHAI co trong ontology/fingraph.ttl (pytest kiem)
-#   answer_sql: dap an tham chieu tren silver/gold de cham (dien dan khi co du lieu)
-#   phase: giai doan trong docs/ONTOLOGY.md muc 11
+# Cau hoi nang luc (buoc O1, docs/ONTOLOGY-BUILD.md): ontology "xong" khi tra loi duoc het (test nghiem thu O12).
+# purpose: M=model goi y, A=AI agent; concepts: lop/quan he phai co trong fingraph.ttl; answer_sql: dap an tham chieu.
 
 - id: CQ1
   question: "Khách X đang giữ những sản phẩm nào tại ngày D?"

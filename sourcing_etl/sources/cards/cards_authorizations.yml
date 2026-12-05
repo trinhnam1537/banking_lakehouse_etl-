@@ -1,6 +1,4 @@
-# Giao dich the sinh boi simulators.cards.stream (kieu Sparkov), chu the = khach core banking.
-# cc_num DA CHE, card_token = md5(so the) noi ve corebank_card. Khong co is_fraud
-# (xem cards_chargebacks). Tai lieu: docs/sourcing/cards.md
+# Giao dich the tu simulators.cards.stream (cc_num DA CHE, card_token noi ve corebank_card, khong co is_fraud). Xem docs/sourcing/cards.md
 
 name: cards_authorizations
 source_type: kafka

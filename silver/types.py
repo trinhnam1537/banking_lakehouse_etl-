@@ -1,17 +1,4 @@
-"""Ép giá trị raw (luôn là CHUỖI) về kiểu trong entry.
-
-Mọi hàm ở đây trả về **biểu thức Spark SQL dạng chuỗi**, không đụng pyspark:
-test được không cần Spark, và in ra được để đọc khi điều tra một cột lạ.
-
-Hai nguyên tắc:
-
-  1. KHÔNG làm chết job vì một giá trị hỏng. Dùng `try_cast` / `try_to_timestamp`:
-     giá trị không ép được thành NULL, và runner ĐẾM chúng (cast error) để
-     quality quyết định có cho ghi hay không. Một bản ghi lỗi trong 27.834
-     ngân hàng không được làm mất 27.833 bản ghi còn lại.
-  2. Raw giữ nguyên văn nên giá trị lồng (object/mảng) đến đây dưới dạng chuỗi
-     JSON. Kiểu phức (array/map/struct) ép bằng `from_json`, không phải cast.
-"""
+"""Ép chuỗi raw về kiểu entry bằng biểu thức Spark SQL (không pyspark): try_cast -> NULL thay vì chết job, kiểu phức dùng from_json."""
 
 from __future__ import annotations
 
@@ -94,11 +81,7 @@ def split_path(path: str) -> List[str]:
 
 
 def json_path(path: str, root: str = "$") -> str:
-    """`a.b-c.d` -> `$['a']['b-c']['d']` cho get_json_object.
-
-    Dạng ngoặc vuông vì tên trường thật có dấu `-` (GLEIF `direct-parent`)
-    mà dạng chấm của get_json_object không nhận.
-    """
+    """`a.b-c.d` -> `$['a']['b-c']['d']` cho get_json_object (ngoặc vuông vì tên trường có dấu `-`)."""
     if not path:
         return root
     return root + "".join(f"[{_lit(p)}]" for p in split_path(path))
@@ -108,13 +91,7 @@ def json_path(path: str, root: str = "$") -> str:
 
 
 def path_tree(paths: List[str]) -> Dict:
-    """Gom các đường chấm thành cây; lá là None.
-
-    Hai đường mà một cái là tiền tố của cái kia (`a.b` và `a.b.c`) không cùng
-    nằm được trong một schema — `a.b` vừa là lá chuỗi vừa là struct. Hàm trả
-    về cây của các đường KHÔNG xung đột; đường xung đột được bóc bằng
-    get_json_object thay thế (xem extract.py).
-    """
+    """Gom đường chấm thành cây (lá None), bỏ đường xung đột tiền tố — chúng bóc bằng get_json_object (extract.py)."""
     tree: Dict = {}
     for p in sorted(set(paths), key=lambda s: (s.count("."), s)):
         node = tree
@@ -145,11 +122,7 @@ def split_conflicts(paths: List[str]):
 
 
 def tree_to_ddl(tree: Dict) -> str:
-    """Cây -> chuỗi schema DDL: `struct<a:string,b:struct<c:string>>`.
-
-    Lá là STRING có chủ ý: Spark giữ nguyên văn JSON của object/mảng khi schema
-    khai là chuỗi, và mọi việc ép kiểu dồn về cast_sql ở một chỗ.
-    """
+    """Cây -> schema DDL `struct<a:string,...>`; lá cố ý là STRING để giữ nguyên JSON, ép kiểu dồn về cast_sql."""
     parts = []
     for k, v in tree.items():
         inner = "string" if v is None else tree_to_ddl(v)

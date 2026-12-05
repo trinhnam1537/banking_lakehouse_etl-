@@ -1,28 +1,5 @@
-"""Hai bảng DynamoDB: job config và job log.
-
-    job_config   — cấu hình tĩnh của từng job. Terraform seed từ YAML trong
-                   git mỗi lần apply. Lambda điều phối đọc bảng này để biết
-                   job nào đang bật và đến hạn chạy.
-
-    job_log      — mọi thứ động. Một bảng, ba loại bản ghi phân biệt bằng
-                   tiền tố sort key:
-
-                     RUN#<iso>#<run_id>    vòng đời một lần chạy
-                     CKPT#<iso>#<run_id>   ảnh chụp tiến độ (lịch sử)
-                     CKPT#LATEST           mốc hiện hành  <- checkpoint
-
-Checkpoint lấy từ lần chạy thành công gần nhất, đúng như thiết kế đã chốt.
-Điểm bổ sung quan trọng: job dài **ghi bản ghi PARTIAL sau mỗi N lô**, nên
-tiến độ vẫn nhích lên kể cả khi cả lần chạy cuối cùng thất bại.
-
-Vì sao cần điểm bổ sung đó: không có nó, một job gặp backlog lớn hơn timeout
-sẽ đọc 80% rồi chết, lần sau bắt đầu lại từ đúng điểm cũ, lại chết — **lặp vô
-hạn, không bao giờ tiến**, và raw phình lên vì mỗi lần đều ghi lại phần trùng.
-
-TTL: chỉ bản ghi `RUN#` và `CKPT#<iso>` mang thuộc tính `expires_at`.
-`CKPT#LATEST` **cố ý không có** — DynamoDB chỉ xoá item nào CÓ thuộc tính TTL
-đã quá hạn, nên mốc hiện hành sống mãi trong khi nhật ký tự dọn sau 90 ngày.
-"""
+"""Hai bảng DynamoDB: job_config (cấu hình tĩnh) và job_log (RUN#, CKPT#<iso>, CKPT#LATEST); PARTIAL sau mỗi N lô để backlog lớn vẫn tiến.
+CKPT#LATEST cố ý không có TTL (expires_at) để mốc hiện hành sống mãi trong khi nhật ký tự dọn."""
 
 from __future__ import annotations
 
@@ -59,11 +36,7 @@ def _ttl(days: int = LOG_TTL_DAYS) -> int:
 
 
 def _clean(node: Any) -> Any:
-    """Chuẩn hoá kiểu cho DynamoDB.
-
-    DynamoDB không nhận float (mất chính xác) và không nhận chuỗi rỗng trong
-    một số ngữ cảnh cũ. Chuyển float -> Decimal và bỏ giá trị None.
-    """
+    """Chuẩn hoá kiểu cho DynamoDB: float -> Decimal, bỏ giá trị None."""
     if isinstance(node, float):
         return Decimal(str(node))
     if isinstance(node, dict):
@@ -84,20 +57,11 @@ def _plain(node: Any) -> Any:
     return node
 
 
-# ============================================================
-# BẢNG 1 — JOB CONFIG
-# ============================================================
+# ===================== BẢNG 1 — JOB CONFIG =====================
 
 
 class JobConfigStore:
-    """Đọc cấu hình job lúc chạy.
-
-    Git vẫn là nguồn chân lý: Terraform seed bảng này từ `sourcing_etl/
-    sources/*.yml` mỗi lần apply. Bảng chỉ là **bản đọc** cho runtime.
-
-    Đừng sửa item trực tiếp bằng tay — lần apply sau sẽ ghi đè, và thay đổi
-    đó không có trong git nên không ai review được.
-    """
+    """Đọc cấu hình job lúc chạy; git là nguồn chân lý, đừng sửa item bằng tay vì sẽ bị ghi đè."""
 
     def __init__(self, table_name: str, client=None):
         self.table_name = table_name
@@ -105,17 +69,7 @@ class JobConfigStore:
 
     @staticmethod
     def _decode(item: Dict[str, Any]) -> Dict[str, Any]:
-        """Bóc `config` từ chuỗi JSON thành dict.
-
-        Cấu hình được lưu thành MỘT chuỗi JSON thay vì map lồng nhau của
-        DynamoDB. Lý do thuần thực dụng: Terraform không có hàm chuyển dict
-        sang định dạng attribute-value của DynamoDB, nên map lồng nhau phải
-        viết tay từng kiểu (`{"S": ...}`, `{"N": ...}`, `{"M": {...}}`) —
-        dài dòng và dễ sai.
-
-        Những trường mà Lambda điều phối cần lọc (`enabled`,
-        `schedule_expression`) vẫn nằm ở cấp cao nhất để truy vấn được.
-        """
+        """Bóc `config` từ chuỗi JSON (lưu một chuỗi vì Terraform khó ghi map lồng DynamoDB); `enabled`, `schedule_expression` vẫn ở cấp cao nhất."""
         out = _plain(dict(item))
         raw = out.get("config")
         if isinstance(raw, str):
@@ -132,12 +86,7 @@ class JobConfigStore:
         return self._decode(item) if item else None
 
     def list_enabled(self) -> List[Dict[str, Any]]:
-        """Mọi job đang bật.
-
-        Dùng Scan chứ không Query: bảng này có vài chục item, mỗi item vài KB.
-        Một lần scan tốn chưa tới 1 RCU. Dựng GSI cho quy mô này là phức tạp
-        hoá không cần thiết.
-        """
+        """Mọi job đang bật (Scan: bảng chỉ vài chục item, không cần GSI)."""
         items: List[Dict[str, Any]] = []
         kwargs: Dict[str, Any] = {
             "FilterExpression": "enabled = :t",
@@ -151,13 +100,7 @@ class JobConfigStore:
             kwargs["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
 
     def mark_dispatched(self, job_name: str, run_id: str) -> None:
-        """Ghi lại thời điểm điều phối gần nhất.
-
-        Lambda fan-out dùng giá trị này để biết job đã đến hạn chưa. Ghi ở
-        đây chứ không ở job_log vì nó là trạng thái điều phối, không phải
-        kết quả chạy — job được điều phối nhưng Glue từ chối khởi động thì
-        vẫn tính là đã điều phối.
-        """
+        """Ghi thời điểm điều phối gần nhất (trạng thái điều phối, không phải kết quả chạy)."""
         self._table.update_item(
             Key={"job_name": job_name},
             UpdateExpression="SET last_dispatched_at = :t, last_dispatch_run_id = :r",
@@ -165,22 +108,12 @@ class JobConfigStore:
         )
 
 
-# ============================================================
-# BẢNG 2 — JOB LOG (kiêm luôn checkpoint)
-# ============================================================
+# ===================== BẢNG 2 — JOB LOG (kiêm luôn checkpoint) =====================
 
 
 @dataclass
 class Checkpoint:
-    """Mốc hiện hành, đọc từ bản ghi `CKPT#LATEST`.
-
-    `watermarks` là map partition -> giá trị. Nguồn API/JDBC/S3 chỉ có khoá
-    "default"; Kafka có một khoá cho mỗi partition, nên một topic 12 partition
-    vẫn gọn trong đúng một item.
-
-    Gói cả map vào một bản ghi thay vì mỗi partition một dòng giúp việc đọc
-    checkpoint luôn là một GetItem duy nhất, không phụ thuộc số partition.
-    """
+    """Mốc hiện hành từ `CKPT#LATEST`: map partition -> giá trị ("default" hoặc mỗi partition Kafka một khoá) trong một item."""
 
     job_name: str
     watermarks: Dict[str, str] = field(default_factory=dict)
@@ -218,12 +151,7 @@ class JobLogStore:
     # ---------- checkpoint ----------
 
     def read_checkpoint(self, job_name: str) -> Checkpoint:
-        """Một GetItem. Không quét, không lọc, không phụ thuộc số lần chạy hỏng.
-
-        Đây là lý do dùng sort key cố định `CKPT#LATEST` thay vì truy vấn
-        "run SUCCESS gần nhất": một job hỏng liên tục 500 lần thì truy vấn có
-        lọc sẽ phải đọc qua 500 bản ghi FAILED mới tới bản ghi cần tìm.
-        """
+        """Một GetItem trên `CKPT#LATEST`, không phụ thuộc số lần chạy hỏng."""
         item = self._table.get_item(
             Key={"job_name": job_name, "run_key": CKPT_LATEST_SK}
         ).get("Item")
@@ -240,18 +168,7 @@ class JobLogStore:
     def advance_checkpoint(
         self, job_name: str, run_id: str, watermarks: Dict[str, str], status: str
     ) -> None:
-        """Tiến mốc. CHỈ gọi với status PARTIAL hoặc SUCCESS.
-
-        Ghi hai bản ghi:
-          - `CKPT#LATEST`  bị ghi đè, không TTL  -> mốc hiện hành
-          - `CKPT#<iso>`   bản ghi mới, có TTL   -> lịch sử tiến độ
-
-        Bản lịch sử cho phép trả lời "tối qua job tiến tới đâu" khi điều tra,
-        mà không phải giữ mãi mọi ảnh chụp.
-
-        Merge chứ không thay thế: job Kafka có thể chỉ tiến được vài partition
-        trong một lô: ghi đè cả map sẽ **xoá mốc của những partition khác**.
-        """
+        """Tiến mốc (CHỈ với PARTIAL/SUCCESS): ghi đè `CKPT#LATEST` + thêm `CKPT#<iso>` có TTL; MERGE map để không xoá mốc partition khác."""
         if status not in ("PARTIAL", "SUCCESS"):
             raise ValueError(f"advance_checkpoint chi nhan PARTIAL/SUCCESS, nhan '{status}'")
 
@@ -289,11 +206,7 @@ class JobLogStore:
     # ---------- vòng đời một lần chạy ----------
 
     def start_run(self, job_name: str, run_id: str, config_summary: Dict[str, Any]) -> str:
-        """Ghi bản ghi RUNNING ngay lúc bắt đầu.
-
-        Ghi ngay chứ không đợi kết thúc: job bị Glue giết vì hết timeout vẫn
-        để lại dấu vết — đó chính là những lần chạy cần điều tra nhất.
-        """
+        """Ghi bản ghi RUNNING ngay lúc bắt đầu để job bị giết vì timeout vẫn để lại dấu vết."""
         run_key = f"RUN#{_iso()}#{run_id}"
         self._table.put_item(Item=_clean({
             "job_name": job_name,
@@ -346,17 +259,7 @@ class JobLogStore:
     def record_orch_result(
         self, job_name: str, run_id: str, status: str, manifest: Optional[str] = None
     ) -> bool:
-        """Báo kết quả nghiệp vụ về bản ghi `ORCH#<run_id>` của orchestrator.
-
-        Step Functions chỉ biết Glue SUCCEEDED hay không, không biết lần chạy
-        có dữ liệu không và manifest nằm đâu — mà luồng kế tiếp (silver) cần
-        đúng hai thứ đó. Job ghi vào đây, Step Functions đọc lại ở bước
-        RecordSuccess rồi mới quyết định có bắn event cho luồng sau.
-
-        Chỉ cập nhật khi bản ghi ĐÃ tồn tại (Lambda trigger tạo trước lúc
-        khởi động). Chạy tay hay chạy qua dispatcher cũ thì không có ORCH#,
-        trả False và không để lại item mồ côi.
-        """
+        """Báo kết quả nghiệp vụ (dữ liệu, manifest) về `ORCH#<run_id>`; chỉ cập nhật khi item ĐÃ tồn tại, không thì trả False."""
         from botocore.exceptions import ClientError
 
         expr = "SET run_status = :s, run_finished_at = :t"

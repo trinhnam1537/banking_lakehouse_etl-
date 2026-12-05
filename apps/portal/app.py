@@ -1,10 +1,4 @@
-"""FinGraph Portal: ứng dụng downstream cho người dùng cuối của lakehouse.
-
-Chạy:  streamlit run apps/portal/app.py   (từ thư mục gốc repo ETL; xem apps/portal/README.md)
-
-Mỗi persona là một role AWS: portal tạo boto3.Session(profile_name=...) của role đó và chỉ làm những gì
-role đó được phép. Phân quyền dữ liệu (che cột PII, lọc dòng của khách) do Lake Formation quyết.
-"""
+"""FinGraph Portal (streamlit run apps/portal/app.py): mỗi persona là một role AWS, phân quyền dữ liệu do Lake Formation quyết."""
 
 from __future__ import annotations
 

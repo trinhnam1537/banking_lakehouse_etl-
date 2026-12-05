@@ -1,16 +1,4 @@
-"""Ghi tầng raw xuống S3.
-
-Định dạng: NDJSON nén gzip. Ba lý do:
-
-  1. Không cần pyarrow — Glue Python Shell chạy được ngay, không phải khai
-     thêm thư viện.
-  2. Tầng raw **không nên áp schema**. Nguồn thêm một trường thì file vẫn
-     ghi được; nếu ép Parquet ngay ở đây, job sẽ chết vì lệch schema và bạn
-     mất luôn dữ liệu của lần chạy đó.
-  3. `bronze_ingest.py` đã đọc JSON từ landing — không phải sửa gì phía sau.
-
-Ép kiểu là việc của tầng bronze, nơi có Spark và có bảng Iceberg để nhận.
-"""
+"""Ghi tầng raw xuống S3 dạng NDJSON gzip: không cần pyarrow, không áp schema (ép kiểu là việc của bronze)."""
 
 from __future__ import annotations
 
@@ -40,21 +28,7 @@ class WriteResult:
 
 
 class RawWriter:
-    """Ghi lô bản ghi thành file NDJSON gzip, CUỘN file theo ngưỡng.
-
-    Bản ghi được nén ngay khi vào (gzip theo luồng), nên bộ đệm trong RAM là
-    dung lượng ĐÃ NÉN của một file, không phải list dict. File được cắt khi chạm
-    `max_records_per_file` hoặc `max_file_mb`, hoặc khi runner gọi `flush()`.
-
-    Vì sao gom qua nhiều lô: reader trả lô nhỏ (JDBC 5.000 dòng, Kafka 10.000
-    theo partition). Một lô một file thì bảng 1 triệu dòng thành 200 file nhỏ —
-    bài toán "small files" làm Spark/Athena chậm ở mọi tầng sau. Kafka Connect
-    S3 sink và Firehose giải đúng bài này bằng ngưỡng flush.size / buffer size.
-
-    Hợp đồng với runner (giữ bất biến "ghi trước, tiến mốc sau"): bản ghi còn
-    trong bộ đệm CHƯA nằm trên S3, nên runner phải `flush()` trước mỗi lần tiến
-    checkpoint.
-    """
+    """Ghi lô thành NDJSON gzip, gom qua nhiều lô và cuộn file theo ngưỡng (tránh small files); runner phải `flush()` trước mỗi lần tiến checkpoint."""
 
     def __init__(self, cfg: SourceConfig, bucket: str, run_id: str, s3_client=None):
         self.cfg = cfg
@@ -127,17 +101,7 @@ class RawWriter:
     # ---------- CDC5: dọn ảnh chụp cũ SAU khi ảnh chụp mới hoàn chỉnh ----------
 
     def cleanup_superseded(self) -> int:
-        """Xoá file của các lần chạy trước trong partition HÔM NAY.
-
-        Gọi SAU khi manifest của lần chạy này đã ghi (write-then-swap). Cách cũ
-        xoá partition TRƯỚC lô đầu tiên: job chết giữa chừng thì hôm đó không còn
-        ảnh chụp nào, và silver đang đọc manifest cũ gặp file đã bị xoá. Giờ ảnh
-        chụp cũ chỉ biến mất khi ảnh chụp mới đã đủ — job chết thì cái cũ còn
-        nguyên, file dở dang của lần chết được lần thành công sau dọn.
-
-        Chỉ đụng partition hôm nay: snapshot ngày trước là lịch sử hợp lệ, và
-        lifecycle của bucket tự dọn sau 30 ngày. Vẫn idempotent trong ngày.
-        """
+        """Xoá file các lần chạy trước trong partition HÔM NAY, gọi SAU khi manifest mới đã ghi (write-then-swap); idempotent trong ngày."""
         keep = set(self.result.keys)
         paginator = self._s3.get_paginator("list_objects_v2")
         to_delete: List[Dict[str, str]] = []
@@ -162,22 +126,13 @@ class RawWriter:
 
     @property
     def manifest_key(self) -> str:
-        # Tach khoi thu muc du lieu co chu dich:
-        #   - S3 event loc theo prefix `landing/_manifests/` -> MOT event moi
-        #     lan chay, thay vi mot event moi file (FDIC: 28 file = 28 event).
-        #   - `_clear_partition_once` cua CDC5 khong xoa nham manifest.
-        #   - Spark doc ca partition du lieu khong vuong file .json la.
+        # Manifest tach khoi thu muc du lieu: mot S3 event moi lan chay, CDC5 khong xoa nham, Spark khong vuong file .json la.
         root = self.cfg.target.prefix.rstrip("/")
         return (f"{root}/{self.MANIFEST_ROOT}/{self.cfg.dataset}/"
                 f"{self._partition}/{self.run_id}.json")
 
     def write_manifest(self, status: str, extra: Optional[Dict[str, Any]] = None) -> Optional[str]:
-        """Ghi SAU CÙNG, khi mọi file dữ liệu đã nằm trên S3.
-
-        Silver chỉ nghe file này, nên nó vừa là trigger vừa là bằng chứng
-        đủ dữ liệu: danh sách file đọc ở đây, không phải liệt kê thư mục
-        (liệt kê có thể lẫn file của lần chạy khác cùng ngày).
-        """
+        """Ghi manifest SAU CÙNG khi mọi file đã lên S3: vừa là trigger silver vừa là danh sách file đủ dữ liệu."""
         if not self.result.keys:
             return None  # NO_DATA: khong co gi cho silver xu ly
         body = {

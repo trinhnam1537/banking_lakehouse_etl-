@@ -1,22 +1,4 @@
-"""Lambda schedule-sync: bảng job_config -> EventBridge Schedule, mỗi entry một lịch.
-
-    config-sync (CI repo ETL) ghi job_config
-      └─▶ DynamoDB Streams (NEW_AND_OLD_IMAGES)
-            └─▶ Lambda NÀY
-                  · enabled && schedule_enabled && có expression
-                        -> tạo/sửa  <group>/src-<job>  đích Lambda trigger
-                  · ngược lại (tắt lịch, tắt entry, xoá item)
-                        -> xoá lịch
-
-Vì sao không để CI repo ETL gọi thẳng API Scheduler: CI sẽ cần quyền Scheduler
-và iam:PassRole — đúng loại quyền không nên có ở repo chỉ chứa logic. Ở đây
-quyền đó thuộc hàm do repo hạ tầng tạo, CI ETL chỉ cần ghi được bảng config.
-
-Gọi tay {"action": "resync"}: quét cả bảng, đặt lại mọi lịch và xoá lịch mồ côi
-(entry đã mất khỏi bảng). Dùng lần đầu bật, hoặc khi nghi lịch lệch bảng.
-
-Lịch trong YAML tính theo giờ UTC (cron(0 19 ...) = 02:00 giờ VN).
-"""
+"""Lambda schedule-sync: job_config (DynamoDB Streams) -> mỗi entry một EventBridge Schedule (UTC); {"action": "resync"} đặt lại hết."""
 
 from __future__ import annotations
 

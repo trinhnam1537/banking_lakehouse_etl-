@@ -1,13 +1,4 @@
-# Berka (PKDD'99): du lieu THAT da an danh cua mot ngan hang Sec, 1993-1998.
-# Nguon: MariaDB cong khai cua CTU, relational.fel.cvut.cz:3306, database `financial`
-# (BAN GOC, khong phai Financial_std). Phan tich nguon: docs/sourcing/berka.md.
-#
-# Khoan vay, toi da 1 khoan / tai khoan. status:
-#   A = da xong, tra du (203) | B = da xong, KHONG tra du (31)
-#   C = dang chay, dung han (403) | D = dang chay, NO QUA HAN (45)
-# payments = tien tra moi thang, decimal(6,2) = amount / duration. Nhan rui ro: B, D.
-# 682 dong, khoa chinh loan_id. Nguon TINH (khong co updated_at) va nho ->
-# CDC5: moi lan chay keo lai toan bo, ghi de partition hom nay.
+# Berka (CTU MariaDB `financial`, docs/sourcing/berka.md) — khoan vay (status A..D, nhan rui ro B, D), 682 dong, khoa loan_id; CDC5.
 
 name: berka_loan
 source_type: jdbc

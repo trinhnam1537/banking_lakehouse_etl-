@@ -1,27 +1,4 @@
-"""Làm mới gợi ý corebank bằng MỘT lệnh (docs/RECSYS-V2.md mục 11):
-
-    python -m recsys.v2.refresh                 # chấm tháng live mới nhất + publish + báo cáo trôi
-    python -m recsys.v2.refresh --gold          # chạy Glue gold.corebank_uc2 trước (lấy tháng live mới từ silver)
-    python -m recsys.v2.refresh --retrain       # + pre-train + huấn luyện lại + đánh giá offline
-    python -m recsys.v2.refresh --no-publish    # chỉ chấm và báo cáo, không ghi lake
-    python -m recsys.v2.refresh --source --gold # kéo dữ liệu core banking mới (sourcing -> silver) rồi gold -> chấm
-
-Sau publish, danh sách chào (trừ nhóm holdout 10%) được xuất lên S3 cho kênh liên hệ (simulator đọc như CRM thật):
-track-a/gold/_exports/reco_offers/corebank/latest.json + history/ (vòng phản hồi, recsys/v2/online_loop.py).
-
-Các bước:
-  1. (--gold / --retrain) Glue gold.corebank_uc2 [+ pretrain.uc2_next_product_corebank], persona TerraformAdmin
-     (profile vận hành FINGRAPH_OPS_PROFILE, mặc định fg-de-mcp; cần assume-all.ps1). `--release <sha>` ghim bản code cho riêng lần chạy (mặc định: con
-     trỏ SSM của môi trường, tức code đã merge main).
-  2. (--retrain) huấn luyện + đánh giá offline (recsys.v2.run all).
-  3. Chấm tháng live (gold corebank_client_month, max(month)) + lý do (recsys/v2/explain.py).
-  4. Publish track_a_gold.reco_topk / reco_reason / reco_score (persona analyst).
-  5. Báo cáo trôi: PSI phân phối điểm và đặc trưng chính, lịch sử (tập test 2022) -> tháng live.
-     reports/corebank/drift.md. PSI > 0,25 = trôi đáng kể: xem xét huấn luyện lại.
-
-Nhãn: simulator không tạo vay / thẻ mới cho khách cũ, nên không có nhãn ở tháng live. Huấn luyện / đánh giá luôn trên
-lịch sử tới 2022-12; tháng live chỉ để chấm điểm và đo trôi.
-"""
+"""Làm mới gợi ý corebank bằng một lệnh: [sourcing/gold/retrain] -> chấm tháng live -> publish -> xuất danh sách chào -> báo cáo trôi."""
 
 from __future__ import annotations
 
@@ -98,9 +75,7 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
                 if st != "SUCCEEDED":
                     raise RuntimeError(f"{j}: {st}")
                 pending.pop(j)
-    # silver chạy SAU sourcing, kích bởi chain VÀ bởi sự kiện S3 của manifest: mỗi bảng có thể có 2 lần chạy, lần đến
-    # sau bị khoá LOCK từ chối (lỗi JobLocked, đúng thiết kế chống chạy chồng). Mỗi bảng cần >= 1 lần SUCCEEDED kể từ
-    # lúc kích, không còn lần RUNNING; lỗi khác JobLocked mới là lỗi thật (12-06: hàm chờ cũ coi JobLocked là lỗi).
+    # Silver có thể chạy 2 lần mỗi bảng (chain + sự kiện S3); JobLocked là đúng thiết kế, chỉ lỗi khác mới là lỗi thật.
     machine = arns[0][1].rsplit(":", 1)[0].replace(":execution:", ":stateMachine:")
     want = {SILVER_OF.get(j, "slv-" + j.removeprefix("src.")) + "-" for j in jobs}
     t0 = time.time()                    # = lúc sourcing xong

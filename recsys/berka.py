@@ -1,14 +1,4 @@
-"""Gợi ý sản phẩm tiếp theo trên Berka (UC2): 4.500 khách, 1993–1998, 6 sản phẩm, nhãn = mua sản phẩm CHƯA giữ trong
-3 tháng sau tháng chụp. Bảng nguồn track_a_pretrain.uc2_next_product (transforms/pretrain/uc2_next_product.py: đã
-chống rò rỉ, chia theo thời gian train < 1997-07 <= valid < 1998-01 <= test).
-
-    python -m recsys.berka          # ghi recsys/reports/berka.md
-
-Bảng nguồn ở dạng DÀI (một dòng mỗi sản phẩm chưa giữ); ở đây gộp về dạng RỘNG (khách, tháng) để xếp hạng 6 sản phẩm
-cho từng khách. eligible_<p> = sản phẩm còn được gợi ý (khách chưa giữ tại tháng chụp).
-
-Đối chứng thay cho "repeat" (mỗi sản phẩm chỉ mua một lần): luật kết hợp bán chéo P(mua p | đang giữ q) học trên train.
-"""
+"""Gợi ý sản phẩm tiếp theo trên Berka (UC2): xếp hạng 6 sản phẩm chưa giữ, ghi recsys/reports/berka.md."""
 
 from __future__ import annotations
 

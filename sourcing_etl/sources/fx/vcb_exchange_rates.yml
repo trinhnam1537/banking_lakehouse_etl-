@@ -1,10 +1,5 @@
-# Ty gia Vietcombank (VND) — endpoint JSON co LICH SU theo ngay (tu ~06/2020):
-#   https://www.vietcombank.com.vn/api/exchangerates?date=YYYY-MM-DD
-#   -> {Count, Date, UpdatedDate, Data: [{currencyCode, currencyName, cash, transfer, sell}]}
-# Khong dung endpoint XML pXML.aspx: chi co ty gia HIEN TAI, ghi ro "1 request moi 5 phut".
-# 20 ngoai te, KHONG co CZK/MXN/BRL/ILS/BTC. Gia tri la CHUOI, co "-" khi khong niem yet.
-# Day la endpoint cua website, khong phai API chinh thuc: co the doi hoac chan IP AWS bat ky luc nao.
-# Tai lieu: docs/sourcing/fx-rates.md
+# Ty gia Vietcombank theo ngay (api/exchangerates?date=, tu ~06/2020; gia tri la CHUOI). Xem docs/sourcing/fx-rates.md
+# Endpoint cua website, khong phai API chinh thuc: co the doi hoac chan IP AWS bat ky luc nao.
 
 name: vcb_exchange_rates
 source_type: api

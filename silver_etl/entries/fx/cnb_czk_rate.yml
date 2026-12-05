@@ -1,10 +1,5 @@
-# Silver ty gia CNB (Ngan hang Quoc gia Sec) — docs/sourcing/fx-rates.md
-# Nguon: entry sourcing `cnb_czk_rates` (httpfile, file nam 1993..nay, CDC5) -> landing/fx/cnb_rates/
-# Raw dang RONG: moi dong mot ngay, moi dong tien mot cot, ten cot kem DON VI ("1 USD", "100 JPY").
-# Silver giu dang rong nhung chuan hoa ve CZK cho 1 DON VI tien, chi cac dong tien pipeline dung:
-#   15 dong tien IBM AML (tru Bitcoin, Saudi Riyal: CNB khong niem yet) + CZK cua Berka/corebank.
-# Dong tien chua ton tai o nam do (EUR truoc 1999) -> NULL. Dang dai (ngay, tien, ty gia) lam o gold.
-# Chup lai toan bo moi lan -> overwrite_table. Khoa: rate_date.
+# Silver ty gia CNB (docs/sourcing/fx-rates.md): dang rong, chuan hoa ve CZK / 1 DON VI cho cac dong tien pipeline dung.
+# Dong tien chua ton tai o nam do -> NULL; overwrite_table, khoa rate_date.
 
 name: cnb_czk_rate
 description: Ty gia CNB - CZK cho 1 don vi ngoai te, moi ngay lam viec tu 1993

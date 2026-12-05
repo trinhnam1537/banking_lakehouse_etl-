@@ -1,7 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_disp` -> landing/corebank/disp/ (manifest -> Lambda trigger -> entry nay)
-#
-# Canh do thi so huu: client -[OWNER | DISPONENT]-> account. Moi tai khoan dung MOT OWNER.
+# Silver core banking (docs/sourcing/corebank.md muc 6): entry sourcing `corebank_disp`.
+# Canh so huu client -[OWNER | DISPONENT]-> account; moi tai khoan dung MOT OWNER.
 
 name: corebank_disp
 description: Quyen cua khach tren tai khoan (OWNER/DISPONENT) - SCD2

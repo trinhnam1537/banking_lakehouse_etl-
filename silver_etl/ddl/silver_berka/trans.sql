@@ -1,10 +1,5 @@
--- Sinh tu entry `berka_trans` (writer: simple), SUA TAY mot cho:
---   PARTITIONED BY (months(ds_partition_date)) — partition transform cua Iceberg.
---   ds_partition_date = ngay nghiep vu (trans_date, 1993-1998). Theo ngay thi ~2.190 partition
---   x ~480 dong = qua nhieu file nho; theo thang 72 partition x ~14,7 nghin dong.
---   Truy van loc `ds_partition_date = DATE'...'` van duoc Iceberg cat tia theo thang.
---   Giong silver_corebank/trans.sql.
--- runner van tu them cot moi cua entry (ALTER TABLE ADD COLUMNS).
+-- Entry `berka_trans` (simple), SUA TAY: PARTITIONED BY months(ds_partition_date=trans_date) de tranh qua nhieu file nho theo ngay.
+-- Loc theo ngay van duoc cat tia theo thang; runner van tu ADD COLUMNS cot moi (giong silver_corebank/trans.sql).
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_berka.trans (
     `trans_id` bigint,
     `account_id` int,

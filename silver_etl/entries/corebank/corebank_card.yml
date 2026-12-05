@@ -1,8 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_card` -> landing/corebank/card/ (manifest -> Lambda trigger -> entry nay)
-#
-# So the da duoc CHE ngay o cau SQL sourcing: silver chi co ban che + card_token
-# (md5 so the) — khoa noi sang luong the cards_authorizations.
+# Silver core banking (docs/sourcing/corebank.md muc 6): entry sourcing `corebank_card`.
+# So the da CHE o SQL sourcing: silver chi co ban che + card_token (md5) — khoa noi sang cards_authorizations.
 
 name: corebank_card
 description: The thanh toan (so the da che, token) - SCD2

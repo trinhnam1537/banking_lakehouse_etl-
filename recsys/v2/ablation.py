@@ -1,12 +1,4 @@
-"""Thí nghiệm O10: đặc trưng ĐỒ THỊ có giúp mô hình gợi ý không (docs/ONTOLOGY-BUILD.md mục O10, RECSYS-V2.md 3.4).
-
-    python -m recsys.v2.ablation            # Berka, ~2 phút; ghi recsys/v2/reports/berka/graph_ablation.{md,json}
-
-Thiết kế đối chứng: cùng tập test THỜI GIAN, cùng mô hình champion (LightGBM multi-task + isotonic + chọn cách xếp
-trên valid), cùng tham số; chỉ khác có / không có đặc trưng đồ thị (recsys/v2/graph.py). Lặp N_SEEDS seed để thấy
-phương sai huấn luyện; bootstrap ghép cặp (seed 0) cho CI 95% của chênh lệch; bỏ từng nhóm đặc trưng (seed 0) để
-biết nhóm nào đóng góp.
-"""
+"""Thí nghiệm O10: đặc trưng đồ thị có giúp mô hình gợi ý không (cùng test/mô hình, chỉ khác có/không đặc trưng đồ thị)."""
 
 from __future__ import annotations
 

@@ -1,17 +1,4 @@
-"""Đọc và kiểm tra entry cấu hình nguồn.
-
-Một entry YAML mô tả trọn vẹn một job kéo dữ liệu. Thêm file YAML mới vào
-`sourcing_etl/sources/` là có job Glue mới — không sửa dòng Python nào.
-
-Cùng một file YAML được đọc bởi hai phía:
-
-  - Terraform (`yamldecode`) đọc để sinh Glue job, lịch chạy, quyền IAM
-  - Framework này đọc lúc runtime để biết phải kéo gì, ghi đâu
-
-Hệ quả: schema ở đây và schema Terraform đọc **phải khớp nhau**. Đổi tên một
-khoá thì phải đổi ở cả hai chỗ. Đó là cái giá của việc cấu hình một nơi,
-dùng hai nơi — đổi lại không bao giờ lệch giữa định nghĩa job và code chạy job.
-"""
+"""Đọc và kiểm tra entry cấu hình nguồn; schema phải khớp với Terraform (`yamldecode`) vì cùng file YAML được đọc ở hai phía."""
 
 from __future__ import annotations
 
@@ -22,20 +9,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 class CdcMode(str, Enum):
-    """Hai chế độ kéo dữ liệu.
-
-    CDC1 — incremental. Chỉ lấy bản ghi mới hơn checkpoint lần chạy trước.
-           Rẻ, nhanh, nhưng phụ thuộc nguồn có cột mốc đáng tin (updated_at,
-           id tăng dần, offset Kafka). Ghi **append** xuống raw.
-
-    CDC5 — full snapshot. Kéo toàn bộ mỗi lần, **ghi đè** partition raw.
-           Không dùng checkpoint. Dành cho bảng tham chiếu nhỏ mà nguồn
-           không có cột mốc, hoặc bản ghi bị sửa hồi tố tuỳ ý
-           (danh mục mã CK, bảng ánh xạ LEI).
-
-    Chọn sai chế độ là lỗi im lặng nguy hiểm nhất của tầng sourcing: CDC1 trên
-    nguồn bị sửa hồi tố sẽ **bỏ sót thay đổi mà không báo lỗi gì**.
-    """
+    """Hai chế độ kéo: CDC1 incremental theo checkpoint (append), CDC5 full snapshot (ghi đè).
+    Chọn sai là lỗi im lặng nguy hiểm nhất: CDC1 trên nguồn bị sửa hồi tố sẽ bỏ sót thay đổi."""
 
     CDC1 = "cdc1"
     CDC5 = "cdc5"
@@ -51,15 +26,7 @@ class SourceType(str, Enum):
 
 
 class Engine(str, Enum):
-    """Loại Glue job.
-
-    PYTHON_SHELL — 0.0625 DPU, khoảng 0.03 USD/giờ. Đủ cho API và bảng nhỏ.
-    SPARK        — tối thiểu 2 DPU. Chỉ dùng khi dữ liệu không vừa bộ nhớ
-                   một tiến trình, hoặc cần đọc song song từ JDBC.
-
-    Mặc định là PYTHON_SHELL. Dùng Spark cho một job kéo 500 bản ghi từ REST
-    API là đốt tiền vô ích — đây là sai lầm phổ biến nhất khi mới dùng Glue.
-    """
+    """Loại Glue job: PYTHON_SHELL (mặc định, rẻ) cho API/bảng nhỏ; SPARK (≥2 DPU) chỉ khi dữ liệu không vừa một tiến trình."""
 
     PYTHON_SHELL = "python_shell"
     SPARK = "spark"
@@ -72,16 +39,9 @@ class ApiSource:
     method: str = "GET"
     headers: Dict[str, str] = field(default_factory=dict)
     query: Dict[str, Any] = field(default_factory=dict)
-    # Đường tới mảng bản ghi trong JSON trả về, ngăn bằng dấu chấm.
-    # "" nghĩa là toàn bộ response đã là một mảng.
-    # Ở chế độ raw_mode=response, nó KHÔNG cắt dữ liệu ghi xuống raw — chỉ
-    # dùng để biết trang rỗng (dừng phân trang) và lấy mốc CDC1.
+    # Đường tới mảng bản ghi trong JSON (chấm phân cách, "" = cả response); ở raw_mode=response chỉ dùng để dừng phân trang và lấy mốc CDC1.
     records_path: str = ""
-    # Tầng raw ghi gì:
-    #   response — mỗi HTTP response một dòng, NGUYÊN VĂN, kèm request đã gọi.
-    #              Không mất envelope (SEC frames: tag/uom nằm ở đó; GLEIF:
-    #              ngày golden copy; Treasury: từ điển cột). Schema do silver quyết.
-    #   records  — bóc theo records_path, mỗi bản ghi một dòng (cách cũ).
+    # Raw ghi gì: response (mỗi HTTP response nguyên văn một dòng, giữ envelope) | records (bóc theo records_path).
     raw_mode: str = "response"
     # Phân trang. none | page | cursor | offset
     pagination: str = "none"
@@ -97,10 +57,7 @@ class ApiSource:
     secret_inject: Dict[str, str] = field(default_factory=dict)
     rate_limit_per_sec: float = 5.0
     timeout_seconds: int = 30
-    # Gọi theo cửa sổ ngày (CDC1): mỗi ngày từ sau mốc tới hôm nay một request,
-    # tham số ngày đặt vào query[date_window.param]. Dành cho API chỉ trả MỘT
-    # ngày mỗi lần gọi (tỷ giá VCB). Mốc là chính ngày đã gọi, không lấy từ
-    # bản ghi -> cdc.watermark_column: _window.
+    # Gọi theo cửa sổ ngày (CDC1) cho API chỉ trả MỘT ngày mỗi lần (tỷ giá VCB); mốc là ngày đã gọi (watermark_column: _window).
     date_window: Optional["DateWindow"] = None
 
 
@@ -121,12 +78,7 @@ class DateWindow:
 
 @dataclass
 class JdbcSource:
-    """Nguồn quan hệ: entry khai NGUYÊN câu SQL, framework chỉ bind tham số.
-
-    Xem `sourcing/sqltemplate.py` cho cú pháp `:watermark`, `:chunk_size`,
-    `:run_ts`, `:<params>`. Framework không ghép WHERE/ORDER BY nào: CDC1 nghĩa
-    là câu SQL tự lọc theo `:watermark` và tự sắp xếp theo cột mốc.
-    """
+    """Nguồn quan hệ: entry khai NGUYÊN câu SQL, framework chỉ bind tham số (xem `sourcing/sqltemplate.py`)."""
 
     # Secrets Manager chứa host/port/username/password/dbname
     secret_name: str
@@ -137,30 +89,14 @@ class JdbcSource:
     params: Dict[str, Any] = field(default_factory=dict)
     # Số dòng mỗi lô ghi xuống S3 / mỗi lần fetch của cursor
     fetch_size: int = 5_000
-    # > 0: chia khúc theo keyset. Câu SQL phải có `LIMIT :chunk_size` và lọc
-    # `> :watermark`; framework chạy lại câu đó với mốc mới cho tới khi một
-    # khúc trả ít hơn chunk_size dòng. Mỗi khúc là một truy vấn ngắn: không giữ
-    # cursor/transaction hàng giờ (MySQL net_write_timeout, Postgres snapshot).
-    # Cột mốc phải DUY NHẤT và tăng dần (watermark_type: int).
+    # > 0: chia khúc theo keyset (SQL cần `LIMIT :chunk_size` và `> :watermark`); cột mốc phải DUY NHẤT, tăng dần (int).
     chunk_size: int = 0
     # Câu lệnh chạy sau khi kết nối, trước truy vấn (SET statement_timeout...)
     init_sql: List[str] = field(default_factory=list)
     # Mở phiên READ ONLY. SQL do entry tự viết -> đây là hàng rào ở phía DB.
     read_only: bool = True
-    # CHỈ engine spark (profile src-spark): Spark JDBC đọc SONG SONG, mỗi partition
-    # một kết nối. Hai cách chia (khai MỘT):
-    #   column          chia theo khoảng giá trị của một cột số/ngày (nên có index), vd trans_id
-    #     num_partitions  số kết nối song song (đừng vượt giới hạn kết nối của DB), HOẶC
-    #     rows_per_partition  tự tính số partition = COUNT / rows_per_partition, chặn
-    #                     trên bởi max_partitions (mặc định 16). Có ích khi CDC1: lần đầu
-    #                     nhiều dòng thì nhiều kết nối, lần sau ít dòng thì 1-2 kết nối.
-    #     lower_bound / upper_bound  bỏ trống -> tự SELECT MIN/MAX trên đúng câu query
-    #                     (đã lọc :watermark). Bound chỉ để CHIA khoảng, không lọc dòng.
-    #   predicates      danh sách điều kiện WHERE, mỗi điều kiện một partition — cho cột
-    #                   không phải số (chuỗi, ngày lệch phân bố), vd theo tháng hoặc
-    #                   "MOD(account_id, 8) = 0" ... "= 7". Các điều kiện phải PHỦ HẾT và
-    #                   KHÔNG CHỒNG nhau, nếu không sẽ mất hoặc trùng dòng.
-    # Xem sourcing/spark_main.py.
+    # CHỈ engine spark: Spark JDBC đọc SONG SONG, khai MỘT trong `column` (+ num_partitions | rows_per_partition, bound tự tính)
+    # hoặc `predicates` (phải PHỦ HẾT và KHÔNG CHỒNG nhau, nếu không mất/trùng dòng). Xem sourcing/spark_main.py.
     parallel: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -173,9 +109,7 @@ class KafkaSource:
     auto_offset_reset: str = "earliest"
     max_records_per_run: int = 500_000
     poll_timeout_seconds: float = 10.0
-    # SASL/SCRAM: chi user + mat khau, khong TLS (broker chi nghe trong VPC). Bo trong (hoac
-    # bien ${...} chua dat) = PLAINTEXT, cho Redpanda local. Mat khau KHONG ghi vao YAML:
-    # "${KAFKA_SASL_PASSWORD}", may chay tu dat (repo ha tang: kafka-sink.sh).
+    # SASL/SCRAM (khong TLS, broker chi trong VPC); bo trong = PLAINTEXT. Mat khau KHONG ghi YAML: dung "${KAFKA_SASL_PASSWORD}".
     sasl_username: str = ""
     sasl_password: str = field(default="", repr=False)
     sasl_mechanism: str = "SCRAM-SHA-512"
@@ -183,12 +117,7 @@ class KafkaSource:
 
 @dataclass
 class S3FileSource:
-    """Nguồn file do bên ngoài đẩy vào S3.
-
-    Dùng cho luồng: ai đó upload file → S3 event → Lambda → đăng ký vào raw.
-    Reader này quét theo prefix; Lambda xử lý theo từng file là đường khác,
-    xem `sourcing/lambda_handler.py`.
-    """
+    """Nguồn file do bên ngoài đẩy vào S3, quét theo prefix (xử lý từng file qua Lambda là `sourcing/lambda_handler.py`)."""
 
     bucket: str
     prefix: str
@@ -208,19 +137,7 @@ class S3FileSource:
 
 @dataclass
 class HttpFileSource:
-    """File tải qua HTTP(S): bulk export, file công bố định kỳ.
-
-    Danh sách file lấy theo một trong hai cách:
-
-      urls:         {khoa: url} tĩnh — CDC5 tải lại toàn bộ (OpenSanctions targets)
-      index_url:    tài liệu JSON liệt kê file. `index_follow` là chuỗi trường
-                    chứa URL của tài liệu kế tiếp (index.json -> delta_url ->
-                    delta.json); `files_path` chỉ tới {khoa: url} hoặc [url].
-
-    CDC1: mốc là KHOÁ của file cuối đã nạp (phiên bản OpenSanctions
-    `20261010194704-euu` sắp xếp được theo thứ tự từ điển); chỉ tải file có
-    khoá lớn hơn. `cdc.watermark_column: _file_key`.
-    """
+    """File tải qua HTTP(S) theo `urls` tĩnh hoặc `index_url`; CDC1 mốc là KHOÁ file cuối đã nạp (`_file_key`)."""
 
     urls: Dict[str, str] = field(default_factory=dict)
     index_url: str = ""
@@ -240,36 +157,18 @@ class HttpFileSource:
     timeout_seconds: int = 120
     batch_size: int = 10_000
     max_files_per_run: int = 50
-    # Nguồn chỉ giữ N phiên bản gần nhất (OpenSanctions: 100 delta). Mốc cũ hơn
-    # phiên bản cũ nhất còn lại nghĩa là đã MẤT delta ở giữa -> báo lỗi thay vì
-    # nạp tiếp và để silver thiếu thay đổi mà không ai biết.
+    # Nguồn chỉ giữ N phiên bản gần nhất: mốc cũ hơn bản cũ nhất còn lại = đã MẤT delta -> báo lỗi.
     require_contiguous: bool = False
 
 
 @dataclass
 class OneDriveSource:
-    """File người dùng upload lên MỘT thư mục OneDrive cá nhân (Microsoft Graph).
-
-    Xác thực: refresh token OAuth của tài khoản Microsoft cá nhân, lưu trong
-    Secrets Manager (`secret_name`, JSON {client_id, refresh_token, tenant}).
-    KHÔNG dùng mật khẩu — Graph không cho đăng nhập bằng mật khẩu với tài khoản
-    cá nhân. Token sinh một lần bằng `scripts/onedrive_login.py` (device code);
-    mỗi lần chạy reader đổi lấy token mới và ghi lại vào secret.
-
-    CDC1: mốc = `<lastModifiedDateTime>|<đường dẫn>` của file cuối đã nạp
-    (`cdc.watermark_column: _file_key`, `watermark_type: string`). File bị
-    upload ĐÈ (cùng tên) có thời điểm sửa mới -> được nạp lại.
-    CDC5: nạp lại mọi file khớp mỗi lần chạy.
-    """
+    """File người dùng upload lên MỘT thư mục OneDrive cá nhân (Graph, refresh token trong Secrets Manager); CDC1 mốc = `<lastModified>|<đường dẫn>`."""
 
     secret_name: str
-    # Đường dẫn thư mục tính từ gốc OneDrive, vd "Tài liệu/fingraph". So khớp tên
-    # theo Unicode NFC + không phân biệt hoa thường: OneDrive web lưu tên tiếng
-    # Việt ở dạng tổ hợp (NFD), gõ tay thường ra dạng dựng sẵn (NFC).
+    # Đường dẫn thư mục từ gốc OneDrive; so khớp tên theo Unicode NFC, không phân biệt hoa thường.
     folder_path: str = ""
-    # HOẶC ID thư mục (ưu tiên): lấy từ link chia sẻ — tham số `resid=` sau khi mở
-    # https://1drv.ms/f/... (vd "AFEECB8F63339F68!s891c5821359e4271b88e13a60880a460").
-    # Không phụ thuộc tên: đổi tên/di chuyển thư mục trên web vẫn đọc đúng.
+    # HOẶC ID thư mục (ưu tiên, tham số `resid=` của link chia sẻ): đổi tên/di chuyển thư mục vẫn đọc đúng.
     folder_id: str = ""
     file_format: str = "csv"  # csv | ndjson | json | xlsx
     # Mẫu tên file (fnmatch, không phân biệt hoa thường), vd "*.xlsx"
@@ -305,12 +204,7 @@ class CdcConfig:
 
 @dataclass
 class TargetConfig:
-    """Nơi ghi tầng raw.
-
-    Lưu ý thuật ngữ: tài liệu thiết kế gọi tầng này là `landing/`, ở đây gọi
-    là raw. Cùng một chỗ trên S3 — giữ nguyên prefix `landing/` để không lệch
-    với bố cục đã khai trong module lakehouse.
-    """
+    """Nơi ghi tầng raw (tài liệu thiết kế gọi là `landing/`, giữ prefix `landing/`)."""
 
     prefix: str = "landing"
     dataset: str = ""  # mặc định lấy theo tên job
@@ -332,30 +226,8 @@ class ScheduleConfig:
     expression: str = "rate(1 hour)"
 
 
-# Glue job DÙNG CHUNG ("profile") mà repo hạ tầng tạo sẵn. Một profile = một bộ
-# thư viện + một kiểu mạng; mọi entry cùng profile chạy trên cùng một Glue job,
-# tham số từng lần chạy (--JOB_NAME, --CONFIG_SNAPSHOT, --ETL_RELEASE) quyết định
-# chạy entry nào bằng bản code nào.
-#
-#   src-shell  Python Shell, có internet: api, httpfile, s3file, jdbc tới DB công khai.
-#              Thư viện sẵn: PyMySQL, psycopg2-binary (Postgres core banking public, chỉ SSL).
-#   src-vpc    Python Shell gắn Glue Connection vào VPC: tới được máy "hệ thống
-#              nguồn" (Postgres corebank/lending, Redpanda) trong private subnet.
-#              Thư viện: psycopg2-binary, confluent-kafka, PyMySQL.
-#              CHƯA có ở repo hạ tầng -> entry dùng src-vpc (lending JDBC, Kafka) đang tắt.
-#              Core banking không cần: Postgres public chỉ SSL, đọc bằng src-shell
-#              (docs/sourcing/README.md mục 7).
-#
-# Thêm profile = việc của repo hạ tầng TRƯỚC (var.profiles). Tên lạ bị chặn lúc
-# nạp entry thay vì lúc Lambda gọi một Glue job không tồn tại.
-#   src-spark  Glue Spark (G.1X x N), có internet: nguồn > ~1 triệu dòng. jdbc đọc song
-#              song theo jdbc.parallel; s3file đọc cả prefix bằng spark.read (CDC5).
-#              Điểm vào sourcing.spark_main, cùng hợp đồng raw/manifest/job_log.
-#   edge       KHÔNG phải Glue: chạy trên chính máy nguồn EC2 (cạnh broker Redpanda), do
-#              systemd timer gọi `sourcing.main` (repo hạ tầng: modules/kafka, kafka-sink.sh).
-#              Glue ngoài VPC không tới được broker IP riêng; Glue trong VPC (src-vpc) cần NAT
-#              hoặc VPC endpoint (~7 USD/tháng mỗi endpoint). Máy nguồn đã chạy sẵn -> 0 USD thêm.
-#              Lambda trigger từ chối entry edge; lịch nằm ở systemd, không ở EventBridge.
+# Glue job DÙNG CHUNG ("profile") do repo hạ tầng tạo (src-shell, src-vpc, src-spark; edge = chạy trên máy nguồn EC2, không phải Glue).
+# Thêm profile phải làm ở repo hạ tầng TRƯỚC; tên lạ bị chặn ngay lúc nạp entry.
 PROFILES = ("src-shell", "src-vpc", "src-spark", "edge")
 SPARK_PROFILES = ("src-spark",)
 EDGE_PROFILES = ("edge",)
@@ -365,20 +237,11 @@ SPARK_SOURCE_TYPES = ("jdbc", "s3file")
 PENDING_PROFILES = ("src-vpc",)
 DEFAULT_PROFILE = "src-shell"
 
-# Glue sourcing chỉ được đọc secret dưới tiền tố này (IAM ở repo hạ tầng:
-# secret:fingraph/src/*). Khai secret ngoài tiền tố thì job chết AccessDenied
-# lúc chạy — chặn sớm ở đây cho lỗi hiện ra trong pytest.
+# Glue sourcing chỉ đọc được secret dưới tiền tố này (IAM repo hạ tầng); chặn sớm trong pytest thay vì AccessDenied lúc chạy.
 SECRET_PREFIX = "fingraph/src/"
 
 
-# Cỡ máy cho engine spark. Vẫn MỘT Glue job dùng chung (src-spark): Step Functions
-# truyền WorkerType + NumberOfWorkers cho TỪNG lần chạy (StartJobRun cho phép), nên
-# thêm cỡ không cần thêm Glue job, IAM hay Terraform. G.1X = 4 vCPU/16 GB,
-# G.2X = 8 vCPU/32 GB; 1 worker là driver. Giá ~0,44 USD/DPU-giờ (G.1X = 1 DPU).
-#   S   nguồn ~1-5 triệu dòng, file vài trăm MB          ~0,9 USD/giờ
-#   M   ~5-50 triệu dòng, 1-5 GB đầu vào (IBM AML Medium)  ~2,2 USD/giờ
-#   L   ~50-200 triệu dòng, bảng rộng, có shuffle            ~8,8 USD/giờ
-#   XL  chỉ dùng khi đã đo L thiếu                          ~17,6 USD/giờ
+# Cỡ máy spark truyền theo TỪNG lần chạy cho Glue job dùng chung src-spark (S ~1-5tr dòng, M ~5-50tr, L ~50-200tr, XL khi L thiếu).
 SPARK_SIZES: Dict[str, Tuple[str, int]] = {
     "S": ("G.1X", 2),
     "M": ("G.1X", 5),
@@ -396,9 +259,7 @@ class RuntimeConfig:
     timeout_minutes: int = 30
     max_retries: int = 0
     profile: str = DEFAULT_PROFILE
-    # Chỉ có tác dụng với engine SPARK. `size` chọn một cỡ trong SPARK_SIZES;
-    # worker_type / number_of_workers khai tường minh thì đè lên cỡ. Không khai gì
-    # -> dùng cấu hình mặc định của Glue job src-spark (Terraform var.spark_workers).
+    # Chỉ cho engine SPARK: `size` chọn cỡ trong SPARK_SIZES, worker_type/number_of_workers đè lên; không khai -> mặc định job src-spark.
     size: Optional[str] = None
     worker_type: Optional[str] = None
     number_of_workers: Optional[int] = None
@@ -420,10 +281,7 @@ class RuntimeConfig:
 
 @dataclass
 class SparkOptions:
-    """Tinh chỉnh đọc/ghi cho engine spark (khối `spark:` của entry). Mọi khoá tuỳ chọn.
-
-    Mặc định đã hợp lý cho đa số nguồn; chỉ khai khi đã đo và thấy cần.
-    """
+    """Tinh chỉnh đọc/ghi cho engine spark (khối `spark:` của entry); mọi khoá tuỳ chọn, chỉ khai khi đã đo."""
 
     # spark.sql.files.maxPartitionBytes: mỗi task đọc tối đa N MB của file KHÔNG nén.
     # File .gz không chia được: một file = một task, bất kể giá trị này.
@@ -431,11 +289,7 @@ class SparkOptions:
     # Số file đầu ra. 0 = tự tính ceil(số dòng / target.max_records_per_file), để
     # không sinh hàng trăm file nhỏ (một partition một file) hay một file khổng lồ.
     output_files: int = 0
-    # Lấy mẫu TẤT ĐỊNH theo khoá (docs/sourcing/ingest-progress.md mục 5.1): giữ dòng
-    # khi MỌI cột trong `keys` rơi vào keep_pct% giá trị đầu của xxhash64. Cùng khoá
-    # -> cùng quyết định ở mọi bảng, mọi lần chạy, nên bảng giao dịch và bảng tài
-    # khoản lọc cùng `keys` vẫn khớp nhau.
-    #   sample: {keys: [from_account, to_account], keep_pct: 25}
+    # Lấy mẫu TẤT ĐỊNH theo xxhash64 của `keys` (cùng khoá -> cùng quyết định ở mọi bảng), vd {keys: [from_account, to_account], keep_pct: 25}.
     sample: Dict[str, Any] = field(default_factory=dict)
     # Chỉ giữ các cột này (sau khi đặt tên). Rỗng = giữ hết.
     select: List[str] = field(default_factory=list)
@@ -487,11 +341,7 @@ def _enum(cls, value, field_name: str, name: str):
 
 
 def _build_source_block(raw: Dict[str, Any], stype: SourceType, name: str): 
-    """Dựng khối cấu hình riêng của từng loại nguồn.
-
-    Bắt lỗi thiếu khoá bắt buộc ngay tại đây, kèm tên job — vì khi có vài chục
-    entry, thông báo `KeyError: 'base_url'` trần trụi không nói được là file nào.
-    """
+    """Dựng khối cấu hình riêng của từng loại nguồn, báo lỗi thiếu khoá kèm tên job."""
     block = raw.get(stype.value) or {}
     klass = {
         SourceType.API: ApiSource,
@@ -510,16 +360,7 @@ def _build_source_block(raw: Dict[str, Any], stype: SourceType, name: str):
 
 
 def _expand_env(node: Any) -> Any:
-    """Thay ${BIEN} bằng biến môi trường, đệ quy khắp cấu hình.
-
-    Cần cho những giá trị đổi theo lần apply mà không nên ghi cứng vào repo:
-    `bootstrap_servers: "${KAFKA_BOOTSTRAP}"` — IP riêng của EC2 đổi mỗi lần
-    spot bị thu hồi và máy được dựng lại.
-
-    Biến chưa đặt thì để nguyên chuỗi `${TEN}` chứ không thay bằng rỗng —
-    một bootstrap servers rỗng sẽ gây lỗi kết nối khó hiểu, còn chuỗi
-    `${KAFKA_BOOTSTRAP}` lọt vào thông báo lỗi thì nhìn là biết thiếu gì.
-    """
+    """Thay ${BIEN} bằng biến môi trường, đệ quy; biến chưa đặt thì giữ nguyên `${TEN}` để lỗi dễ nhận ra."""
     if isinstance(node, str):
         if "${" not in node:
             return node
@@ -546,15 +387,7 @@ def load_config(path: str) -> SourceConfig:
 
 
 def from_dict(raw: Dict[str, Any], default_name: str = "") -> SourceConfig:
-    """Dựng cấu hình từ một dict.
-
-    Hai đường vào cùng dùng hàm này:
-      - file YAML (chạy tay, CI kiểm cú pháp)
-      - item DynamoDB (Glue job lúc chạy thật)
-
-    Chung một bộ kiểm tra nên cấu hình sai bị chặn ở cả hai đường, và không
-    có chuyện YAML hợp lệ mà item Dynamo lại hỏng.
-    """
+    """Dựng cấu hình từ dict (file YAML hoặc item DynamoDB) qua chung một bộ kiểm tra."""
     raw = _expand_env(raw)
     name = raw.get("name") or default_name
 
@@ -611,12 +444,7 @@ ARCHIVES = ("zip", "tar.gz")
 
 
 def _validate_jdbc(cfg: SourceConfig) -> None:
-    """Kiểm tra câu SQL của entry ngay lúc nạp (pytest/CI), không đợi tới Glue.
-
-    Ràng buộc giữa câu SQL và chế độ CDC là chỗ dễ sai im lặng nhất:
-      - CDC1 không lọc `:watermark` -> mỗi lần chạy kéo lại toàn bộ, raw phình ra.
-      - CDC5 có `:watermark` -> lọc theo một mốc mà CDC5 không bao giờ lưu.
-    """
+    """Kiểm tra SQL của entry lúc nạp: CDC1 phải lọc `:watermark`, CDC5 không được có `:watermark`, cùng các ràng buộc chunk/parallel."""
     from .sqltemplate import BUILTIN_PARAMS, check_select, referenced_params
 
     n, j = cfg.name, cfg.jdbc
@@ -866,10 +694,7 @@ def _validate(cfg: SourceConfig) -> None:
 
 # ---------- Override và snapshot: dùng khi orchestrator kích một lần chạy ----------
 
-# Không cho override những khoá này: đổi chúng thì lần chạy không còn là
-# "job này với tham số khác" nữa. `name`/`source_type` lệch với Glue job,
-# còn `runtime`/`schedule`/`enabled` do Terraform và lịch quyết định, sửa ở
-# đây không có tác dụng gì ngoài gây hiểu nhầm.
+# Khoá không cho override: đổi chúng thì không còn là "job này với tham số khác" (lệch Glue job / do Terraform quyết định).
 OVERRIDE_FORBIDDEN = ("name", "source_type", "enabled", "runtime", "schedule")
 # Ngoại lệ trong `runtime`: cỡ máy chỉ đổi TỐC ĐỘ, không đổi dữ liệu, nên kích tay
 # một lần với cỡ lớn hơn (`{"runtime.size": "L"}`) không bị coi là override dữ liệu.
@@ -877,12 +702,7 @@ CAPACITY_OVERRIDES = ("runtime.size", "runtime.worker_type", "runtime.number_of_
 
 
 def apply_overrides(raw: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str, Any]:
-    """Ghi đè cấu hình theo đường dẫn chấm: {"api.max_pages": 1}.
-
-    Trả bản sao, không sửa `raw`. Không kiểm tra kiểu ở đây — kết quả phải đi
-    qua `from_dict()` như mọi cấu hình khác, nên override sai bị chặn đúng
-    bằng bộ kiểm tra của YAML.
-    """
+    """Ghi đè cấu hình theo đường dẫn chấm ({"api.max_pages": 1}), trả bản sao; kiểm tra để from_dict() lo."""
     import copy
 
     out = copy.deepcopy(raw)
@@ -904,11 +724,7 @@ def apply_overrides(raw: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str,
 
 
 def encode_snapshot(raw: Dict[str, Any]) -> str:
-    """Nén cấu hình thành một tham số Glue: JSON → zlib → base64 url-safe.
-
-    Nén vì giá trị tham số Glue có giới hạn độ dài, còn base64 thì để không
-    ký tự nào (ngoặc kép, xuống dòng) bị hiểu sai trên đường đi.
-    """
+    """Nén cấu hình thành một tham số Glue: JSON → zlib → base64 url-safe (giới hạn độ dài, tránh ký tự đặc biệt)."""
     import base64
     import json
     import zlib
@@ -926,20 +742,7 @@ def decode_snapshot(value: str) -> Dict[str, Any]:
 
 
 def load_all(directory: str) -> Dict[str, SourceConfig]:
-    """Nạp mọi entry trong thư mục, KỂ CẢ thư mục con.
-
-    Mỗi nguồn dữ liệu một thư mục, mỗi bảng của nguồn đó một file. Terraform
-    quét cùng cây này bằng `fileset(dir, "**/*.yml")`.
-
-    Hai bất biến được kiểm ở đây, vì cả hai đều hỏng *im lặng* ở phía Terraform:
-
-      - **tên file phải duy nhất trên toàn cây.** Terraform khoá `local.entries`
-        theo `basename(f)` — tên job Glue và khoá DynamoDB không chứa được dấu
-        `/`. Hai file trùng tên ở hai thư mục sẽ đè lên nhau và một job biến mất.
-      - **`name` phải trùng tên file.** Terraform lấy tên job từ tên file, còn
-        framework lúc chạy lấy từ khoá `name`. Lệch nhau thì job Glue tên A đi
-        tìm checkpoint của job tên B.
-    """
+    """Nạp mọi entry trong cây thư mục; bắt buộc tên file duy nhất toàn cây và `name` trùng tên file (Terraform khoá theo basename)."""
     out: Dict[str, SourceConfig] = {}
     seen: Dict[str, str] = {}
 

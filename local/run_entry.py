@@ -1,16 +1,4 @@
-"""Chạy MỘT entry sourcing trên stack local, bằng đúng framework chạy trên Glue.
-
-    python -m local.run_entry corebank_trans
-    python -m local.run_entry corebank_trans --override jdbc.chunk_size=1000
-    python -m local.run_entry aml_transfers --show 2      # in 2 dòng raw đầu tiên
-    python -m local.run_entry vcb_exchange_rates --reset   # xoá checkpoint, kéo lại từ đầu
-
-Khác chạy trên Glue đúng hai chỗ, đều có chủ đích:
-  * enabled ép thành true: entry dùng profile src-vpc đang tắt chờ repo hạ tầng,
-    nhưng trên máy thì Postgres/Kafka nằm ngay localhost.
-  * runtime.profile ép thành src-shell (máy local có đủ thư viện).
-Còn lại — checkpoint, writer, manifest, CDC — là code thật, ghi vào moto.
-"""
+"""Chạy MỘT entry sourcing trên stack local bằng đúng framework Glue (ép enabled=true, profile src-shell)."""
 
 from __future__ import annotations
 

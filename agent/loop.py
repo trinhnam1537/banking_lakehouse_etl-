@@ -1,17 +1,4 @@
-"""Vòng lặp agent: Claude + tool + kiểm grounding (bước O11). Xem agent/README.md mục A4.
-
-    python -m agent.loop "Khách 2 đang giữ những sản phẩm nào?" --workgroup fingraph-dev-analyst
-
-Vì sao tự viết vòng lặp (manual loop) thay vì Tool Runner của SDK: hệ thống cần chen vào GIỮA các
-bước — ghi log từng lời gọi tool (người hỏi, persona, tool, id trả về) và chặn câu trả lời chưa qua
-kiểm grounding trước khi tới người dùng. Vòng lặp chỉ append (không sửa lịch sử), nên tương thích
-prompt caching và kiểm "preserved thinking" của các model mới.
-
-Model: claude-opus-5-5 (mặc định). Effort đặt TƯỜNG MINH `medium` (mặc định của Opus 5.5 cũng là
-medium, ghi rõ để khi đổi model không đổi hành vi ngầm); đo lại trên bộ câu hỏi O12 trước khi tăng.
-Fallback khi bị từ chối: trên Claude API dùng `fallbacks: "default"` phía server; trên Bedrock
-tham số này không có, vòng lặp trả lời rõ là bị từ chối thay vì im lặng.
-"""
+"""Vòng lặp agent tự viết: Claude + tool + kiểm grounding trước khi trả lời người dùng (xem agent/README.md mục A4)."""
 
 from __future__ import annotations
 
@@ -30,9 +17,7 @@ MODEL = "claude-opus-5-5"
 # Bedrock ap-southeast-1 (kiem 06-11-2026): Opus 5.5 chi goi qua inference profile, profile duy nhat la
 # global.* (co the xu ly ngoai Singapore, xem agent/README.md A2). Ghi de bang FINGRAPH_BEDROCK_MODEL.
 BEDROCK_MODEL = os.environ.get("FINGRAPH_BEDROCK_MODEL", "global.anthropic.claude-opus-5-5")
-# Bedrock qua bedrock-runtime (InvokeModel, client AnthropicBedrock). Kiem 18-11-2026: Mantle chua phuc vu o
-# ap-southeast-1 (404 moi model) va tai khoan chi duoc cap Claude 4.6 tro xuong; Opus 4.6 la model manh nhat
-# goi duoc. Ghi de bang FINGRAPH_BEDROCK_RUNTIME_MODEL khi AWS cap them model.
+# Bedrock qua bedrock-runtime: tai khoan chi duoc cap Claude 4.6 tro xuong (kiem 18-11); doi bang FINGRAPH_BEDROCK_RUNTIME_MODEL.
 BEDROCK_RUNTIME_MODEL = os.environ.get("FINGRAPH_BEDROCK_RUNTIME_MODEL", "global.anthropic.claude-opus-4-6-v1")
 PROVIDERS = ("anthropic", "bedrock", "bedrock-runtime")
 MAX_TURNS = 12

@@ -1,13 +1,4 @@
-"""Điểm vào Glue job gold-spark / pretrain-spark (bootstrap: --ETL_MODULE transforms.main).
-
-    --TRANSFORM   tên logic trong REGISTRY, vd gold.berka_uc2
-    --LAYER       gold | pretrain — job nào chỉ chạy logic của tầng đó (job gold không
-                  ghi được bảng pre-train dù có ai truyền nhầm --TRANSFORM)
-    các --KHOA khác: tham số của từng logic (args.get("SOURCE_DB")...)
-
-Chạy tay:
-    aws glue start-job-run --job-name fingraph-dev-gold-spark --arguments '{"--TRANSFORM":"gold.berka_uc2"}'
-"""
+"""Điểm vào Glue job gold-spark / pretrain-spark: --TRANSFORM chọn logic trong REGISTRY, --LAYER chặn chạy nhầm tầng."""
 
 from __future__ import annotations
 

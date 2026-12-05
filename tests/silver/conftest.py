@@ -1,11 +1,4 @@
-"""Fixture cho test silver.
-
-Test Spark chạy Spark 3.5 + Iceberg 1.7 THẬT (cùng phiên bản Glue 5.0), catalog
-Hadoop trên đĩa nhưng vẫn đặt tên `glue_catalog` — SQL của writer y hệt khi
-chạy trên Glue. Bị bỏ qua nếu máy không có pyspark/Java.
-
-Lần đầu tải iceberg-spark-runtime (~40 MB) từ Maven về ~/.ivy2.
-"""
+"""Fixture silver: Spark 3.5 + Iceberg 1.7 thật, catalog Hadoop tên `glue_catalog`; bỏ qua nếu thiếu pyspark/Java."""
 
 from __future__ import annotations
 

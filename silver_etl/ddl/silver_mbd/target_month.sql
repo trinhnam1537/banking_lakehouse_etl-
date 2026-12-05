@@ -1,6 +1,5 @@
--- silver_mbd.target_month — MBD-mini: khach doanh nghiep x thang, nhan mua 4 san pham an danh.
--- Sinh tu entry `mbd_target_month` (overwrite_table), SUA TAY: PARTITIONED BY (ds_partition_date)
---   = report_month (~12 thang x ~100 nghin dong). Khoa: (client_id, report_month).
+-- silver_mbd.target_month — MBD-mini: khach doanh nghiep x thang, nhan mua 4 san pham; entry `mbd_target_month` (overwrite_table).
+-- SUA TAY: PARTITIONED BY (ds_partition_date) = report_month. Khoa: (client_id, report_month).
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_mbd.target_month (
     `client_id` string COMMENT 'Ma khach doanh nghiep (hash SHA-256 cua Sber)',
     `report_month` date COMMENT 'Ngay cuoi thang bao cao',

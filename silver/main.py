@@ -1,15 +1,4 @@
-"""Điểm vào Glue job silver và chạy tay.
-
-Chế độ (--MODE):
-  run        (mặc định) raw -> silver cho một entry
-  ddl        chỉ tạo / tiến hoá bảng của một entry (không đọc dữ liệu)
-  apply_ddl  chạy MỌI file .sql dưới --DDL_PREFIX — tạo bảng trên Glue Catalog
-             từ thư mục silver_etl/ddl/ (Terraform upload lên S3)
-
-Cấu hình:
-  --JOB_CONFIG_TABLE + --JOB_NAME   từ DynamoDB (Glue)
-  --config <file.yml>               từ file (chạy tay)
-"""
+"""Điểm vào Glue job silver: --MODE run (mặc định) | ddl | apply_ddl; cấu hình từ DynamoDB hoặc --config <file.yml>."""
 
 from __future__ import annotations
 

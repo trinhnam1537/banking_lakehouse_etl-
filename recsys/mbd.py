@@ -1,14 +1,4 @@
-"""Gợi ý sản phẩm trên MBD-mini (Sber AI Lab): 100.224 khách x 12 tháng, 4 sản phẩm (target_1..4 = khách mua
-sản phẩm k trong THÁNG SAU ngày báo cáo report_month).
-
-    python -m recsys.mbd            # chay EDA + train + danh gia, ghi recsys/reports/mbd.md
-
-Chống rò rỉ: dòng (khách, m) chỉ dùng target của các dòng TRƯỚC m. target của dòng m-1 là việc mua trong tháng m,
-đã biết vào ngày báo cáo m; target của chính dòng m là nhãn. trans_count trong silver là LUỸ KẾ (tăng 11 -> 188 theo
-tháng), nên đặc trưng hoạt động là chênh lệch giữa các tháng.
-
-Chia theo thời gian (không ngẫu nhiên): train report_month <= 2022-10, valid 2022-11, test 2022-12 và 2023-01.
-"""
+"""Gợi ý sản phẩm trên MBD-mini: chống rò rỉ theo tháng, chia train/valid/test theo thời gian, ghi recsys/reports/mbd.md."""
 
 from __future__ import annotations
 

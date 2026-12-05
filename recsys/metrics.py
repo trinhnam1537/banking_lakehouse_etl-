@@ -1,10 +1,4 @@
-"""Chỉ số đánh giá gợi ý sản phẩm: theo SẢN PHẨM (nhắm khách cho một chiến dịch) và theo KHÁCH (xếp hạng sản phẩm).
-
-Hai góc nhìn vì hai cách dùng của ngân hàng:
-  - Chiến dịch một sản phẩm: chọn top k% khách có điểm cao nhất -> ROC-AUC, PR-AUC, lift@k%, recall@k%.
-  - Gợi ý cho từng khách (RM, app): xếp hạng các sản phẩm khách CHƯA mua -> Hit@1, MRR, MAP@K, chỉ tính trên
-    các (khách, tháng) có ít nhất một sản phẩm dương (giống MAP@7 của Santander Product Recommendation).
-"""
+"""Chỉ số đánh giá gợi ý theo sản phẩm (nhắm khách cho chiến dịch) và theo khách (xếp hạng sản phẩm)."""
 
 from __future__ import annotations
 

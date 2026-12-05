@@ -1,23 +1,5 @@
 """PaySim (ví điện tử, có nhãn gian lận) -> file cuối ngày (EOD) của đối tác trên S3.
-
-    python -m simulators.paysim.eod synth --rows 300000      # khi chưa tải bộ Kaggle
-    python -m simulators.paysim.eod publish                  # mọi ngày, liền một mạch
-    python -m simulators.paysim.eod publish --days 3 --pace 30  # 3 ngày, mỗi 30 giây một file
-
-Bộ Kaggle:
-    kaggle datasets download -d ntnu-testimon/paysim1 -p data/paysim --unzip
-    -> data/paysim/PS_20174392719_1491204439457_log.csv (6.362.620 dòng, 744 giờ)
-
-Mô phỏng một đối tác ví điện tử gửi file đối soát mỗi cuối ngày:
-  landing/_inbox/paysim/eod/dt=YYYY-MM-DD/paysim_eod_YYYYMMDD.csv.gz
-
-  * step (giờ 1..744) -> ngày = SIM_EPOCH + (step-1)//24, giờ trong ngày = (step-1)%24
-  * txn_ref: PaySim KHÔNG có mã giao dịch -> producer cấp mã tất định "PS" + số dòng gốc
-    (đối tác thật luôn có mã đối soát). Silver khử trùng theo txn_ref.
-  * isFraud / isFlaggedFraud bị TÁCH khỏi file EOD -> landing/_inbox/paysim/labels/
-    sau --label-delay-days ngày (khiếu nại/hoàn tiền đến muộn).
-  * File nhỏ theo ngày (~15 MB nén) thay vì một file 470 MB.
-"""
+Mỗi ngày một file gzip, txn_ref tất định, nhãn gian lận tách thành file trễ."""
 
 from __future__ import annotations
 
@@ -85,11 +67,7 @@ def cmd_publish(args) -> None:
 
 
 def cmd_synth(args) -> None:
-    """Sinh file theo ĐÚNG định dạng Kaggle, phân phối gần PaySim:
-    CASH_OUT 35% · PAYMENT 34% · CASH_IN 22% · TRANSFER 8% · DEBIT 1%; gian lận ~0,13%
-    theo mẫu gốc: TRANSFER rút sạch tài khoản nạn nhân sang tài khoản trung gian, rồi
-    CASH_OUT ngay; chỉ TRANSFER > 200.000 bị gắn isFlaggedFraud. Giờ thưa dần về cuối
-    tháng như bản gốc. Như PaySim: nameOrig gần như không lặp, merchant (M...) không có số dư."""
+    """Sinh file đúng định dạng Kaggle với phân phối và mẫu gian lận gần PaySim."""
     rng = random.Random(args.seed)
     out = DATA_DIR / SYNTH
     out.parent.mkdir(parents=True, exist_ok=True)

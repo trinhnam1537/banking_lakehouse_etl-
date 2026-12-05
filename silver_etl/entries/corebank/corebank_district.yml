@@ -1,7 +1,4 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_district` -> landing/corebank/district/ (manifest -> Lambda trigger -> entry nay)
-#
-# 77 quan/huyen, sourcing CDC5 (anh chup day du) -> thay ca bang moi lan (simple overwrite_table).
+# Silver core banking (docs/sourcing/corebank.md muc 6): 77 quan/huyen, CDC5 -> simple overwrite_table.
 # Lo rong bi tu choi: nguon loi tra 0 dong khong duoc xoa sach bang tham chieu.
 
 name: corebank_district

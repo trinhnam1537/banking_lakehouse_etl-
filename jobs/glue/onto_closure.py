@@ -1,13 +1,4 @@
-"""
-Tính bao đóng bắc cầu quan hệ sở hữu (mục 4 tài liệu thiết kế).
-
-Luồng A không dùng được WITH RECURSIVE của Athena một cách tin cậy, nên bảng
-onto._closure KHÔNG phải là tối ưu hoá tuỳ chọn — nó là thành phần bắt buộc.
-Job này chạy hằng đêm, API chỉ đọc bảng đã tính sẵn.
-
-Ba chi tiết đáng viết vào luận văn nằm ở vòng lặp bên dưới: left_anti chống
-chu trình, localCheckpoint cắt lineage, isEmpty dừng sớm.
-"""
+"""Tính bao đóng bắc cầu quan hệ sở hữu hằng đêm vào onto._closure (bắt buộc vì Athena WITH RECURSIVE không tin cậy)."""
 
 import sys
 
@@ -57,17 +48,13 @@ for _ in range(MAX_DEPTH):
             (F.col("f.depth") + 1).alias("depth"),
             (F.col("f.eff_pct") * F.col("e.weight")).alias("eff_pct"),
         )
-        # Chống chu trình: bỏ cặp (start, node) đã thấy ở vòng trước.
-        # Thiếu dòng này, một vòng sở hữu chéo làm job chạy đủ MAX_DEPTH vòng
-        # và sinh ra dữ liệu rác nhân lên theo cấp số nhân.
+        # Chống chu trình: bỏ cặp (start, node) đã thấy — thiếu thì sở hữu chéo sinh rác cấp số nhân.
         .join(
             closure.select("start_uid", "node_uid"),
             ["start_uid", "node_uid"],
             "left_anti",
         )
-        # Cắt lineage. Thiếu dòng này, kế hoạch thực thi của Spark phình theo
-        # cấp số nhân và job chết ở vòng thứ sáu hoặc bảy — lỗi trông như
-        # tràn bộ nhớ driver chứ không chỉ ra nguyên nhân thật.
+        # Cắt lineage — thiếu thì plan Spark phình cấp số nhân, job chết vòng 6-7 như tràn bộ nhớ driver.
         .localCheckpoint(eager=True)
     )
 

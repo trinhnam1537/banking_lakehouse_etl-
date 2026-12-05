@@ -1,5 +1,4 @@
-# Silver IBM AML: nhan rua tien den tre (landing/aml/labels/). Mot dong = mot giao dich.
-# CHI dung de huan luyen / danh gia, KHONG la dac trung cho mo hinh thoi gian thuc.
+# Silver IBM AML: nhan rua tien den tre (landing/aml/labels/), CHI de huan luyen / danh gia, KHONG la dac trung realtime.
 # Noi: silver_aml.transfer.txn_id = label.txn_id.
 
 name: aml_label

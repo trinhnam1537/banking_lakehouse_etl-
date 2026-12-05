@@ -1,17 +1,4 @@
-"""Dựng tài nguyên "AWS" trên stack local (moto) + topic Kafka. Chạy lại bao nhiêu lần cũng được.
-
-    docker compose -f local/docker-compose.yml up -d
-    python -m local.bootstrap
-
-Tạo:
-  S3        fingraph-local-lakehouse           (landing/, landing/_inbox/)
-  DynamoDB  fingraph-local-src-job-log, fingraph-local-slv-job-log (cùng key schema với repo hạ tầng)
-  Secrets   fingraph/src/corebank_pg, fingraph/src/lending_pg   (user etl_reader CHỈ ĐỌC)
-            fingraph/src/berka_ctu                               (guest công khai của CTU)
-  Kafka     aml.interbank.transfers (6 partition), card.authorizations (6 partition)
-
-moto giữ dữ liệu trong RAM: khởi động lại container moto là mất, chạy lại script này.
-"""
+"""Dựng tài nguyên "AWS" (S3, DynamoDB, Secrets trên moto) + topic Kafka cho stack local; idempotent, chạy lại sau khi moto khởi động lại."""
 
 from __future__ import annotations
 

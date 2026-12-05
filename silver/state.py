@@ -1,14 +1,4 @@
-"""job_config / job_log của silver — cùng thiết kế bảng với sourcing.
-
-Tái dùng nguyên `sourcing.state` (khoá job_name + run_key, TTL 90 ngày, RUN#
-ghi ngay lúc bắt đầu). Silver thêm hai thứ:
-
-  finish_run  số liệu khác raw: rows_in/out, inserted/updated/deleted,
-              cast_errors, bảng đích, manifest đã xử lý.
-  TRIG#<manifest>  khoá chống xử lý trùng. S3 -> EventBridge -> SQS giao
-              "ít nhất một lần": cùng một manifest có thể đến hai lần. Router
-              ghi TRIG# có điều kiện; lần thứ hai thấy đã có thì bỏ qua.
-"""
+"""job_config/job_log silver: tái dùng `sourcing.state`, thêm số liệu finish_run và khoá TRIG#<manifest> chống xử lý trùng."""
 
 from __future__ import annotations
 

@@ -1,12 +1,4 @@
-"""Sổ đăng ký reader.
-
-Thêm loại nguồn mới = thêm một lớp con `Reader` + một dòng ở đây. Runner và
-phần cấu hình không phải đổi gì.
-
-Import bên trong hàm (lazy) là có chủ ý: reader JDBC cần `psycopg2`, reader
-Kafka cần `confluent-kafka`. Import ở đầu module thì một job kéo REST API
-cũng sẽ chết vì thiếu thư viện nó không hề dùng.
-"""
+"""Sổ đăng ký reader; import lazy trong hàm để job không chết vì thiếu thư viện của reader nó không dùng."""
 
 from __future__ import annotations
 

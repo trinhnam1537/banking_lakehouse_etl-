@@ -1,17 +1,4 @@
-"""Agent ĐỐI CHỨNG text-to-SQL (docs/AI-AGENT.md mục 9.5): cùng model, cùng vòng lặp, cùng bộ câu và cách chấm
-với agent ontology, nhưng KHÔNG có đồ thị: một tool `sql` duy nhất trên schema silver + gold thô.
-
-Chênh lệch điểm giữa hai agent là đóng góp của tầng ontology (nghĩa của mã, đường nối, cây khái niệm, trích dẫn).
-Để so sánh công bằng, agent đối chứng được cho schema ĐẦY ĐỦ kèm comment cột (đúng cách làm text-to-SQL thực tế),
-và chạy dưới workgroup data engineer (đọc được silver): nó có NHIỀU quyền dữ liệu hơn agent ontology, kể cả cột PII.
-
-    # Chụp schema từ Glue vào agent/catalog/raw_schema.json (commit được: chỉ có tên/kiểu/comment cột)
-    python -m agent.baseline --dump-schema
-    # Hỏi thử một câu
-    python -m agent.baseline "Khach 2 dang giu nhung san pham nao?" --workgroup fingraph-dev-data-engineer
-
-Không kiểm grounding (không có uid để trích): câu trả lời đi thẳng tới người dùng, đúng như một agent text-to-SQL.
-"""
+"""Agent đối chứng text-to-SQL: cùng model/vòng lặp/cách chấm nhưng không có đồ thị, đo đóng góp của tầng ontology."""
 
 from __future__ import annotations
 

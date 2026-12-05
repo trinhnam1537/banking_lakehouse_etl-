@@ -1,17 +1,4 @@
-# Stack "hệ thống nguồn" chạy trên máy — mô phỏng đúng những gì sẽ có trên AWS:
-#
-#   corebank-db   Postgres "core banking" (Berka + simulator)      localhost:5433
-#   lending-db    Postgres "hệ thống cho vay" (Home Credit)        localhost:5434
-#   redpanda      Kafka: aml.interbank.transfers, card.authorizations   localhost:19092
-#   console       Redpanda Console xem topic                       http://localhost:8088
-#   moto          Giả lập S3 + DynamoDB + Secrets Manager          http://localhost:5050
-#
-# Framework sourcing chạy NGUYÊN BẢN trên stack này (boto3 trỏ AWS_ENDPOINT_URL
-# vào moto), nên một entry chạy được ở đây thì chỉ còn khác AWS ở mạng và IAM.
-#
-#   docker compose -f local/docker-compose.yml up -d
-#   python -m local.bootstrap          # bucket, bảng DynamoDB, secret, topic
-#
+# Stack "hệ thống nguồn" local mô phỏng AWS: corebank-db :5433, lending-db :5434, redpanda :19092, console :8088, moto :5050.
 # Ghim phiên bản image, không dùng latest.
 name: fingraph-sources
 

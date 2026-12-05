@@ -1,8 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_loan` -> landing/corebank/loan/ (manifest -> Lambda trigger -> entry nay)
-#
-# status doi theo thoi gian (C <-> D, ket thuc thanh A/B) -> SCD2 giu duoc thoi diem
-# khoan vay chuyen sang qua han: nhan "vo no" cho mo hinh rui ro tin dung.
+# Silver core banking (docs/sourcing/corebank.md muc 6): entry sourcing `corebank_loan`.
+# SCD2 giu thoi diem status chuyen qua han: nhan "vo no" cho mo hinh rui ro tin dung.
 
 name: corebank_loan
 description: Khoan vay - trang thai tra no theo thoi gian, SCD2

@@ -1,23 +1,5 @@
-"""DDL bảng silver: sinh từ entry, tạo trên Glue Catalog, tiến hoá schema.
-
-Hai cách có bảng, chọn theo entry:
-
-  target.ddl khai   dùng file silver_etl/ddl/<...>.sql — khi cần kiểm soát
-                    tay: partition transform (bucket, days), TBLPROPERTIES,
-                    comment, sort order.
-  không khai        sinh từ `columns` + cột kỹ thuật. Đủ cho đa số bảng.
-
-Dù cách nào, schema của BẢNG THẬT phải chứa mọi cột entry sẽ ghi.
-`ensure_table` kiểm điều đó mỗi lần chạy:
-  - bảng chưa có      -> CREATE
-  - thiếu cột          -> ALTER TABLE ADD COLUMNS (schema_evolution=add_columns)
-  - cột lệch kiểu      -> lỗi. Iceberg chỉ cho nới kiểu an toàn (int->bigint);
-                          đổi kiểu tuỳ tiện là việc có chủ đích, làm bằng tay.
-
-CLI (không cần Spark):
-    python -m silver.ddl generate                      # in DDL mọi entry
-    python -m silver.ddl generate --out silver_etl/ddl # ghi file (không đè file có sẵn)
-"""
+"""DDL bảng silver (file target.ddl hoặc sinh từ columns); ensure_table CREATE/ADD COLUMNS, lệch kiểu thì lỗi.
+CLI không cần Spark: `python -m silver.ddl generate [--out silver_etl/ddl]`."""
 
 from __future__ import annotations
 
@@ -81,11 +63,7 @@ def generate_ddl(cfg: SilverConfig) -> str:
 
 
 def split_statements(text: str) -> List[str]:
-    """Tách file .sql thành câu lệnh; bỏ comment `--` và câu rỗng.
-
-    Quét từng ký tự thay vì split(";"): `;` và `--` nằm TRONG chuỗi
-    ('... (khong gom); 9999-12-31') hay tên trích dẫn không phải ranh giới.
-    """
+    """Tách .sql thành câu lệnh, bỏ `--` và câu rỗng; quét từng ký tự để bỏ qua `;`/`--` trong chuỗi."""
     out, buf = [], []
     quote = None           # "'" | '"' | "`" khi dang trong chuoi
     i, n = 0, len(text)

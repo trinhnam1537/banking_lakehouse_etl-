@@ -1,27 +1,5 @@
-"""Luồng chung source → raw.
-
-    đọc cấu hình (DynamoDB hoặc YAML)
-      → mở nhật ký, ghi RUN#... trạng thái RUNNING
-        → đọc checkpoint (CKPT#LATEST)
-          → reader.read() sinh từng lô
-            → ghi lô xuống S3
-            → gom mốc; sau mỗi N lô ghi ảnh chụp PARTIAL
-      → ghi SUCCESS + tiến mốc lần cuối, hoặc FAILED
-
-Hai bất biến của tầng này:
-
-**Một — ghi dữ liệu trước, tiến mốc sau.** Đảo lại thì job chết giữa chừng sẽ
-bỏ sót đúng khoảng vừa đọc mà chưa kịp lưu, và không có gì báo lỗi.
-
-**Hai — mốc chỉ tiến khi trạng thái là PARTIAL hoặc SUCCESS.** Lần chạy
-FAILED không bao giờ đẩy mốc bằng phần nó đọc dở. Nhưng ảnh chụp PARTIAL
-trong cùng lần chạy đó thì có — nên job gặp backlog lớn hơn timeout vẫn nhích
-dần lên qua từng lần chạy thay vì lặp vô hạn ở một chỗ.
-
-Hệ quả có chủ ý: ngữ nghĩa at-least-once. Job chết giữa hai ảnh chụp sẽ đọc
-lại phần chồng lấn ở lần sau. Tầng bronze phải khử trùng lặp theo khoá nghiệp
-vụ — rẻ và dễ kiểm chứng hơn nhiều so với giao dịch hai pha giữa S3 và DynamoDB.
-"""
+"""Luồng chung source → raw: ghi dữ liệu TRƯỚC, tiến mốc SAU; mốc chỉ tiến ở PARTIAL/SUCCESS, không bao giờ từ phần đọc dở của lần FAILED.
+Hệ quả có chủ ý: at-least-once, tầng sau khử trùng theo khoá nghiệp vụ."""
 
 from __future__ import annotations
 
@@ -69,12 +47,7 @@ class SourceRunner:
         self.run_id = run_id or JobLogStore.new_run_id()
 
     def _config_summary(self) -> dict:
-        """Ảnh chụp cấu hình lưu kèm nhật ký.
-
-        Khi một lần chạy cũ cho kết quả lạ, câu hỏi đầu tiên luôn là "lúc đó
-        cấu hình thế nào". Lưu sẵn thì trả lời được, kể cả sau khi cấu hình
-        đã đổi nhiều lần.
-        """
+        """Ảnh chụp cấu hình lưu kèm nhật ký, để biết cấu hình lúc chạy cũ."""
         return {
             "source_type": self.cfg.source_type.value,
             "cdc_mode": self.cfg.cdc.mode.value,
@@ -129,10 +102,7 @@ class SourceRunner:
                     if batch.watermark and self.cfg.cdc.mode is CdcMode.CDC1:
                         pending[batch.partition] = batch.watermark
 
-                    # Ảnh chụp định kỳ. Đây là thứ giữ cho job backlog lớn
-                    # không lặp vô hạn ở cùng một chỗ. flush() TRƯỚC: bản ghi
-                    # còn trong bộ đệm writer chưa nằm trên S3, tiến mốc lúc đó
-                    # là vi phạm "ghi trước, tiến mốc sau".
+                    # Ảnh chụp PARTIAL định kỳ cho job backlog lớn; flush() TRƯỚC để giữ "ghi trước, tiến mốc sau".
                     if pending and stats.batches % PARTIAL_EVERY_N_BATCHES == 0:
                         writer.flush()
                         self.log.advance_checkpoint(
@@ -154,10 +124,7 @@ class SourceRunner:
             if pending and not self.dry_run:
                 self.log.advance_checkpoint(self.cfg.name, self.run_id, pending, "SUCCESS")
 
-            # Manifest SAU moc: no la trigger cua silver. Neu ghi manifest loi
-            # thi lan chay tinh la FAILED (silver se khong bao gio thay du lieu
-            # nay); du lieu + moc da ghi van hop le, lan sau keo chong -> silver
-            # khu trung lap theo ds_key.
+            # Manifest SAU moc (la trigger cua silver); ghi manifest loi -> FAILED, lan sau keo chong va silver khu trung theo ds_key.
             mkey = None
             if not self.dry_run:
                 extra = {"raw_mode": self._raw_mode(), "etl_release": os.environ.get("ETL_RELEASE", "")}
@@ -173,9 +140,7 @@ class SourceRunner:
                         if n_old:
                             print(f"[{self.cfg.name}] CDC5: xoa {n_old} file cua lan chay truoc trong ngay")
 
-            # Bao cho orchestrator (neu lan chay do no kich). Loi o day KHONG
-            # lam hong lan chay: du lieu + moc + manifest da xong, cai mat di
-            # chi la event noi sang silver — chay lai silver bang tay duoc.
+            # Bao cho orchestrator; loi o day KHONG lam hong lan chay (chi mat event noi sang silver, chay tay lai duoc).
             try:
                 self.log.record_orch_result(self.cfg.name, self.run_id,
                                             "DRY_RUN" if self.dry_run else status, mkey)
@@ -196,9 +161,7 @@ class SourceRunner:
             stats.bytes_written = writer.result.bytes_out
             stats.files_written = writer.result.files
 
-            # KHÔNG ghi `pending` vào mốc. Phần đọc dở của một lần chạy hỏng
-            # không được tính là đã xử lý xong — trừ những ảnh chụp PARTIAL
-            # đã ghi trước đó, vốn ứng với dữ liệu đã nằm an toàn trên S3.
+            # KHÔNG ghi `pending` vào mốc: phần đọc dở của lần chạy hỏng không tính là xong (trừ PARTIAL đã ghi).
             partial = self.log.read_checkpoint(self.cfg.name).watermarks
             self.log.finish_run(self.cfg.name, run_key, "FAILED", stats,
                                 watermarks=partial, error=err)

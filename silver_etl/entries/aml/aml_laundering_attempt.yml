@@ -1,7 +1,5 @@
-# Silver IBM AML: cac VU rua tien theo kieu hinh (landing/aml/patterns/, tu *_Patterns.txt).
-# Moi dong = mot giao dich thuoc mot vu. Ground truth cho tang do thi / ontology.
-# Thoi gian o day la thoi gian GOC cua IBM (09/2022), chua doi truc: lay event_ts tu
-# silver_aml.transfer qua txn_id.
+# Silver IBM AML: giao dich thuoc tung VU rua tien theo kieu hinh (landing/aml/patterns/) — ground truth cho do thi.
+# Thoi gian la GOC IBM (09/2022), chua doi truc: lay event_ts tu silver_aml.transfer qua txn_id.
 
 name: aml_laundering_attempt
 description: IBM AML - giao dich thuoc tung vu rua tien, kem kieu hinh (FAN-OUT, CYCLE...)

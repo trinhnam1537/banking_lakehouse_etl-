@@ -1,21 +1,4 @@
-"""Reader cho file do bên ngoài đẩy vào S3.
-
-Đây là nhánh batch: ai đó (đối tác, file EOD, tải tay) đặt file vào một prefix,
-job này quét và nạp vào raw.
-
-Mốc CDC1 ở đây là **khoá S3 của file cuối cùng đã xử lý**, không phải thời
-gian. Lý do: `LastModified` có thể trùng nhau ở mức giây khi upload hàng loạt,
-còn khoá thì duy nhất và `list_objects_v2` trả về theo thứ tự từ điển — nên
-"đã xử lý tới khoá X" là một mốc chặt chẽ và tiếp tục được.
-
-Đánh đổi: file có khoá đứng trước X mà upload muộn sẽ bị bỏ sót. Với bố cục
-prefix theo ngày (`.../dt=2026-09-26/...`) thì điều đó hầu như không xảy ra;
-nếu nguồn không bảo đảm được, dùng luồng Lambda theo sự kiện S3 thay vì quét.
-
-File được đọc THEO LUỒNG (`fileparse.iter_records`) và chia lô `batch_size`:
-không file nào phải nằm trọn trong RAM. Chỉ lô CUỐI của mỗi file mang mốc, nên
-checkpoint không bao giờ ghi nhận một file mới đọc được một nửa.
-"""
+"""Reader quét file do bên ngoài đẩy vào S3 theo prefix, đọc theo luồng; mốc CDC1 là khoá S3 của file cuối đã xử lý (chỉ lô cuối mỗi file mang mốc)."""
 
 from __future__ import annotations
 

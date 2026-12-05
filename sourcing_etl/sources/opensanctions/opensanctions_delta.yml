@@ -1,11 +1,5 @@
-# OpenSanctions — danh sach cam van (bo `sanctions`: ~72 nghin doi tuong, ~300 nghin entity).
-# Giay phep CC BY-NC 4.0: dung cho do an phi thuong mai, ghi nguon. Bo `default` (co PEP)
-# nang 2,6 GB -> khong dung tren Glue Python Shell. Tai lieu: docs/sourcing/opensanctions.md
-#
-# Thay doi gia tang (ADD/MOD/DEL) giua cac phien ban, phat hanh ~4 lan/ngay, nguon GIU 100 ban.
-# index.json --delta_url--> delta.json {versions: {phien_ban: url}} -> chi tai phien ban > moc.
-# require_contiguous: moc cu hon ban cu nhat con giu = da MAT delta -> bao loi, phai nap lai
-# opensanctions_entities roi reset_checkpoint. Chay it nhat moi ~20 ngay de khong vo.
+# OpenSanctions `sanctions` (CC BY-NC 4.0, docs/sourcing/opensanctions.md) — delta ADD/MOD/DEL giua phien ban, chi tai phien ban > moc.
+# require_contiguous: nguon chi giu 100 ban, MAT delta -> bao loi (nap lai entities + reset_checkpoint); chay it nhat moi ~20 ngay.
 
 name: opensanctions_delta
 source_type: httpfile

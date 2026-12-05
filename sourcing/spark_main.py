@@ -1,34 +1,5 @@
-"""Điểm vào Glue Spark của sourcing (profile `src-spark`) — nguồn > ~1 triệu dòng.
-
-Cùng hợp đồng với `sourcing.main` (Python Shell), chỉ khác cách đọc/ghi:
-
-    Python Shell                          Spark (file này)
-    reader.read() sinh từng lô             MỘT DataFrame, đọc SONG SONG
-    RawWriter gom lô -> ndjson.gz          df.write.json(gzip), số file theo số dòng
-    mốc = bản ghi cuối của mỗi lô          jdbc: MAX(cột mốc) · s3file: khoá file cuối
-
-Giữ nguyên những thứ phía sau phụ thuộc vào: RUN#/CKPT# trong job_log, layout
-`landing/<dataset>/ingest_date=.../`, cột `_src_*`, manifest `landing/_manifests/...`
-(silver chain đọc manifest), CDC5 write-then-swap.
-
-JDBC song song (`jdbc.parallel`, xem `plan_partitions`):
-    column      spark.read.jdbc(dbtable="(<query đã thay :watermark>) q",
-                                partitionColumn, lowerBound, upperBound, numPartitions)
-                Spark chia [lower, upper] thành N khoảng đều nhau, mỗi khoảng một kết nối
-                `... WHERE column >= a AND column < b`. Bound bỏ trống -> MIN/MAX (và COUNT
-                nếu khai rows_per_partition) tính trên đúng câu query (đã lọc mốc), nên lần
-                chạy CDC1 chỉ chia đúng phần dữ liệu mới.
-    predicates  mỗi điều kiện WHERE một partition: cột chuỗi, ngày phân bố lệch.
-
-s3file (`cdc1` theo khoá S3 hoặc `cdc5` cả prefix): Spark chia file KHÔNG nén theo
-`spark.max_partition_mb`; file .gz không chia được nên một file = một task -> nguồn
-lớn nên chia sẵn thành nhiều file (simulators.aml.replay history: 1 triệu dòng/file).
-
-Ngữ nghĩa lỗi giống runner: dữ liệu lên S3 -> tiến mốc -> manifest. Spark không có
-ảnh chụp PARTIAL: job chết thì lần sau đọc lại từ mốc cũ (at-least-once như cũ).
-
-Không dùng UDF Python: executor không cần code ETL (không phải truyền --extra-py-files).
-"""
+"""Điểm vào Glue Spark của sourcing (`src-spark`, nguồn > ~1 triệu dòng): cùng hợp đồng job_log/landing/manifest với `sourcing.main`.
+Không có ảnh chụp PARTIAL (job chết thì đọc lại từ mốc cũ); không dùng UDF Python."""
 
 from __future__ import annotations
 
@@ -184,9 +155,7 @@ class SparkSourceRunner:
             df = self.spark.read.parquet(*paths)
         else:
             raise ValueError(f"[{self.cfg.name}] spark s3file chua ho tro {s.file_format}")
-        # _src_file = KHOA S3 (khong kem s3://bucket/) giong reader Python; cung _src_row
-        # la khoa tu nhien de silver khu trung. _src_row tren Spark la id duy nhat trong
-        # lan chay, KHONG phai so dong trong file.
+        # _src_file = KHOA S3 (khong kem s3://bucket/); _src_row tren Spark la id duy nhat trong lan chay, KHONG phai so dong.
         return (df.withColumn("_src_file", F.regexp_replace(F.input_file_name(), r"^s3a?://[^/]+/", ""))
                   .withColumn("_src_row", F.monotonically_increasing_id())), info
 
@@ -338,13 +307,7 @@ class SparkSourceRunner:
 
 
 def plan_partitions(lo: Any, hi: Any, count: Optional[int], par: Dict[str, Any]) -> int:
-    """Số partition JDBC theo cột.
-
-    num_partitions khai cứng thắng. rows_per_partition cần COUNT: ceil(count / rpp),
-    chặn trên bởi max_partitions (số kết nối DB nguồn chịu được). Khoảng số nguyên
-    hẹp hơn N thì không chia nhỏ hơn 1 giá trị/partition (partition rỗng vẫn tốn một
-    kết nối + một truy vấn).
-    """
+    """Số partition JDBC theo cột: num_partitions thắng, không thì ceil(count / rows_per_partition) chặn bởi max_partitions."""
     if "num_partitions" in par:
         n = int(par["num_partitions"])
     elif "rows_per_partition" in par and count is not None:
@@ -357,11 +320,7 @@ def plan_partitions(lo: Any, hi: Any, count: Optional[int], par: Dict[str, Any])
 
 
 def sample_condition(keys: List[str], keep_pct: float):
-    """Giữ dòng khi MỌI khoá rơi vào keep_pct% đầu của pmod(xxhash64(khoá), 10000).
-
-    Ép chuỗi trước khi băm: cùng tài khoản "8000EBD30" ở bảng giao dịch (chuỗi) và
-    bảng khác (có thể là số) cho cùng quyết định. Tất định: chạy lại ra đúng tập cũ.
-    """
+    """Giữ dòng khi MỌI khoá (ép chuỗi) rơi vào keep_pct% đầu của pmod(xxhash64(khoá), 10000); tất định."""
     from functools import reduce
 
     from pyspark.sql import functions as F

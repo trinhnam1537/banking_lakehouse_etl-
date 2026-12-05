@@ -1,10 +1,4 @@
-"""Nghiệm thu dữ liệu đồ thị trên AWS (ONTOLOGY-BUILD.md O5-O11): đối soát bằng SQL, CHỈ ĐỌC.
-
-    python scripts/onto_acceptance.py --profile fg-de-mcp [--neptune fingraph-dev-neptune-ops --admin-profile fingraph-mcp]
-
-Chạy dưới persona data engineer (đọc track_a_onto + silver + gold). Mỗi kiểm tra in số liệu và ĐẠT/TRƯỢT; ghi báo cáo
-docs/onto-acceptance.md (bảng số node/cạnh theo lớp và predicate + kết quả từng mục checklist). Không in dữ liệu khách.
-"""
+"""Nghiệm thu dữ liệu đồ thị trên AWS (ONTOLOGY-BUILD.md O5-O11) bằng SQL CHỈ ĐỌC, ghi báo cáo docs/onto-acceptance.md."""
 
 from __future__ import annotations
 

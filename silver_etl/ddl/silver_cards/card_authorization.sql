@@ -1,7 +1,5 @@
--- silver_cards.card_authorization — giao dich the tu Kafka card.authorizations (~170 nghin/ngay).
--- Sinh tu entry `cards_authorization` (simple append theo micro-batch), SUA TAY:
---   PARTITIONED BY (ds_partition_date) = ngay giao dich (txn_date).
--- Khoa: trans_num. Noi: card_token -> silver_corebank.card. Cot PII: first_name, last_name, street, job, dob.
+-- silver_cards.card_authorization — giao dich the tu Kafka (~170 nghin/ngay); entry `cards_authorization`, SUA TAY partition theo txn_date.
+-- Khoa: trans_num; card_token -> silver_corebank.card. Cot PII: first_name, last_name, street, job, dob.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_cards.card_authorization (
     `trans_num` string COMMENT 'Ma giao dich (khoa)',
     `trans_ts` timestamp COMMENT 'Thoi diem giao dich (gio dia phuong may phat)',

@@ -1,14 +1,4 @@
-"""Một lần chạy raw -> silver cho một entry.
-
-    RUN# RUNNING
-      -> giải đầu vào: manifest (danh sách file chính xác) | partition (liệt kê)
-      -> extract -> transform (+quality) -> ensure_table -> writer
-    RUN# SUCCESS | NO_DATA | FAILED   (+ TRIG# cùng trạng thái)
-
-Đọc đầu vào từ MANIFEST chứ không liệt kê thư mục: cùng ngày có thể có nhiều
-lần chạy sourcing (chạy lại, CDC1 nhiều lượt); liệt kê sẽ trộn file của lần
-khác vào, còn manifest nói đúng lần chạy nào sinh file nào.
-"""
+"""Một lần chạy raw -> silver: đầu vào từ MANIFEST (không liệt kê thư mục để khỏi trộn lần chạy khác) -> extract -> transform -> writer."""
 
 from __future__ import annotations
 

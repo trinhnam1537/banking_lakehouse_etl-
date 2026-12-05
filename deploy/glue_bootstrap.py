@@ -1,27 +1,4 @@
-"""Script mà MỌI Glue job profile thực sự chạy (script_location).
-
-Glue job profile (src-shell, slv-spark, ...) do repo hạ tầng tạo là một cái
-khuôn: không chứa code ETL nào. Code nằm trên S3 theo phiên bản:
-
-    s3://<ARTIFACT_BUCKET>/_ops/etl/releases/<sha>/etl.zip
-
-File này làm đúng ba việc, rồi nhường cho code thật:
-
-  1. xác định phiên bản: --ETL_RELEASE (Lambda trigger truyền theo từng lần
-     chạy), nếu thiếu thì đọc SSM --ETL_RELEASE_PARAM (bản đang deploy)
-  2. tải etl.zip về /tmp, chèn vào sys.path (Python import thẳng từ zip)
-  3. gọi --ETL_MODULE (mặc định sourcing.main) .main()
-
-Nhờ vậy một lần chạy luôn dùng ĐÚNG một phiên bản code, kể cả khi CI deploy
-bản mới ngay giữa lúc job đang chạy; và đổi code không cần sửa Glue job.
-
-File được CI upload lên khoá CỐ ĐỊNH _ops/etl/bootstrap/glue_bootstrap.py.
-Giữ nó nhỏ và ổn định: đổi file này là đổi hợp đồng với repo hạ tầng. Chỉ
-dùng thư viện chuẩn + boto3 (có sẵn trên Glue); chạy được trên Python 3.9.
-
-Spark (slv-spark): executor cũng cần code -> Lambda truyền thêm
---extra-py-files trỏ đúng etl.zip của lần chạy; ở đây chỉ lo phía driver.
-"""
+"""Script mọi Glue job profile chạy: tải etl.zip đúng release (ghim theo lần chạy) rồi gọi --ETL_MODULE; giữ nhỏ, ổn định, chạy được Python 3.9."""
 
 import importlib
 import os
@@ -93,13 +70,7 @@ def main(argv=None, ssm_client=None, s3_client=None, tmp_dir="/tmp"):
 
 
 def finish(rc):
-    """Kết thúc theo mã trả về của code ETL.
-
-    Glue Spark (slv-spark) chạy script này qua runpy.run_path và coi MỌI SystemExit,
-    kể cả SystemExit(0), là lỗi: job bị đánh FAILED dù ETL đã SUCCESS (lỗi thật trên
-    dev 10-15 → 10-20). Vì vậy thành công thì trả về bình thường, chỉ thoát khi rc khác 0.
-    Python Shell (src-shell) chạy được cả hai cách.
-    """
+    """Kết thúc theo rc; thành công thì return thường vì Glue Spark coi mọi SystemExit (kể cả 0) là FAILED."""
     if rc:
         sys.exit(rc)
 

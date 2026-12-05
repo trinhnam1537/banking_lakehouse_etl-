@@ -1,15 +1,5 @@
 """Biên dịch TBox Turtle -> tbox.json (bước O3/O7, docs/ONTOLOGY-BUILD.md).
-
-    python -m transforms.onto.tbox            # ghi lại transforms/onto/tbox.json
-    python -m transforms.onto.tbox --check    # khác file đang có thì exit 1 (CI)
-
-Vì sao có bước biên dịch: nguồn sự thật là `ontology/fingraph.ttl` (người duyệt đọc,
-reasoner kiểm), nhưng Glue không có rdflib. JSON đóng gói trong etl.zip, job
-`onto.load_schema` và semantic catalog của agent đọc JSON này. pytest kiểm JSON không
-lệch khỏi TTL, nên không bao giờ có hai bản TBox khác nhau.
-
-Hàm `load()` chỉ dùng thư viện chuẩn (chạy được trên Glue); `compile_tbox()` cần rdflib.
-"""
+Nguồn sự thật là ontology/fingraph.ttl; `load()` chỉ dùng thư viện chuẩn (Glue), `compile_tbox()` cần rdflib."""
 
 from __future__ import annotations
 

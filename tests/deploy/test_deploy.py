@@ -36,9 +36,7 @@ def test_zip_chi_co_package_va_tat_dinh(tmp_path):
     names = zipfile.ZipFile(a).namelist()
     assert {"sourcing/main.py", "silver/main.py", "orchestrator/trigger.py",
             "orchestrator/schedule_sync.py"} <= set(names)
-    # File du lieu: .sql (DDL, schema simulator), .yml CHI trong silver/streams/ (entry stream) va
-    # transforms/onto/mappings/ (mapping ontology), va dung tbox.json (TBox bien dich).
-    # Khong .json nao khac (orchestrator/events la payload mau).
+    # File du lieu hop le: .sql, .yml trong silver/streams/ va transforms/onto/mappings/, tbox.json; khong .json khac.
     data_ok = lambda n: (n.endswith(".sql") or n in ("transforms/onto/tbox.json", "transforms/onto/mappings.json")  # noqa: E731
                          or (n.endswith(".yml") and n.startswith(("silver/streams/", "transforms/onto/mappings/"))))
     assert not [n for n in names if n.startswith("tests/") or "__pycache__" in n
@@ -90,9 +88,7 @@ def test_bootstrap_lay_release_tu_ssm_khi_thieu():
 
 @pytest.fixture
 def isolated_sourcing(monkeypatch):
-    """Test duoi import mot package 'sourcing' GIA tu zip. Phai don no khi xong,
-    ke ca khi package that chua tung duoc import (monkeypatch khong co gi de
-    khoi phuc -> ban gia nam lai trong sys.modules va lam hong test sau)."""
+    """Don package 'sourcing' GIA (import tu zip) khoi sys.modules sau test, tranh lam hong test sau."""
     def own():
         return [m for m in sys.modules if m == "sourcing" or m.startswith("sourcing.")]
 

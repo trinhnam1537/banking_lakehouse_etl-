@@ -1,7 +1,4 @@
-# NHAN TRE: nhan khong di cung giao dich (ngan hang chi biet sau dieu tra/chargeback).
-# Simulator ghi file nhan sau N ngay nghiep vu. KHONG dung lam dac trung cho mo hinh
-# phat hien thoi gian thuc — chi de huan luyen/danh gia.
-# Tai lieu: docs/sourcing/cards.md
+# NHAN TRE (sau N ngay nghiep vu): KHONG dung lam dac trung phat hien thoi gian thuc, chi de huan luyen/danh gia. Xem docs/sourcing/cards.md
 
 name: cards_chargebacks
 source_type: s3file

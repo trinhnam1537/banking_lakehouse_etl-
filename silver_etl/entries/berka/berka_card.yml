@@ -1,7 +1,5 @@
-# Silver Berka — tai lieu: docs/sourcing/berka.md (muc "Silver")
-# Nguon: entry sourcing `berka_card` -> landing/berka/card/ (manifest -> Lambda trigger -> entry nay)
-#
-# CDC5, nguon tinh -> simple overwrite_table. The gan voi QUYEN (disp), khong gan voi tai khoan.
+# Silver Berka (docs/sourcing/berka.md): entry sourcing `berka_card`, CDC5 nguon tinh -> simple overwrite_table.
+# The gan voi QUYEN (disp), khong gan voi tai khoan.
 
 name: berka_card
 description: The thanh toan (Berka goc) - loai the, ngay phat hanh

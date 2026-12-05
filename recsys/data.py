@@ -1,9 +1,4 @@
-"""Đọc dữ liệu cho recsys qua Athena DƯỚI PERSONA (Lake Formation lọc quyền), tải file kết quả CSV về DataFrame.
-
-Không đọc thẳng Parquet trên S3: sau lf-lockdown mọi truy cập dữ liệu phải qua quyền LF của persona. Kết quả truy vấn
-nằm ở nơi ghi của workgroup, persona đọc được file của chính mình. Có cache cục bộ theo băm câu SQL
-(recsys/.cache/, không commit) để chạy lại thí nghiệm không tốn Athena.
-"""
+"""Đọc dữ liệu recsys qua Athena dưới persona (không đọc thẳng S3), có cache cục bộ theo băm câu SQL."""
 
 from __future__ import annotations
 

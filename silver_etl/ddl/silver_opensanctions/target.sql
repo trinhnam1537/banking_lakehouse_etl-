@@ -1,5 +1,4 @@
--- silver_opensanctions.target — doi tuong bi cam van (targets.simple.csv, ~72 nghin), lich su SCD2.
--- Sinh tu entry `opensanctions_target` (scd2, snapshot: vang mat -> D). Khong partition.
+-- silver_opensanctions.target — doi tuong bi cam van (~72 nghin), SCD2 snapshot (vang mat -> D), khong partition.
 -- Hien hanh: WHERE ds_is_current AND ds_record_status <> 'D'. Khoa: entity_id. Cot PII: phones, emails.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_opensanctions.target (
     `entity_id` string COMMENT 'Ma OpenSanctions (NK-...), on dinh giua cac lan chup',

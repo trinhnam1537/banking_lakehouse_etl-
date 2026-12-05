@@ -1,19 +1,4 @@
-"""Mô hình champion của hệ gợi ý v2: LightGBM multi-task dạng "dài" + hiệu chỉnh xác suất isotonic theo sản phẩm.
-
-Vì sao multi-task (docs/RECSYS-BENCH.md mục 5-6): tốt nhất trên test MBD (MAP@3 0,697, CI 95% dương so với LightGBM gốc),
-train nhanh nhất, và một mô hình cho MỘT thang điểm chung giữa các sản phẩm, đúng thứ mà xếp hạng sản phẩm cho từng khách
-cần. Sản phẩm hiếm (sp2 MBD, thẻ vàng Berka) mượn được quy luật của sản phẩm khác.
-
-Dạng dài: mỗi dòng (khách, tháng) nhân K lần, thêm cột `product` (phân loại) và `own_*` = lịch sử của CHÍNH sản phẩm đó.
-Chỉ dòng (khách, sản phẩm) ĐỦ ĐIỀU KIỆN mới vào huấn luyện (dòng đã giữ luôn nhãn 0, học vô nghĩa).
-
-Hiệu chỉnh hai bước:
-  1. Bù lấy mẫu âm (giữ tỉ lệ r mẫu âm => odds bị nhân 1/r): odds_goc = odds * r.
-  2. Isotonic theo từng sản phẩm, học trên VALID (đơn điệu, không giả định dạng sigmoid). Sau bước này `p_cal` đọc được
-     như xác suất ("khả năng mua 3,2%"), đo bằng Brier / ECE ở evaluate.py. Xếp hạng giữa sản phẩm dùng p_cal.
-
-Giải thích: SHAP của cây (LightGBM pred_contrib) trên dòng dài của đúng sản phẩm được gợi ý.
-"""
+"""Champion hệ gợi ý v2: LightGBM multi-task dạng dài + bù lấy mẫu âm + isotonic theo sản phẩm; giải thích bằng SHAP."""
 
 from __future__ import annotations
 
@@ -109,10 +94,7 @@ class Ranker:
         for j, c in enumerate(m.codes):
             sel = (Lva["product"] == j).to_numpy()
             m.calibrators[c] = Isotonic().fit(pv[sel], Lva["y"].to_numpy(float)[sel])
-        # Chọn điểm XẾP HẠNG trên VALID (không nhìn test): isotonic theo từng sản phẩm đổi thứ tự GIỮA sản phẩm,
-        # có miền lợi (Berka), có miền hại (MBD: bậc thang tạo điểm bằng nhau). Xác suất hiển thị luôn là p_cal.
-        # CROSS-FIT: học isotonic trên một nửa valid (chia theo khách), chấm xếp hạng trên nửa kia, rồi đổi vai. Học và
-        # chấm trên CÙNG valid làm bản hiệu chỉnh trông tốt giả (đo 11-19, MBD: valid 0,722 nhưng test 0,682).
+        # Chọn điểm xếp hạng trên VALID bằng cross-fit isotonic (học nửa này, chấm nửa kia) tránh tốt giả; hiển thị luôn là p_cal.
         from .data import matrices
         from .evaluate import ranking
 

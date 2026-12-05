@@ -1,30 +1,4 @@
-"""Reader cho file người dùng upload lên MỘT thư mục OneDrive cá nhân.
-
-Luồng nghiệp vụ: người dùng (BA, đối tác) kéo thả file CSV/Excel vào một thư mục
-OneDrive; job chạy hằng ngày kéo file mới về raw. Không ai phải đụng tới S3.
-
-    Secrets Manager ──refresh_token──> login.microsoftonline.com ──access_token──┐
-         ▲                                     │ refresh_token MỚI                 │
-         └──────────── ghi lại ────────────────┘                                   ▼
-    graph.microsoft.com/v1.0/me/drive  ──liệt kê thư mục──> @microsoft.graph.downloadUrl ──> fileparse
-
-Xác thực — vì sao là refresh token chứ không phải mật khẩu:
-  Tài khoản Microsoft CÁ NHÂN chỉ cho đọc OneDrive bằng quyền ủy nhiệm (delegated)
-  — phải có người đăng nhập. Đăng nhập bằng mật khẩu (ROPC) không được hỗ trợ cho
-  tài khoản cá nhân, còn quyền ứng dụng (client credentials) chỉ có cho tenant
-  tổ chức. Nên: đăng nhập MỘT lần bằng device code (`scripts/onedrive_login.py`),
-  lưu refresh token; mỗi lần chạy đổi lấy access token (1 giờ) + refresh token mới
-  và ghi đè vào secret. Refresh token tài khoản cá nhân sống ~90 ngày kể từ lần
-  dùng cuối, nên job chạy hằng ngày thì không bao giờ phải đăng nhập lại.
-
-Mốc CDC1 = `<lastModifiedDateTime>|<đường dẫn>` của file cuối đã nạp. Sắp xếp
-được theo thứ tự từ điển (ISO UTC cố định độ dài), và file upload đè cùng tên có
-thời điểm mới nên được nạp lại. Như `s3file`: chỉ lô cuối của mỗi file mang mốc.
-
-Đánh đổi: hai file cùng giây sửa, file có đường dẫn đứng trước mốc mà tới muộn sẽ
-bị bỏ sót — `min_age_seconds` (mặc định 5 phút) thu hẹp gần hết khả năng này,
-vì job không nạp file còn "nóng".
-"""
+"""Reader file upload lên MỘT thư mục OneDrive cá nhân (refresh token xoay vòng trong secret); mốc CDC1 = `<lastModified>|<đường dẫn>`."""
 
 from __future__ import annotations
 
@@ -53,12 +27,7 @@ SCOPE = "Files.Read offline_access"
 
 
 def _norm(name: str) -> str:
-    """Tên so khớp: Unicode NFC + không phân biệt hoa thường.
-
-    OneDrive web lưu "Tài liệu" ở dạng TỔ HỢP (NFD: a + dấu huyền rời), còn
-    người gõ tay trong YAML ra dạng DỰNG SẴN (NFC). Hai chuỗi trông y hệt nhưng
-    khác byte -> so trần thì "không tìm thấy thư mục".
-    """
+    """Tên so khớp: Unicode NFC + casefold (OneDrive web lưu NFD, gõ tay ra NFC)."""
     return unicodedata.normalize("NFC", name).casefold()
 
 

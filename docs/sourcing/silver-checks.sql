@@ -1,6 +1,4 @@
--- Kiem tra silver sau lan nap 02-11-2026. Chay trong Athena, workgroup fingraph-dev-data-engineer,
--- bang persona DE (TerraformAdmin la admin Lake Formation nhung KHONG co quyen doc du lieu).
--- So ky vong lay tu metrics slv-job-log cua lan chay do.
+-- Kiem tra silver sau lan nap 02-11-2026 trong Athena (workgroup fingraph-dev-data-engineer, persona DE); so ky vong tu slv-job-log.
 
 -- 1. IBM AML: 16 ngay, ~2 trieu giao dich/ngay; tong 31.891.251
 SELECT event_date, count(*) AS n,
