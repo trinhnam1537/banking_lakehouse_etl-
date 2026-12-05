@@ -2,12 +2,12 @@
  {
   "item": "O7: entity/triple cùng một run_id",
   "ok": true,
-  "evidence": "entity run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7'], triple run_id ['jr_03b3893d0f293f33724ce3162a48e5641452e61131729d09f588725cb5ec64e7']"
+  "evidence": "entity run_id ['jr_d1932fbddc9bd8317bbbd8c9eb9cc70582cad67d53e6a9750588a4e82a97dd75'], triple run_id ['jr_d1932fbddc9bd8317bbbd8c9eb9cc70582cad67d53e6a9750588a4e82a97dd75']"
  },
  {
   "item": "O7: số node/cạnh theo lớp và predicate đã ghi",
   "ok": true,
-  "evidence": "3,240,075 node, 8,072,474 cạnh (bảng chi tiết bên dưới)"
+  "evidence": "3,277,342 node, 8,164,759 cạnh (bảng chi tiết bên dưới)"
  },
  {
   "item": "O6: mọi cạnh có valid_from, hoặc thuộc quy tắc cạnh không thời điểm (mapping.TIMELESS)",
@@ -27,7 +27,7 @@
  {
   "item": "O8: hàng đợi duyệt same_as_review có confidence trong [0.6, 0.9)",
   "ok": true,
-  "evidence": "14 ứng viên, confidence 0.6071428571428572..0.8"
+  "evidence": "17 ứng viên, confidence 0.6071428571428572..0.8"
  },
  {
   "item": "O9: closure không chu trình, độ sâu <= MAX_DEPTH (6)",
@@ -52,6 +52,6 @@
  {
   "item": "O10: Recommendation có trong đồ thị",
   "ok": true,
-  "evidence": "7352 node fin:Recommendation"
+  "evidence": "7685 node fin:Recommendation"
  }
 ]

@@ -1,0 +1,69 @@
+{
+ "scored_month": "2023-02-01",
+ "model_version": "v2-20261205-1600",
+ "offers": 4056,
+ "holdout_pairs": 445,
+ "purchases_in_window": 702,
+ "ab": {
+  "control": {
+   "clients": 1198,
+   "converted": 162
+  },
+  "treatment": {
+   "clients": 1200,
+   "converted": 180
+  },
+  "test": {
+   "rate_a": 0.1352253756260434,
+   "rate_b": 0.15,
+   "diff": 0.014774624373956602,
+   "ci": [
+    -0.01320980760239722,
+    0.04275905635031042
+   ],
+   "lift": 0.10925925925925939,
+   "z": 1.0345118305078216,
+   "p_value": 0.30089694899873276
+  }
+ },
+ "incremental": [
+  {
+   "rank": 1,
+   "offered_pairs": 2398,
+   "offered_rate": 0.10258548790658882,
+   "holdout_pairs": 269,
+   "holdout_rate": 0.055762081784386616,
+   "lift": 1.8396997497914929,
+   "lift_ci": [
+    1.2014938043607768,
+    3.617702251876564
+   ]
+  },
+  {
+   "rank": 2,
+   "offered_pairs": 1277,
+   "offered_rate": 0.07282693813625685,
+   "holdout_pairs": 140,
+   "holdout_rate": 0.02857142857142857,
+   "lift": 2.5489428347689898,
+   "lift_ci": [
+    1.2059514487079093,
+    10.568519968676584
+   ]
+  },
+  {
+   "rank": 3,
+   "offered_pairs": 381,
+   "offered_rate": 0.08661417322834646,
+   "holdout_pairs": 36,
+   "holdout_rate": 0.0,
+   "lift": null,
+   "lift_ci": null
+  }
+ ],
+ "holdout_prediction": {
+  "clients": 269,
+  "buyers": 30,
+  "hit@1_among_buyers": 0.5
+ }
+}

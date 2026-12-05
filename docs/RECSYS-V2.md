@@ -608,3 +608,103 @@ Trước khi có ngưỡng SHAP, 50% "lý do số 1" trên dữ liệu thử là
 5. **Giá trị sản phẩm và chi phí liên hệ là giả định** (annotation `fin:assumedValue` trong ontology).
 6. **Câu chữ còn vụng ở luật trên cờ:** "không thấu chi trong 3 tháng gần nhất (hiện không)". Cần bỏ phần "(hiện …)" khi đặc
    trưng là cờ 0/1, rồi publish lại và dựng lại KG cùng lúc để `fin:reasonText` khớp.
+
+## 13. Kết quả P0/P1 (12-06): KG embedding, vòng phản hồi khép kín, agent 3 lượt, công bằng
+
+Kế hoạch: `docs/KE-HOACH-HOAN-THIEN.md`. Mọi số dưới đây sinh bằng lệnh trong mục "Chạy lại" và lưu ở `recsys/v2/reports/corebank/`.
+
+### 13.1 Công bằng (`fairness.md`, 3 seed)
+
+| Biến thể | MAP@3 | PR-AUC thẻ junior |
+|---|---:|---:|
+| Đầy đủ | 0,899 ± 0,001 | 0,131 |
+| Bỏ giới / tuổi / vùng | 0,832 ± 0,003 | 0,013 |
+| Bỏ thêm 5 đặc trưng quận | 0,834 ± 0,017 | 0,014 |
+
+**Đọc kết quả.** Gần như toàn bộ phần mất đi nằm ở thẻ junior, sản phẩm gắn với tuổi theo chính luật đủ điều kiện trong
+ontology. Thuộc tính bảo vệ được giữ lại trong mô hình nhưng không bao giờ được nêu làm lý do (0 dòng rò; xem 12.3).
+Cách làm này tách bạch hai câu hỏi: dự đoán dùng gì, và nói với khách điều gì.
+
+### 13.2 KG embedding theo lát thời gian (`kge.md`)
+
+TransE 32 chiều huấn luyện trên KG corebank gồm 9.924 cạnh giữ sản phẩm, 5.403 cạnh vị trí, 5.403 cạnh tài khoản và
+34 cạnh `subClassOf` của ontology. Mô hình được huấn luyện lại mỗi 6 tháng và chỉ thấy cạnh trước mốc, nên không rò
+dữ liệu tương lai.
+
+| Cách dùng | Hit@1 | MAP@3 |
+|---|---:|---:|
+| LightGBM, không dùng KG (3 seed) | 0,810 | 0,899 |
+| LightGBM + đặc trưng KGE | 0,788 ± 0,021 | 0,881 ± 0,019 |
+| LightGBM + KGE, bỏ taxonomy | 0,795 ± 0,006 | 0,890 ± 0,004 |
+| **Gợi ý thuần KG** (TransE, có taxonomy ontology) | **0,544** | **0,703** |
+| Gợi ý thuần KG, bỏ taxonomy | 0,353 | 0,619 |
+| Độ phổ biến | 0,351 | 0,618 |
+
+**Kết luận trung thực.**
+- **Với mô hình hành vi, KGE không cộng thêm gì.** LightGBM đã có tín hiệu `has_*` trực tiếp nên KGE thừa, còn làm tăng
+  phương sai.
+- **Ontology có giá trị rõ khi không có dữ liệu hành vi.** Gợi ý thuần KG có taxonomy vượt độ phổ biến 19 điểm hit@1;
+  bỏ taxonomy thì tụt về đúng mức độ phổ biến. Trường hợp áp dụng: khởi động lạnh, khách mới chỉ có hồ sơ và sản
+  phẩm đang giữ.
+
+### 13.3 Vòng phản hồi khép kín (`online_loop.md`)
+
+Luồng: hệ gợi ý chấm tháng 2023-02 → xuất 4.056 lời chào lên S3, giữ 445 gợi ý làm holdout không chào → simulator core
+banking (module mua, hiệu ứng chào đã biết trước) sinh 50 ngày nghiệp vụ → sourcing → silver → gold → đo.
+Có 702 lượt mua trong cửa sổ 2 tháng.
+
+| Hạng | Tỉ lệ mua khi được chào | Holdout | Hệ số ước lượng (CI 95%) | Hệ số thật |
+|---:|---:|---:|---|---:|
+| 1 | 10,26% | 5,58% | 1,84 [1,20; 3,62] | 2,50 |
+| 2 | 7,28% | 2,86% | 2,55 [1,21; 10,57] | 1,90 |
+
+- **Khoảng tin cậy chứa hệ số thật ở cả hai hạng.** Phương pháp đo tác động gia tăng vì thế đã được kiểm chứng trên
+  thế giới có đáp án.
+- **A/B v2 so với độ phổ biến: 15,0% / 13,5%, p = 0,30, chưa đủ cỡ mẫu.** Hai nhánh đều được chào, chỉ khác thứ tự, nên
+  chênh lệch nhỏ là điều đã dự kiến.
+- **Hạn chế: lượt mua 01-02 → 10-02 xảy ra khi module mua chưa đọc được lời chào** (lỗi biến môi trường, sửa ở PR #26).
+  Lỗi này làm ước lượng nhỏ đi, không làm nó phóng đại.
+
+**Trôi tháng 2023-04** (`drift.md`): PSI điểm vay 0,84, thẻ classic 0,40; `tenure_months` 1,34; `avg_balance_3m` 0,53.
+Mức này vượt ngưỡng 0,25, đủ căn cứ để kích hoạt huấn luyện lại (`refresh --retrain`).
+
+### 13.4 Agent trên câu hỏi gợi ý (`agent/eval/results/aggregate-reco-1206.md`)
+
+Cấu hình: Opus 4.6 qua Bedrock, chạy tuần tự, 3 lượt, khách mẫu 874, câu A23–A28.
+Rubric chấm:
+- A23–A25 phải trích `uid` gợi ý hoặc lý do.
+- A24 bị trượt nếu nêu tuổi hoặc giới tính làm lý do.
+
+| Agent | Đúng (3 lượt) | Ghi chú |
+|---|---:|---|
+| Ontology (tool `recommend` / `why_not`, trích uid) | **18/18 (100%)** | Không câu nào dao động giữa các lượt |
+| Đối chứng (chỉ SQL trên schema) | 6/18 (33%) | A24: cả 3 lượt tự suy lý do và nêu tuổi, giới tính |
+
+- Chênh lệch ghép cặp: +66,7 điểm, CI 95% [+33,3; +100].
+- Chi phí: đối chứng đắt gấp 3–5 lần mỗi câu, vì phải dò schema.
+- **Hạn chế: D09 (persona khách 2) chưa chấm được.** Tháng 2023-02 khách 2 không có gợi ý nào (điểm dưới `min_p`), nên
+  đáp án rỗng.
+
+### 13.5 Tái lập
+
+Thao tác: `refresh --push-registry` đẩy registry (model, model card, adopter profile, CHAMPION) lên
+`s3://…/_ops/recsys/registry/corebank/`; `--pull-registry` tải về.
+
+Kiểm tra sau khi dựng lại đồ thị (12-06, release `b9f0aec`):
+- `rec_uid` trên gold khớp KG 4.501/4.501, `reason_uid` khớp 11.118/11.118.
+- `scripts/onto_acceptance.py` đạt 11/11 mục; đồ thị có 3.277.342 node.
+
+**Chạy lại:**
+
+```powershell
+.\.venv\Scripts\python.exe -m recsys.v2.fairness
+.\.venv\Scripts\python.exe -m recsys.v2.kge
+.\.venv\Scripts\python.exe -m recsys.v2.refresh --source --gold              # chấm + publish + xuất lời chào
+# tua simulator (máy Kafka): set -a; source /opt/fingraph/.env; set +a; SIM_DAYS=50 /opt/fingraph/bin/corebank-sim.sh
+.\.venv\Scripts\python.exe -m recsys.v2.refresh --source --gold --no-publish # kéo lượt mua, KHÔNG ghi đè lời chào
+.\.venv\Scripts\python.exe -m recsys.v2.online_loop --window 2 --uplift 1.5
+$env:AWS_PROFILE="fingraph-mcp"   # client Bedrock dùng chuỗi credential mặc định
+.\.venv\Scripts\python.exe -m agent.eval.run --workgroup fingraph-dev-analyst --agent-profile fg-analyst-mcp `
+  --truth-workgroup fingraph-dev-data-engineer --truth-profile fg-de-mcp --provider bedrock-runtime `
+  --only A23,A24,A25,A26,A27,A28 --param client_id=874 --repeat 3 --yes [--baseline]
+```
