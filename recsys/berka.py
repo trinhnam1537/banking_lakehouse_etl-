@@ -48,7 +48,7 @@ GROUP BY client_id, month, split
 SQL = wide_sql()
 
 
-def serving_sql(gold_table: str = "track_a_gold.corebank_client_month", min_tenure: int = 0) -> str:
+def serving_sql(gold_table: str = "track_a_gold.corebank_client_month", min_tenure: int = 0, month: str = "") -> str:
     """Khung PHỤC VỤ: ảnh chụp tháng mới nhất (tháng live) từ gold, không qua pre-train (pre-train bỏ 3 tháng cuối vì
     chưa biết nhãn). elig_<p> = chưa giữ p; y_<p> = 0 (không có nhãn, chỉ chấm điểm)."""
     return """
@@ -58,7 +58,7 @@ SELECT client_id, CAST(month AS varchar) AS month, 'serve' AS split,
        CASE WHEN gender = 'M' THEN 1 ELSE 0 END AS is_male, region, month(month) AS moy,
 """ + ",\n".join(f"       0 AS y_{p}, NOT has_{p} AS elig_{p}" for p in PRODUCTS) + f"""
 FROM {gold_table}
-WHERE month = (SELECT max(month) FROM {gold_table}) AND tenure_months >= {int(min_tenure)}
+WHERE month = {f"DATE '{month}'" if month else f"(SELECT max(month) FROM {gold_table})"} AND tenure_months >= {int(min_tenure)}
 """
 
 

@@ -103,7 +103,7 @@ def load_corebank(use_cache: bool = True) -> Dataset:
                                            use_cache=use_cache))
 
 
-def serving_frame(domain: str, region_categories=None, use_cache: bool = False) -> Dataset:
+def serving_frame(domain: str, region_categories=None, use_cache: bool = False, month: str = "") -> Dataset:
     """Tháng LIVE mới nhất để chấm điểm (corebank: gold corebank_client_month). Không cache mặc định: luôn mới.
     Giữ cả khách đã giữ mọi sản phẩm (không có gì để chào, nhưng vẫn cần dòng "vì sao không")."""
     from recsys import berka
@@ -111,7 +111,9 @@ def serving_frame(domain: str, region_categories=None, use_cache: bool = False) 
 
     if domain != "corebank":
         raise ValueError("serving_frame chi co cho corebank (berka dung ban chup cuoi cua pre-train)")
-    return _finish_uc2(COREBANK, athena_df(berka.serving_sql("track_a_gold.corebank_client_month"),
+    if month and not __import__("re").fullmatch(r"\d{4}-\d{2}-\d{2}", month):
+        raise ValueError("month phai YYYY-MM-DD")
+    return _finish_uc2(COREBANK, athena_df(berka.serving_sql("track_a_gold.corebank_client_month", month=month),
                                            use_cache=use_cache), region_categories, drop_ineligible=False)
 
 
