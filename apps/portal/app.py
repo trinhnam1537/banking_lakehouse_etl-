@@ -102,7 +102,7 @@ def page_overview():
 
 def page_customer360():
     st.header("Khách hàng 360 & gợi ý sản phẩm")
-    cid = st.text_input("Mã khách (client_id, Berka)", "2")
+    cid = st.text_input("Mã khách (client_id, core banking)", "2")
     if not cid.strip().isdigit():
         st.info("Nhập client_id là số.")
         return
@@ -127,17 +127,15 @@ def page_customer360():
             h = num(h, ["end_balance", "inflow", "outflow"])
             st.line_chart(h.set_index("month")[["end_balance"]], height=240)
     with right:
+        # CÙNG bộ gợi ý với trang RM / khách / agent (bảng reco_topk + reco_reason), không còn baseline riêng
         st.subheader("Gợi ý sản phẩm tiếp theo")
-        rates = query(P, D.sql_segment_rates(r["region"], r["age"]))
-        recs = D.recommend(r, rates.to_dict("records") if rates is not None else [])
-        if not recs:
-            st.info("Khách đã có mọi sản phẩm trong danh mục.")
-        for x in recs:
-            lift = f" · lift ×{x['lift']:.1f}" if x["lift"] else ""
-            st.write(f"**{x['name']}**: {x['score']:.1%} khách tương tự mua trong kỳ tới{lift}")
-            st.caption(f"Căn cứ: {x['basis']} ({x['n_segment']} dòng train, cùng vùng và nhóm tuổi)")
-        st.caption("Baseline thống kê trên track_a_pretrain.uc2_next_product (tập train). Chỉ gợi ý khoản vay và "
-                   "thẻ: nhãn bảo hiểm / hộ gia đình của Berka bị lệch (docs/RECSYS.md mục 3.2).")
+        recs = query(P, D.sql_reco_client(cid))
+        if recs is None or recs.empty:
+            st.info("Không có gợi ý: khách đã giữ đủ sản phẩm, chưa đủ điều kiện, hoặc khả năng quá thấp.")
+        else:
+            recs = num(recs, ["rank", "p_calibrated", "expected_value"])
+            _reco_cards(cid, recs, "portal_360", customer=False, reasons=query(P, D.sql_reco_reasons(cid)),
+                        buttons=False)
 
     page_mbd_reco()
 
@@ -323,16 +321,31 @@ def _reco_event(client_id, row, event_type: str, surface: str):
         surface=surface, actor=P.key))
 
 
-def _reco_cards(client_id, df: pd.DataFrame, surface: str, customer: bool):
+def _reco_cards(client_id, df: pd.DataFrame, surface: str, customer: bool, reasons: pd.DataFrame = None,
+                buttons: bool = True):
+    """Thẻ gợi ý: câu tóm tắt, lý do CÓ SỐ LIỆU (recsys/v2/explain.py, bảng reco_reason), luật đủ điều kiện; cuối cùng
+    là "vì sao không chào sản phẩm khác". Lý do do hệ gợi ý tính, portal chỉ hiển thị."""
+    R = reasons if reasons is not None else pd.DataFrame(columns=["rec_uid", "status", "reason_type", "text_vi"])
     for _, r in df.iterrows():
-        _reco_event(client_id, r, "impression", surface)
+        if buttons:
+            _reco_event(client_id, r, "impression", surface)
+        mine = R[(R["rec_uid"] == r.get("rec_uid")) & (R["status"] == "shown")] if len(R) else R
         with st.container(border=True):
             c1, c2 = st.columns([3, 1])
-            c1.markdown(f"**{int(r['rank'])}. {r['product_label']}**")
+            c1.markdown(f"**{int(r['rank'])}. {r.get('headline_vi') or r['product_label']}**")
             c2.metric("Khả năng quan tâm", f"{float(r['p_calibrated']):.1%}")
-            st.caption(("Vì sao bạn thấy gợi ý này: " if customer else "Lý do (SHAP): ") + str(r["reasons"] or "-"))
+            why = mine[mine.reason_type != "rule_pass"]
+            if len(why):
+                st.markdown(("**Vì sao bạn thấy gợi ý này**" if customer else "**Lý do**") + "\n" +
+                            "\n".join(f"- {t}" for t in why.text_vi))
+            else:
+                st.caption(("Vì sao bạn thấy gợi ý này: " if customer else "Lý do: ") + str(r.get("reasons") or "-"))
+            for t in mine[mine.reason_type == "rule_pass"].text_vi:
+                st.caption(f"✓ {t}")
             if not customer and r.get("pitch"):
                 st.caption(f"Gợi ý cách nói chuyện: {r['pitch']}")
+            if not buttons:
+                continue
             b1, b2, b3 = st.columns(3)
             if customer:
                 labels = (("Tôi quan tâm", "accept"), ("Ẩn gợi ý này", "dismiss"), ("Xem chi tiết", "click"))
@@ -342,6 +355,11 @@ def _reco_cards(client_id, df: pd.DataFrame, surface: str, customer: bool):
                 if col.button(text, key=f"{surface}_{client_id}_{r['product']}_{ev}"):
                     _reco_event(client_id, r, ev, surface)
                     st.toast("Đã ghi nhận" + (": sẽ không chào lại sản phẩm này trong 60 ngày" if ev == "dismiss" else ""))
+    blocked = R[R["status"] == "blocked"] if len(R) else R
+    if len(blocked):
+        with st.expander("Vì sao chưa chào các sản phẩm khác" if not customer else "Vì sao bạn chưa thấy ưu đãi khác"):
+            for t in blocked.text_vi:
+                st.write(f"- {t}")
 
 
 def page_reco_rm():
@@ -349,7 +367,7 @@ def page_reco_rm():
     st.caption("Mô hình v2 (LightGBM multi-task + hiệu chỉnh xác suất), chấm tháng mới nhất, đã áp luật đủ điều kiện và "
                "chính sách liên hệ. Khách được chia ổn định vào nhóm thử nghiệm A/B: nhóm control nhận gợi ý theo độ "
                "phổ biến. Mọi thao tác dưới đây được ghi để đo hiệu quả online (trang Giám sát gợi ý).")
-    cid = st.text_input("Mã khách Berka (client_id)", value="2", key="reco_cid")
+    cid = st.text_input("Mã khách (client_id, core banking)", value="2", key="reco_cid")
     if not cid:
         return
     try:
@@ -367,29 +385,35 @@ def page_reco_rm():
     df = num(df, ["rank", "p_calibrated", "expected_value"])
     st.caption(f"Nhóm thử nghiệm: **{df.variant.iat[0]}** · mô hình `{df.model_version.iat[0]}` · "
                f"tháng {df.scored_month.iat[0]}")
-    _reco_cards(cid, df, "portal_rm", customer=False)
+    _reco_cards(cid, df, "portal_rm", customer=False, reasons=query(P, D.sql_reco_reasons(cid)))
 
 
 def page_reco_campaign():
     st.header("Chiến dịch: chọn khách cho một sản phẩm")
     st.caption("Xếp khách theo xác suất đã hiệu chỉnh: tổng xác suất của danh sách = số khách kỳ vọng sẽ nhận. "
-               "So với chọn ngẫu nhiên cùng số khách để thấy giá trị của mô hình.")
-    from recsys.v2.config import BERKA
+               "So với chọn ngẫu nhiên cùng số khách để thấy giá trị của mô hình. Khách đang trong thời gian chờ sau "
+               "khi phản hồi (chính sách liên hệ) bị loại khỏi danh sách.")
+    from recsys.v2.config import COREBANK as DOM
 
     c1, c2, c3 = st.columns(3)
-    prod = c1.selectbox("Sản phẩm", D.RECO_PRODUCTS, format_func=lambda c: BERKA.product(c).label_vi)
+    prod = c1.selectbox("Sản phẩm", D.RECO_PRODUCTS, format_func=lambda c: DOM.product(c).label_vi)
     n = c2.number_input("Số khách liên hệ", 10, 5000, 200, step=50)
-    cost = c3.number_input(f"Chi phí một lần liên hệ ({BERKA.currency})", 0.0, 10000.0, float(BERKA.contact_cost))
+    cost = c3.number_input(f"Chi phí một lần liên hệ ({DOM.currency})", 0.0, 10000.0, float(DOM.contact_cost))
     size = query(P, D.sql_campaign_size(prod))
-    top = query(P, D.sql_campaign(prod, int(n)))
+    sup = D.suppressed_pairs(D.reco_event_log().read(), DOM.cooldown_days)
+    top = query(P, D.sql_campaign(prod, int(n) + len(sup)))
     if size is None or top is None or top.empty:
         return
     size = num(size, ["n", "expected"])
     top = num(top, ["p_calibrated", "expected_value"])
+    held = top["client_id"].astype(str).map(lambda c: (c, prod) in sup)
+    if held.any():
+        st.caption(f"Đã loại {int(held.sum())} khách đang trong thời gian chờ sau phản hồi.")
+    top = top[~held].head(int(n))
     pool, pool_exp = float(size.n.iat[0]), float(size.expected.iat[0] or 0)
     exp = float(top.p_calibrated.sum())
     rnd = pool_exp / pool * len(top) if pool else 0
-    value = BERKA.product(prod).value
+    value = DOM.product(prod).value
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Khách đủ điều kiện", f"{pool:,.0f}")
     m2.metric("Kỳ vọng nhận (mô hình)", f"{exp:,.1f}", f"{(exp / rnd - 1):+.0%} so với ngẫu nhiên" if rnd else None)
@@ -458,7 +482,7 @@ def page_my_offers():
     # client_id THẬT của dòng (LF chỉ trả dòng của khách đăng nhập), không dùng hằng số: chỉ số online tính theo khách
     # và kiểm SRM cần phân biệt từng khách (lỗi 11-22: mọi khách bị ghi chung là "me")
     cid = str(df["client_id"].iat[0])
-    _reco_cards(cid, df.head(2), "portal_customer", customer=True)
+    _reco_cards(cid, df.head(2), "portal_customer", customer=True, reasons=query(P, D.SQL_MY_REASONS))
 
 
 def page_reco_pilot():

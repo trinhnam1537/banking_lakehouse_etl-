@@ -133,20 +133,20 @@ def sql_client_latest(client_id: Any) -> str:
 SELECT client_id, month, gender, age, region, district_id, tenure_months, n_accounts, n_products,
        has_loan, has_card_classic, has_card_junior, has_card_gold, has_insurance, has_household,
        end_balance, avg_balance_3m, inflow_3m, outflow_3m, txn_cnt_3m
-FROM track_a_gold.berka_client_month
+FROM track_a_gold.corebank_client_month
 WHERE client_id = {c}
 ORDER BY month DESC LIMIT 1""".strip()
 
 
 def sql_client_history(client_id: Any) -> str:
     c = _int(client_id, "client_id")
-    return (f"SELECT month, end_balance, inflow, outflow, txn_cnt, n_products FROM track_a_gold.berka_client_month "
+    return (f"SELECT month, end_balance, inflow, outflow, txn_cnt, n_products FROM track_a_gold.corebank_client_month "
             f"WHERE client_id = {c} ORDER BY month")
 
 
 def sql_customer_uid(client_id: Any) -> str:
     c = _int(client_id, "client_id")
-    return (f"SELECT uid, class_iri, label FROM track_a_onto.entity WHERE source_system = 'berka' "
+    return (f"SELECT uid, class_iri, label FROM track_a_onto.entity WHERE source_system = 'corebank' "
             f"AND natural_key = 'client_id={c}' AND class_iri LIKE '%Customer%' LIMIT 1")
 
 
@@ -310,19 +310,49 @@ def recommend_mbd(session, workgroup: str, client_id: str, k: int = 3):
 
 
 # ------------------------------------------------------------------ hệ gợi ý v2 (recsys/v2, docs/RECSYS-V2.md)
-# Bảng do `python -m recsys.v2.run publish --domain berka` ghi (persona analyst). Khách đọc reco_topk_berka qua filter
-# dòng Lake Formation (repo hạ tầng, customer_gold_tables): portal KHÔNG tự lọc, không có đường vòng.
-RECO_TABLE = "track_a_gold.reco_topk_berka"
-RECO_SCORE_TABLE = "track_a_gold.reco_score_berka"
+# MỘT bộ gợi ý cho mọi trang (docs/ARCHITECTURE-ROLES.md): bảng chung do `python -m recsys.v2.refresh` publish
+# (persona analyst), miền corebank ở tháng LIVE. Khách đọc reco_topk / reco_reason qua filter dòng Lake Formation
+# (repo hạ tầng, customer_gold_tables): portal KHÔNG tự lọc theo khách, không có đường vòng. reco_score (điểm mọi khách,
+# trang chiến dịch) không cấp cho khách.
+RECO_DOMAIN = "corebank"
+RECO_TABLE = "track_a_gold.reco_topk"
+RECO_REASON_TABLE = "track_a_gold.reco_reason"
+RECO_SCORE_TABLE = "track_a_gold.reco_score"
 RECO_PRODUCTS = tuple(o["code"] for o in _offers())     # danh mục chào, thứ tự fin:offerRank
-RECO_COLS = "rank, product, product_label, p_calibrated, expected_value, reasons, pitch, variant, model_version, scored_month"
+RECO_COLS = ("rank, product, product_label, p_calibrated, expected_value, headline_vi, reasons, pitch, variant, "
+             "model_version, scored_month, rec_uid")
+REASON_COLS = "product, rec_uid, status, reason_type, ordinal, text_vi, evidence_uid"
+_DOM = f"domain = '{RECO_DOMAIN}'"
 
 
 def sql_reco_client(client_id: Any) -> str:
-    return f"SELECT {RECO_COLS} FROM {RECO_TABLE} WHERE client_id = '{_int(client_id, 'client_id')}' ORDER BY rank"
+    return (f"SELECT {RECO_COLS} FROM {RECO_TABLE} WHERE {_DOM} AND client_id = '{_int(client_id, 'client_id')}' "
+            f"ORDER BY rank")
 
 
-SQL_MY_RECO = f"SELECT client_id, {RECO_COLS} FROM {RECO_TABLE} ORDER BY rank"      # LF chỉ trả dòng của khách đăng nhập
+def sql_reco_reasons(client_id: Any) -> str:
+    return (f"SELECT {REASON_COLS} FROM {RECO_REASON_TABLE} WHERE {_DOM} "
+            f"AND client_id = '{_int(client_id, 'client_id')}' ORDER BY product, ordinal")
+
+
+# Khách: KHÔNG lọc theo client_id (Lake Formation chỉ trả dòng của khách đăng nhập); chỉ lọc miền
+SQL_MY_RECO = f"SELECT client_id, {RECO_COLS} FROM {RECO_TABLE} WHERE {_DOM} ORDER BY rank"
+SQL_MY_REASONS = f"SELECT {REASON_COLS} FROM {RECO_REASON_TABLE} WHERE {_DOM} ORDER BY product, ordinal"
+
+
+def suppressed_pairs(events, cooldown_days=None, today=None) -> set:
+    """(client_id, product) đang trong thời gian chờ sau phản hồi (dismiss 60 ngày, accept 180 ngày): cùng chính sách
+    với recsys.v2.serve.suppression, viết lại ở đây vì portal không có lightgbm."""
+    import datetime as _dt
+
+    cd = cooldown_days or {"dismiss": 60, "accept": 180}
+    today = today or _dt.date.today()
+    out = set()
+    for e in events:
+        days = cd.get(e.get("event_type"), 0)
+        if days and (today - _dt.date.fromisoformat(str(e["ts"])[:10])).days < days:
+            out.add((str(e["client_id"]), str(e["product"])))
+    return out
 
 
 def sql_campaign(product: str, limit: Any) -> str:
@@ -330,13 +360,14 @@ def sql_campaign(product: str, limit: Any) -> str:
         raise ValueError(f"san pham phai thuoc {RECO_PRODUCTS}")
     n = max(1, min(_int(limit, "limit"), 5000))
     return (f"SELECT client_id, p_calibrated, expected_value, scored_month, model_version FROM {RECO_SCORE_TABLE} "
-            f"WHERE product = '{product}' ORDER BY p_calibrated DESC LIMIT {n}")
+            f"WHERE {_DOM} AND product = '{product}' ORDER BY p_calibrated DESC LIMIT {n}")
 
 
 def sql_campaign_size(product: str) -> str:
     if product not in RECO_PRODUCTS:
         raise ValueError(f"san pham phai thuoc {RECO_PRODUCTS}")
-    return (f"SELECT count(*) AS n, sum(p_calibrated) AS expected FROM {RECO_SCORE_TABLE} WHERE product = '{product}'")
+    return (f"SELECT count(*) AS n, sum(p_calibrated) AS expected FROM {RECO_SCORE_TABLE} "
+            f"WHERE {_DOM} AND product = '{product}'")
 
 
 def reco_event_log():
