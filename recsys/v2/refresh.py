@@ -69,6 +69,9 @@ def run_glue(transform: str, job: str, release: str = "", profile: str = "", log
     return rid
 
 
+SILVER_OF = {"src.reco_events": "slv-corebank_reco_event"}   # job sourcing -> tiền tố lần chạy silver (khi khác tên)
+
+
 def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
     """Kích sourcing -> silver (chain) qua Lambda trigger, CHỜ mọi Step Functions xong (lịch tự động đang tắt để tiết
     kiệm; chạy tay khi cần dữ liệu mới). Lỗi một job thì dừng."""
@@ -76,6 +79,7 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
 
     sess = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1")
     lam, sfn = sess.client("lambda"), sess.client("stepfunctions")
+    started = time.time()
     arns = []
     for j in jobs:
         out = json.loads(lam.invoke(FunctionName="fingraph-dev-trigger",
@@ -94,20 +98,34 @@ def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
                 if st != "SUCCEEDED":
                     raise RuntimeError(f"{j}: {st}")
                 pending.pop(j)
-    # silver chạy theo chain SAU sourcing: đợi các lần chạy slv-corebank_* mới nhất xong
+    # silver chạy SAU sourcing, kích bởi chain VÀ bởi sự kiện S3 của manifest: mỗi bảng có thể có 2 lần chạy, lần đến
+    # sau bị khoá LOCK từ chối (lỗi JobLocked, đúng thiết kế chống chạy chồng). Mỗi bảng cần >= 1 lần SUCCEEDED kể từ
+    # lúc kích, không còn lần RUNNING; lỗi khác JobLocked mới là lỗi thật (12-06: hàm chờ cũ coi JobLocked là lỗi).
     machine = arns[0][1].rsplit(":", 1)[0].replace(":execution:", ":stateMachine:")
+    want = {SILVER_OF.get(j, "slv-" + j.removeprefix("src.")) + "-" for j in jobs}
     t0 = time.time()
     while time.time() - t0 < 900:
-        ex = sfn.list_executions(stateMachineArn=machine, maxResults=40)["executions"]
-        slv = [e for e in ex if e["name"].startswith("slv-corebank_")]
-        if slv and all(e["status"] != "RUNNING" for e in slv[:len(jobs)]):
-            bad = [e["name"] for e in slv[:len(jobs)] if e["status"] != "SUCCEEDED"]
-            if bad:
-                raise RuntimeError(f"silver loi: {bad}")
-            log(f"  silver corebank: {len(slv[:len(jobs)])} lan chay SUCCEEDED")
+        ex = [e for e in sfn.list_executions(stateMachineArn=machine, maxResults=100)["executions"]
+              if e["startDate"].timestamp() >= started - 5]
+        done, bad = set(), []
+        for p in want:
+            mine = [e for e in ex if e["name"].startswith(p)]
+            if any(e["status"] == "RUNNING" for e in mine):
+                continue
+            for e in mine:
+                if e["status"] not in ("SUCCEEDED", "RUNNING"):
+                    err = sfn.describe_execution(executionArn=e["executionArn"]).get("error", "")
+                    if err != "JobLocked":
+                        bad.append(f"{e['name']} ({err})")
+            if any(e["status"] == "SUCCEEDED" for e in mine):
+                done.add(p)
+        if bad:
+            raise RuntimeError(f"silver loi: {bad}")
+        if done == want:
+            log(f"  silver: {len(want)} bang SUCCEEDED (bo qua lan chay trung bi khoa JobLocked)")
             return
         time.sleep(20)
-    raise RuntimeError("silver corebank chua xong sau 15 phut")
+    raise RuntimeError(f"silver chua xong sau 15 phut: con {sorted(want - done)}")
 
 
 REGISTRY_S3 = "_ops/recsys/registry"
