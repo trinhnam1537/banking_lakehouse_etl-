@@ -283,3 +283,86 @@ def save_local(df: pd.DataFrame, out: pathlib.Path) -> pathlib.Path:
     df.attrs = {}          # attrs (bảng lý do, bộ đếm lọc) không ghi vào metadata parquet
     df.to_parquet(out, index=False)
     return out
+
+
+# ------------------------------------------------------------------ lớp phục vụ: DynamoDB cho Reco API
+SERVING_TABLE = "fingraph-dev-reco-serving"
+SHOWN_REASON_KEYS = ("reason_type", "text_vi", "feature", "value", "evidence_uid", "evidence_kind")
+
+
+def _num(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f else round(f, 6)
+
+
+def _str(v):
+    return None if v is None or (isinstance(v, float) and v != v) or v == "" else str(v)
+
+
+def _reason(r) -> Dict:
+    return {"type": r["reason_type"], "text": r["text_vi"], "feature": _str(r.get("feature")),
+            "value": _num(r.get("value")), "evidence_uid": _str(r.get("evidence_uid")),
+            "evidence_kind": _str(r.get("evidence_kind"))}
+
+
+def serving_docs(topk: pd.DataFrame, reasons: pd.DataFrame, catalog: List[Dict]) -> Dict[str, Dict]:
+    """client_id -> tài liệu phục vụ (cùng nội dung bảng gold reco_topk / reco_reason, gom theo khách). Kèm
+    '__meta__' (phiên bản) và '__catalog__' (danh mục sản phẩm từ ontology: một nguồn duy nhất)."""
+    if not len(topk):
+        raise ValueError("reco_topk rong: khong day bang phuc vu rong")
+    month, version = str(topk["scored_month"].iat[0]), str(topk["model_version"].iat[0])
+    rs = reasons.sort_values(["client_id", "product", "ordinal"])
+    shown = {k: [_reason(r) for r in g.to_dict("records")]
+             for k, g in rs[rs["status"] == "shown"].groupby(["client_id", "product"])}
+    why = {}
+    for (cid, prod), g in rs[rs["status"] == "blocked"].groupby(["client_id", "product"]):
+        why.setdefault(str(cid), {})[prod] = [_reason(r) for r in g.to_dict("records")]
+    docs: Dict[str, Dict] = {}
+    for cid, g in topk.sort_values(["client_id", "rank"]).groupby("client_id"):
+        cid = str(cid)
+        docs[cid] = {"client_id": cid, "scored_month": month, "model_version": version,
+                     "variant": str(g["variant"].iat[0]), "holdout": in_holdout(cid),
+                     "items": [{"rank": int(r["rank"]), "product": r["product"], "label": r["product_label"],
+                                "p": _num(r["p_calibrated"]), "expected_value": _num(r["expected_value"]),
+                                "headline": r["headline_vi"], "pitch": r["pitch"], "rec_uid": r["rec_uid"],
+                                "reasons": shown.get((r["client_id"], r["product"]), [])} for r in g.to_dict("records")],
+                     "why_not": why.get(cid, {})}
+    for cid, w in why.items():                        # khách không có gợi ý nào vẫn có "vì sao không"
+        docs.setdefault(cid, {"client_id": cid, "scored_month": month, "model_version": version, "variant": None,
+                              "holdout": in_holdout(cid), "items": [], "why_not": w})
+    docs["__meta__"] = {"scored_month": month, "model_version": version, "clients": len(docs),
+                        "recommendations": int(len(topk)), "published_at": dt.datetime.now().isoformat(timespec="seconds")}
+    docs["__catalog__"] = {"offers": catalog, "scored_month": month}
+    return docs
+
+
+def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, profile: str = "fg-de-mcp",
+                 table: str = SERVING_TABLE, region: str = "ap-southeast-1", log=print) -> int:
+    """Ghi bảng phục vụ DynamoDB cho Reco API (persona data engineer). Xoá khách không còn trong lần chấm này để API
+    không trả gợi ý cũ."""
+    import boto3
+
+    from transforms.onto import tbox as TB
+
+    docs = serving_docs(topk, reasons, TB.offers())
+    t = boto3.Session(profile_name=profile, region_name=region).resource("dynamodb").Table(table)
+    old = set()
+    kw: Dict = {"ProjectionExpression": "client_id"}
+    while True:
+        page = t.scan(**kw)
+        old |= {i["client_id"] for i in page.get("Items", [])}
+        if "LastEvaluatedKey" not in page:
+            break
+        kw["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    with t.batch_writer(overwrite_by_pkeys=["client_id"]) as b:
+        for cid, d in docs.items():
+            b.put_item(Item={"client_id": cid, "scored_month": d.get("scored_month") or "",
+                             "doc": json.dumps(d, ensure_ascii=False, default=str, allow_nan=False)})
+        stale = old - set(docs)
+        for cid in stale:
+            b.delete_item(Key={"client_id": cid})
+    log(f"  phuc vu {table}: {len(docs) - 2:,} khach, xoa {len(stale):,} khach cu")
+    return len(docs) - 2

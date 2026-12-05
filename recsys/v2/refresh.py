@@ -196,12 +196,21 @@ def main(argv=None) -> int:
     ap.add_argument("--retrain", action="store_true", help="+ pretrain + huan luyen lai + danh gia")
     ap.add_argument("--release", default="", help="sha ban code cho Glue (mac dinh: con tro SSM)")
     ap.add_argument("--no-publish", action="store_true")
+    ap.add_argument("--serving-only", action="store_true", help="chi day bang phuc vu DynamoDB tu ban cham cuc bo")
     ap.add_argument("--push-registry", action="store_true", help="day registry corebank len S3 (tai lap)")
     ap.add_argument("--pull-registry", action="store_true", help="tai registry corebank tu S3 ve may")
     a = ap.parse_args(argv)
     from . import run as RUN
 
     t0 = time.time()
+    if a.serving_only:
+        import pandas as pd
+
+        from . import serve as SV
+
+        SV.push_serving(pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet"),
+                        pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"))
+        return 0
     if a.pull_registry:
         pull_registry()
     if a.source:
@@ -219,7 +228,9 @@ def main(argv=None) -> int:
         from . import serve as SV
 
         RUN.main(["publish", "--domain", "corebank"])
-        SV.export_offers(pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet"))
+        topk = pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet")
+        SV.export_offers(topk)
+        SV.push_serving(topk, pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"))
     drift_report()
     if a.push_registry or a.retrain:
         push_registry()
