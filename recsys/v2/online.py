@@ -67,6 +67,51 @@ class EventLog:
         return [json.loads(x) for x in self.path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
+SURFACE_CHANNEL = {"portal_rm": "rm_portal", "portal_customer": "customer_app", "campaign": "email", "agent": "api",
+                   "portal": "rm_portal"}
+SILVER_EVENTS = "silver_corebank.reco_event"
+
+
+class ApiEventLog:
+    """Nhật ký sự kiện qua lake (thay file JSONL cục bộ, docs/SAN-PHAM-CUOI.md mục 5.2):
+    ghi bằng Reco API (POST /v1/events -> S3 _inbox -> sourcing reco_events -> silver_corebank.reco_event),
+    đọc từ silver bằng Athena dưới persona. Cùng giao diện write / read với EventLog; `variant` tính lại bằng `assign`
+    (băm ổn định) nên không cần lưu."""
+
+    def __init__(self, profile: str, workgroup: str, url: Optional[str] = None, lookback_days: int = 365):
+        self.profile, self.workgroup, self.url, self.lookback = profile, workgroup, url, int(lookback_days)
+        self._api = None
+
+    def write(self, ev: RecoEvent, rec_uid: Optional[str] = None) -> None:
+        from .api_client import RecoAPI
+
+        if self._api is None:
+            self._api = RecoAPI(url=self.url, profile=self.profile)
+        self._api.events([{k: v for k, v in {"client_id": ev.client_id, "event": ev.event_type, "product": ev.product,
+                                             "rec_uid": rec_uid, "ts": ev.ts,
+                                             "channel": SURFACE_CHANNEL.get(ev.surface, "api")}.items() if v}])
+
+    def sql(self) -> str:
+        return (f"SELECT event_id, client_id, product, event AS event_type, channel, rec_uid, "
+                f"CAST(coalesce(event_ts, received_at) AS varchar) AS ts FROM {SILVER_EVENTS} "
+                f"WHERE event_date >= date_add('day', -{self.lookback}, current_date)")
+
+    def read(self) -> List[Dict]:
+        from recsys.data import athena_df
+
+        try:
+            df = athena_df(self.sql(), workgroup=self.workgroup, profile=self.profile, use_cache=False)
+        except Exception as e:  # noqa: BLE001  (bảng chưa có / chưa cấp quyền: coi như chưa có sự kiện)
+            print(f"  su kien: chua doc duoc {SILVER_EVENTS} ({str(e)[:120]})")
+            return []
+        rows = df.to_dict("records")
+        for r in rows:
+            r["client_id"] = str(r["client_id"])
+            r["variant"] = assign(r["client_id"])
+            r["ts"] = str(r["ts"]).replace(" ", "T")[:19]
+        return rows
+
+
 def assign(client_id, experiment: str = "reco_v2", treatment_share: float = 0.5) -> str:
     """Gán nhóm ỔN ĐỊNH theo băm (cùng khách luôn cùng nhóm, không cần lưu trạng thái), độc lập giữa các thử nghiệm."""
     h = int(hashlib.sha256(f"{experiment}:{client_id}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF

@@ -708,3 +708,60 @@ $env:AWS_PROFILE="fingraph-mcp"   # client Bedrock dùng chuỗi credential mặ
   --truth-workgroup fingraph-dev-data-engineer --truth-profile fg-de-mcp --provider bedrock-runtime `
   --only A23,A24,A25,A26,A27,A28 --param client_id=874 --repeat 3 --yes [--baseline]
 ```
+
+## 14. Tuần 1 (12-06): so sánh họ thuật toán, Reco API, vòng hằng tháng
+
+Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
+
+### 14.1 So sánh với các họ thuật toán gợi ý chuẩn (`reports/corebank/compare.md`)
+
+**Thiết lập so sánh.**
+- Cùng tập test thời gian (2022-01 .. 2022-09, 1.369 dòng có lượt mua), cùng cách đo.
+- Siêu tham số chọn trên tập valid.
+- Lọc cộng tác dùng sản phẩm khách giữ **tại tháng chụp** (fold-in), nên không rò dữ liệu tương lai.
+
+| Mô hình | Họ | Hit@1 | MAP@3 |
+|---|---|---:|---:|
+| **LightGBM + đặc trưng hành vi (hệ thống)** | học có giám sát | **0,804** | **0,894** |
+| TransE trên KG có taxonomy ontology | đồ thị tri thức | 0,544 | 0,703 |
+| TransE trên KG, bỏ taxonomy | đồ thị tri thức | 0,353 | 0,619 |
+| Độ phổ biến / ItemKNN / EASE / Markov trạng thái | không cá nhân hoá / lọc cộng tác / tuần tự | 0,351 | 0,618 |
+| LightGCN (khách – sản phẩm) | đồ thị thuần cộng tác | 0,330 ± 0,023 | 0,595 ± 0,016 |
+| ALS fold-in | lọc cộng tác | 0,277 ± 0,150 | 0,551 ± 0,098 |
+| Ngẫu nhiên trong sản phẩm đủ điều kiện | — | 0,266 | 0,482 |
+
+**Bài học cho môn Hệ gợi ý.**
+- **Danh mục ngân hàng nhỏ** (4 sản phẩm chào; 72% khách giữ cùng sản phẩm household). Tín hiệu "khách giữ gì" không
+  đổi được thứ tự, nên lọc cộng tác thuần trùng độ phổ biến.
+- **Đây là bài toán dự đoán xu hướng (ai sẽ mua), không phải tìm sản phẩm tương tự.** Mô hình thắng là mô hình nhìn vào
+  hành vi giao dịch và vòng đời khách.
+- **Đồ thị chỉ có ích khi mang ngữ cảnh.** LightGCN trên đồ thị tương tác thuần thua độ phổ biến; KG có vị trí, tài khoản
+  và taxonomy ontology thì vượt độ phổ biến 19 điểm Hit@1. Đây là vai trò cho khởi động lạnh.
+
+### 14.2 Reco API và sự kiện lên lake
+
+**Thành phần.**
+- **Bảng phục vụ:** `serve.push_serving` ghi DynamoDB `fingraph-dev-reco-serving` sau mỗi lần publish. Mỗi khách một
+  item gồm gợi ý, lý do và "vì sao không"; kèm `__meta__` và `__catalog__` (danh mục lấy từ ontology).
+- **API:** Lambda `fingraph-dev-reco-api`, Function URL xác thực IAM.
+  - Role khách chỉ đọc hoặc ghi sự kiện của chính mình, đồng nhất với Lake Formation.
+  - Client: `recsys/v2/api_client.py`.
+- **Sự kiện:** `POST /v1/events` → `landing/_inbox/reco/events/` → sourcing `reco_events` (s3file, gom theo lô) →
+  silver `silver_corebank.reco_event`.
+  - Portal (`FINGRAPH_RECO_API_URL`) và bước chấm (cool-down) đọc sự kiện từ bảng này, thay cho file JSONL cục bộ.
+
+### 14.3 Vòng hằng tháng và huấn luyện lại có kiểm soát
+
+**Vòng hằng tháng** (`recsys/v2/cycle.py`). Mỗi vòng gồm:
+- sourcing → gold;
+- chấm, publish, xuất lời chào, đẩy DynamoDB;
+- simulator chạy `days` ngày qua SSM.
+
+Vòng chạy bằng persona data engineer, không cần TerraformAdmin.
+
+**Huấn luyện lại** (`recsys/v2/retrain.py`).
+- **Dữ liệu:** challenger học thêm các tháng live.
+- **Chống thiên lệch phản hồi:** bỏ mọi cặp (khách, tháng, sản phẩm) đã được chào trong cửa sổ nhãn, vì lượt mua ở đó
+  do chính lời chào gây ra.
+- **Thăng hạng:** chỉ khi cận dưới CI 95% của chênh lệch MAP@3 > 0.
+- **`Ranker.save` không còn tự ghi CHAMPION.**

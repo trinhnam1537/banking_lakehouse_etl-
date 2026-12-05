@@ -62,7 +62,7 @@ def baselines(ds: Dataset, te, log=print) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------- train
-def cmd_train(ds: Dataset, log=print) -> Ranker:
+def cmd_train(ds: Dataset, log=print, promote: bool = True) -> Ranker:
     from . import explain as X
 
     m = Ranker.fit(ds, log=log)
@@ -70,7 +70,7 @@ def cmd_train(ds: Dataset, log=print) -> Ranker:
     m.meta["version"] = version
     if "region" in ds.df:            # mã vùng cố định cho lúc phục vụ (data.region_codes)
         m.meta["region_categories"] = sorted(ds.df["region"].dropna().astype(str).unique())
-    path = m.save(REGISTRY, version)
+    path = m.save(REGISTRY, version, promote=promote)
     if ds.domain.name in ("berka", "corebank"):   # hồ sơ người từng mua: so sánh trong lý do gợi ý
         m.profile = X.adopter_profile(ds)
         X.save_profile(m.profile, path / "adopter_profile.json")
@@ -286,7 +286,11 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
         log(f"  phuc vu thang {d[ds.month_col].max()}: {len(d):,} khach")
     else:
         d = SV.latest(ds)
-    ev = ON.EventLog(EVENTS / f"{ds.domain.name}.jsonl").read()
+    if ds.domain.name == "corebank":     # sự kiện kênh thật: silver_corebank.reco_event (Reco API -> lake)
+        ev = ON.ApiEventLog("fg-analyst-mcp", "fingraph-dev-analyst").read()
+        log(f"  su kien kenh (cool-down): {len(ev):,}")
+    else:
+        ev = ON.EventLog(EVENTS / f"{ds.domain.name}.jsonl").read()
     grp = np.array([ON.assign(c) for c in d[ds.id_col].astype(str)])
     tr = ds.split("train")
     Ytr, Etr = matrices(ds, tr)

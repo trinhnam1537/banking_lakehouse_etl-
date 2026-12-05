@@ -1,0 +1,34 @@
+# Su kien kenh lien he cua he goi y (hien thi / nhap / chap nhan / bo qua): Reco API (Lambda, repo ha tang
+# modules/recsys_api) ghi NDJSON vao landing/_inbox/reco/events/dt=YYYY-MM-DD/<epoch_ms>-<rand>.jsonl.
+# Gom theo lo (khong moi su kien mot job): job nay quet inbox, nap vao landing + manifest -> silver reco_event.
+# Thay file recsys/v2/events/*.jsonl cuc bo (docs/SAN-PHAM-CUOI.md muc 5.2, S3).
+
+name: reco_events
+source_type: s3file
+description: "He goi y: su kien kenh (impression/click/accept/dismiss) tu Reco API"
+owner: namth
+enabled: true
+
+s3file:
+  bucket: "${RAW_BUCKET}"
+  prefix: landing/_inbox/reco/events/
+  file_format: ndjson
+  batch_size: 20000
+
+cdc:
+  mode: cdc1
+  # Moc = KHOA S3 cua file cuoi da nap; dt=YYYY-MM-DD/<epoch_ms> giu thu tu tu dien
+  watermark_column: _s3_key
+  watermark_type: string
+
+target:
+  dataset: reco/events
+
+schedule:
+  # Bat sau khi chay tay thanh cong it nhat mot lan.
+  enabled: false
+  expression: "cron(30 * * * ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 30

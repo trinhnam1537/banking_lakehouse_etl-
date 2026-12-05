@@ -53,3 +53,46 @@ def test_gia_tang_khoi_phuc_he_so_that():
         assert inc[r]["lift_ci"][0] < t < inc[r]["lift_ci"][1], (r, inc[r])
     assert res["ab"]["treatment"]["clients"] + res["ab"]["control"]["clients"] == len({o["client_id"] for o in doc["offers"]})
     assert OL.to_md(res, 1.5).count("|") > 20
+
+
+def test_tai_lieu_phuc_vu_gom_theo_khach_va_vi_sao_khong():
+    import json
+
+    from recsys.v2 import serve as SV
+
+    t = _topk(40)
+    t["product_label"], t["p_calibrated"], t["expected_value"] = "X", 0.1, 5.0
+    t["headline_vi"], t["pitch"], t["rec_uid"] = "h", "p", "a" * 32
+    r = pd.DataFrame([{"client_id": "1", "product": "card_classic", "ordinal": 1, "status": "shown",
+                       "reason_type": "behaviour", "text_vi": "so du cao", "feature": "avg_balance_3m", "value": 1.0,
+                       "evidence_uid": float("nan"), "evidence_kind": None},
+                      {"client_id": "999", "product": "card_gold", "ordinal": 1, "status": "blocked",
+                       "reason_type": "rule_block", "text_vi": "chua du", "feature": "avg_balance_3m", "value": -5.0,
+                       "evidence_uid": "fin:rule", "evidence_kind": "rule"}])
+    d = SV.serving_docs(t, r, [{"code": "loan"}])
+    assert d["1"]["items"][0]["product"] == "card_classic" and d["1"]["items"][0]["reasons"][0]["evidence_uid"] is None
+    assert d["999"]["items"] == [] and d["999"]["why_not"]["card_gold"][0]["type"] == "rule_block"
+    assert d["__meta__"]["recommendations"] == len(t) and d["__catalog__"]["offers"][0]["code"] == "loan"
+    json.dumps(d, allow_nan=False)                       # JSON hợp lệ (không NaN)
+
+
+def test_nhat_ky_su_kien_qua_api_gui_dung_hop_dong(monkeypatch):
+    from recsys.v2 import online as ON
+
+    sent = []
+
+    class FakeAPI:
+        def __init__(self, url=None, profile=None):
+            self.profile = profile
+
+        def events(self, evs):
+            sent.extend(evs)
+
+    import recsys.v2.api_client as AC
+    monkeypatch.setattr(AC, "RecoAPI", FakeAPI)
+    log = ON.ApiEventLog("fg-analyst-mcp", "wg")
+    log.write(ON.RecoEvent(client_id="874", product="card_classic", event_type="accept", variant="treatment",
+                           model_version="v", surface="portal_rm"), rec_uid="a" * 32)
+    assert sent == [{"client_id": "874", "event": "accept", "product": "card_classic", "rec_uid": "a" * 32,
+                     "ts": sent[0]["ts"], "channel": "rm_portal"}]
+    assert "silver_corebank.reco_event" in log.sql() and "event AS event_type" in log.sql()

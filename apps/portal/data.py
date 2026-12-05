@@ -370,11 +370,14 @@ def sql_campaign_size(product: str) -> str:
             f"WHERE {_DOM} AND product = '{product}'")
 
 
-def reco_event_log():
-    """Nhật ký sự kiện gợi ý (impression / click / accept / dismiss) cho đánh giá online. File JSONL cục bộ;
-    đổi bằng FINGRAPH_RECO_EVENTS. Không chứa PII: chỉ mã khách, sản phẩm, nhóm thử nghiệm."""
-    from recsys.v2.online import EventLog
+def reco_event_log(persona: Optional["Persona"] = None):
+    """Nhật ký sự kiện gợi ý (impression / click / accept / dismiss). Có Reco API (FINGRAPH_RECO_API_URL) thì ghi qua API
+    và đọc từ silver_corebank.reco_event dưới persona; không thì file JSONL cục bộ (FINGRAPH_RECO_EVENTS, chế độ thử).
+    Không chứa PII: chỉ mã khách, sản phẩm, loại sự kiện, kênh."""
+    from recsys.v2.online import ApiEventLog, EventLog
 
+    if persona is not None and os.environ.get("FINGRAPH_RECO_API_URL"):
+        return ApiEventLog(persona.profile, persona.workgroup, os.environ["FINGRAPH_RECO_API_URL"])
     root = Path(__file__).resolve().parents[2]
     return EventLog(Path(os.environ.get("FINGRAPH_RECO_EVENTS", root / "recsys" / "v2" / "events" / "berka.jsonl")))
 

@@ -189,7 +189,7 @@ class Ranker:
         return out
 
     # ------------------------------------------------------------------ lưu / nạp (registry)
-    def save(self, root: pathlib.Path, version: str, metrics: Optional[Dict] = None) -> pathlib.Path:
+    def save(self, root: pathlib.Path, version: str, metrics: Optional[Dict] = None, promote: bool = True) -> pathlib.Path:
         out = root / self.domain / version
         out.mkdir(parents=True, exist_ok=True)
         self.booster.save_model(str(out / "model.lgb.txt"), num_iteration=self.booster.best_iteration)
@@ -197,7 +197,8 @@ class Ranker:
                 "own_names": self.own_names, "categorical": self.categorical,
                 "calibrators": {c: {"x": k.x, "y": k.y} for c, k in self.calibrators.items()}, "metrics": metrics or {}}
         (out / "model_card.json").write_text(json.dumps(card, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
-        (root / self.domain / "CHAMPION").write_text(version, encoding="utf-8")
+        if promote:                     # challenger (recsys/v2/retrain.py) chỉ thăng hạng khi thắng champion
+            (root / self.domain / "CHAMPION").write_text(version, encoding="utf-8")
         return out
 
     @classmethod
