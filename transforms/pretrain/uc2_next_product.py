@@ -23,7 +23,11 @@ Ba điều kiện chống rò rỉ (leakage), là lý do tầng này tách khỏ
   Thêm: bỏ tháng có tenure < MIN_TENURE (chưa đủ lịch sử cho đặc trưng 3 tháng).
 
 Tham số: GOLD_DB, PRETRAIN_DB, HORIZON_MONTHS (3), MIN_TENURE (3),
-         VALID_START (1997-07-01), TEST_START (1998-01-01), FEATURE_VERSION (v1).
+         VALID_START (1997-07-01), TEST_START (1998-01-01), FEATURE_VERSION (v1),
+         SOURCE_PREFIX (berka -> đọc <prefix>_client_month / <prefix>_product_event),
+         OUT_TABLE (uc2_next_product), LABEL_END (rỗng = tháng cuối của dữ liệu).
+LABEL_END: tháng cuối mà nhãn còn đáng tin. Corebank: simulator (từ 2023-01) không tạo vay / thẻ mới cho khách cũ,
+nên nhãn sau 2022-12 là 0 GIẢ; mọi tháng chụp có cửa sổ nhãn vượt LABEL_END bị bỏ (như vượt tháng cuối).
 """
 
 from __future__ import annotations
@@ -46,11 +50,18 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
     valid_start = args.get("VALID_START", "1997-07-01")
     test_start = args.get("TEST_START", "1998-01-01")
     version = args.get("FEATURE_VERSION", "v1")
+    prefix = args.get("SOURCE_PREFIX", "berka")
+    out_table = args.get("OUT_TABLE", "uc2_next_product")
+    label_end = args.get("LABEL_END", "")
 
-    cm = table(spark, gold, "berka_client_month")
-    ev = table(spark, gold, "berka_product_event")
+    cm = table(spark, gold, f"{prefix}_client_month")
+    ev = table(spark, gold, f"{prefix}_product_event")
     last_month = cm.agg(F.max("month")).first()[0]
-    print(f"  thang cuoi {last_month}, horizon {horizon}, valid tu {valid_start}, test tu {test_start}")
+    if label_end:
+        import datetime as _dt
+
+        last_month = min(last_month, _dt.date.fromisoformat(label_end))
+    print(f"  {prefix}: thang cuoi co nhan {last_month}, horizon {horizon}, valid tu {valid_start}, test tu {test_start}")
 
     snap = cm.where((F.add_months("month", horizon) <= F.lit(last_month))
                     & (F.col("tenure_months") >= min_tenure))
@@ -78,16 +89,16 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
           .withColumn("feature_version", F.lit(version))
           .withColumn("built_at", F.current_timestamp()))
 
-    n = write_table(ds, out_db, "uc2_next_product", partition_by=["split"],
-                    comment=f"UC2 next-product Berka: label = mua san pham trong {horizon} thang sau thang chup")
-    stats = (spark.table(f"glue_catalog.{out_db}.uc2_next_product")
+    n = write_table(ds, out_db, out_table, partition_by=["split"],
+                    comment=f"UC2 next-product {prefix}: label = mua san pham trong {horizon} thang sau thang chup")
+    stats = (spark.table(f"glue_catalog.{out_db}.{out_table}")
              .groupBy("split", "product")
              .agg(F.count("*").alias("rows"), F.sum("label").alias("positives"),
                   F.round(F.avg("label"), 5).alias("positive_rate"),
                   F.countDistinct("client_id").alias("clients"),
                   F.min("month").alias("from_month"), F.max("month").alias("to_month")))
-    write_table(stats, out_db, "uc2_next_product_stats", comment="Phan bo nhan theo split x san pham")
+    write_table(stats, out_db, f"{out_table}_stats", comment="Phan bo nhan theo split x san pham")
     for r in stats.orderBy("split", "product").collect():
         print(f"  {r['split']:<5} {r['product']:<13} rows={r['rows']:>7} pos={r['positives']:>5} "
               f"rate={r['positive_rate']}")
-    return {"uc2_next_product": n}
+    return {out_table: n}

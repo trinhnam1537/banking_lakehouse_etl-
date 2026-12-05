@@ -27,9 +27,17 @@ import pandas as pd
 
 ONTO = "track_a_onto"
 HUB = 30
-IRI = {"fin:Loan": "loan", "fin:ClassicCard": "card_classic", "fin:JuniorCard": "card_junior",
-       "fin:GoldCard": "card_gold", "fin:RecurringPayment": "household", "fin:InsuranceProduct": "insurance",
-       "fin:CurrentAccount": "account"}
+def _iri_map():
+    """Lớp ontology -> mã sản phẩm: danh mục CHÀO lấy từ ontology (tbox offers), cộng các sản phẩm chỉ có trong dữ liệu
+    (không chào, nhưng là bằng chứng "đang giữ" trên đồ thị)."""
+    from transforms.onto import tbox as T
+
+    held_only = {"fin:RecurringPayment": "household", "fin:InsuranceProduct": "insurance",
+                 "fin:CurrentAccount": "account"}
+    return {**{o["iri"]: o["code"] for o in T.offers()}, **held_only}
+
+
+IRI = _iri_map()
 OWN = ("g_district", "g_region", "g_cohold", "g_partner", "g_trans")
 GLOBAL = ("g_cohold_deg", "g_partner_deg")
 

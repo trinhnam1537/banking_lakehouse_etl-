@@ -1,4 +1,4 @@
-# Ontology FinGraph 1.0.0 (namespace fin:)
+# Ontology FinGraph 1.1.0 (namespace fin:)
 Nguon da len do thi: aml, bank_marketing, berka, corebank, mbd, opensanctions.
 Lop | nhan | cha | nguon co du lieu:
 - fin:Account | Tài khoản / Account | - | aml,berka,corebank
@@ -19,6 +19,7 @@ Lop | nhan | cha | nguon co du lieu:
 - fin:Derivative | Phái sinh / Derivative | fin:InvestmentProduct | (chua co du lieu)
 - fin:District | Quận huyện / District | fin:Location | berka,corebank
 - fin:EAccount | Tài khoản điện tử / e-account | fin:DepositProduct | (chua co du lieu)
+- fin:EligibilityRule | Luật đủ điều kiện / Eligibility rule | - | (chua co du lieu)
 - fin:Fund | Quỹ đầu tư / Fund | fin:InvestmentProduct | (chua co du lieu)
 - fin:GeoCell | Ô địa lý / Geo cell | fin:Location | (chua co du lieu)
 - fin:GoldCard | Thẻ vàng / Gold card | fin:CreditCard | berka,corebank
@@ -44,7 +45,8 @@ Lop | nhan | cha | nguon co du lieu:
 - fin:Person | Cá nhân / Person | fin:Party | bank_marketing,berka,corebank,opensanctions
 - fin:Product | Sản phẩm / Product | - | bank_marketing,berka,corebank,mbd
 - fin:ProductHolding | Việc giữ sản phẩm / Product holding | - | bank_marketing,berka,corebank,mbd
-- fin:Recommendation | Gợi ý sản phẩm / Recommendation | - | berka
+- fin:Reason | Lý do gợi ý / Recommendation reason | - | corebank
+- fin:Recommendation | Gợi ý sản phẩm / Recommendation | - | berka,corebank
 - fin:RecurringPayment | Thanh toán định kỳ / Recurring payment | fin:PaymentService | berka,corebank
 - fin:Region | Vùng / Region | fin:Location | berka,corebank
 - fin:SanctionedEntity | Đối tượng bị cấm vận / Sanctioned entity | fin:Party | opensanctions
@@ -59,10 +61,11 @@ Quan he | nhan | domain -> range | nguon:
 - fin:atBank | mở tại ngân hàng | fin:Account -> fin:Bank | aml,berka,corebank
 - fin:birthYear | năm sinh | fin:Person -> xsd:integer | (chua co du lieu)
 - fin:derivedFrom | lấy từ | - -> fin:Dataset | (chua co du lieu)
-- fin:forCustomer | cho khách | fin:Recommendation -> fin:Customer | berka
+- fin:forCustomer | cho khách | fin:Recommendation -> fin:Customer | berka,corebank
 - fin:frequentlyFollowedBy | thường được mua sau bởi | - -> - | (chua co du lieu)
 - fin:gender | giới tính | fin:Person -> xsd:string | (chua co du lieu)
 - fin:hasHolding | có việc giữ sản phẩm | fin:Customer -> fin:ProductHolding | bank_marketing,berka,corebank,mbd
+- fin:hasReason | có lý do | fin:Recommendation -> fin:Reason | corebank
 - fin:hasTypology | có kiểu hình | fin:LaunderingAttempt -> fin:Typology | aml
 - fin:holdingStatus | trạng thái | fin:ProductHolding -> xsd:string | berka,corebank
 - fin:holdsAccount | là chủ tài khoản | fin:Customer -> fin:Account | berka,corebank
@@ -71,15 +74,18 @@ Quan he | nhan | domain -> range | nguon:
 - fin:isDirectlyOwnedBy | được sở hữu trực tiếp bởi | fin:Party -> fin:Party | opensanctions
 - fin:isHeldBy | thuộc về bên | fin:Account -> fin:Party | aml
 - fin:locatedIn | ở tại | - -> fin:Location | berka,corebank
-- fin:modelVersion | phiên bản model | fin:Recommendation -> xsd:string | berka
+- fin:modelVersion | phiên bản model | fin:Recommendation -> xsd:string | berka,corebank
 - fin:occupation | nghề nghiệp | fin:Person -> xsd:string | bank_marketing
 - fin:ofProduct | thuộc sản phẩm | fin:ProductHolding -> - | bank_marketing,berka,corebank,mbd
 - fin:partOf | thuộc | fin:Location -> fin:Location | berka,corebank
-- fin:recommends | gợi ý sản phẩm | fin:Recommendation -> - | berka
+- fin:reasonText | nội dung lý do | fin:Reason -> xsd:string | corebank
+- fin:reasonType | loại lý do | fin:Reason -> xsd:string | corebank
+- fin:recommends | gợi ý sản phẩm | fin:Recommendation -> - | berka,corebank
 - fin:sameAs | cùng là | fin:Party -> fin:Party | berka,corebank
-- fin:score | điểm | fin:Recommendation -> xsd:double | berka
+- fin:score | điểm | fin:Recommendation -> xsd:double | berka,corebank
 - fin:segment | phân khúc | fin:Customer -> xsd:string | (chua co du lieu)
 - fin:spendsAt | chi tiêu ở nhóm | fin:Customer -> fin:MerchantCategory | (chua co du lieu)
+- fin:supportedBy | dựa trên | fin:Reason -> - | corebank
 - fin:transfersTo | chuyển tiền tới | fin:Account -> fin:Account | aml,berka,corebank
 - fin:validFrom | hiệu lực từ | - -> xsd:date | (chua co du lieu)
 - fin:validTo | hiệu lực đến | - -> xsd:date | (chua co du lieu)

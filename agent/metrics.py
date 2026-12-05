@@ -65,6 +65,12 @@ BERKA_LOAN = ("(SELECT l.loan_id, l.amount, l.duration_months, l.loan_status, l.
 BERKA_CLIENT = ("(SELECT c.client_id, c.gender, x.region, x.district_name FROM " + _cur("silver_berka.client")
                 + " c JOIN " + _cur("silver_berka.district") + " x ON x.district_id = c.district_id) t")
 
+# Gợi ý đang phục vụ (recsys/v2/refresh.py publish; miền corebank, tháng live) + vùng của khách ở cùng tháng chấm
+RECO = ("(SELECT t.client_id, t.product, t.product_label, t.rank, t.p_calibrated, t.expected_value, t.variant, "
+        "t.scored_month, t.model_version, c.region FROM track_a_gold.reco_topk t "
+        "LEFT JOIN track_a_gold.corebank_client_month c ON CAST(c.client_id AS varchar) = t.client_id "
+        "AND CAST(c.month AS varchar) = t.scored_month WHERE t.domain = 'corebank') t")
+
 AML_ATTEMPT = ("(SELECT attempt_id, typology, txn_id FROM " + _cur("silver_aml.laundering_attempt") + ") t")
 
 PAYSIM = ("(SELECT x.txn_type, CAST(f.is_fraud AS integer) AS fraud, CAST(f.is_flagged_fraud AS integer) AS flagged, "
@@ -124,6 +130,16 @@ METRICS: Dict[str, Metric] = {m.name: m for m in [
            {"n_txn": "n_txn", "avg_amt": "round(avg_amt, 2)", "p50_amt": "round(p50_amt, 2)",
             "p90_amt": "round(p90_amt, 2)", "p99_amt": "round(p99_amt, 2)", "as_of": "as_of"},
            {"category": "category"}, {"category": "category"}, order="avg_amt DESC", aggregate=False),
+    Metric("reco_by_product",
+           "Gợi ý sản phẩm ĐANG PHỤC VỤ (hệ gợi ý v2, khách core banking, tháng chấm mới nhất): số khách được gợi ý, "
+           "số gợi ý, xác suất trung bình, tổng giá trị kỳ vọng (giả định). Theo sản phẩm, hạng, vùng, nhóm thử nghiệm. "
+           "Dùng cho 'bao nhiêu khách được gợi ý X', 'vùng nào nhiều gợi ý X nhất'.",
+           ["track_a_gold.reco_topk", "track_a_gold.corebank_client_month"], RECO,
+           {"n_clients": "count(DISTINCT client_id)", "n_recommendations": "count(*)",
+            "avg_p": "round(avg(p_calibrated), 5)", "expected_value_czk": "round(sum(expected_value), 0)"},
+           {"product": "product", "rank": "rank", "region": "region", "variant": "variant",
+            "scored_month": "scored_month", "model_version": "model_version"},
+           {"product": "product", "rank": "rank", "region": "region", "variant": "variant"}, order="n_clients DESC"),
     Metric("card_fraud_rules",
            "Hiệu quả rule gian lận thẻ realtime (backtest trên nhãn chargeback): precision, recall, F1, tỉ lệ cảnh báo "
            "theo rule (AMOUNT_SPIKE, NIGHT_HIGH_RISK, VELOCITY_2H, ANY_RULE, MULTI_RULE_2, MULTI_RULE_3), mức "

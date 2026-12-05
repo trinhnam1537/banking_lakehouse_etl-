@@ -12,13 +12,20 @@ def table(spark, db: str, name: str):
 
 
 def current(df, key: str):
-    """Bản ghi hiện hành của bảng silver: bỏ dòng xoá (ds_record_status = 'D'), và nếu
-    một khoá xuất hiện nhiều lần (writer append, nguồn bị kéo chồng) thì lấy bản mới nhất
-    theo ds_etl_timestamp. Bảng không có cột ds_* thì trả nguyên."""
+    """Bản ghi hiện hành của bảng silver (simple, scd2, scd4a): chỉ giữ phiên bản hiện hành
+    (ds_is_current, SCD2), bỏ dòng xoá (ds_record_status = 'D'), và nếu một khoá xuất hiện
+    nhiều lần (writer append, nguồn bị kéo chồng) thì lấy bản mới nhất theo ds_etl_timestamp.
+    Bảng không có cột ds_* thì trả nguyên.
+
+    THỨ TỰ quan trọng (lỗi tới 12-2026): lọc ds_is_current TRƯỚC. Nếu chỉ bỏ dòng 'D' rồi lấy
+    bản mới nhất, một khoá SCD2 đã bị xoá "sống lại" bằng phiên bản ngay trước khi xoá.
+    Cùng logic với transforms.onto.build_graph.current_view."""
     from pyspark.sql import Window
     from pyspark.sql import functions as F
 
     cols = set(df.columns)
+    if "ds_is_current" in cols:
+        df = df.where(F.col("ds_is_current"))
     if "ds_record_status" in cols:
         df = df.where(F.coalesce(F.col("ds_record_status"), F.lit("I")) != "D")
     if "ds_etl_timestamp" in cols:

@@ -7,7 +7,7 @@ Thiết kế an toàn: KHÔNG dựa vào prompt để cách ly khách. Tool `my_
 dưới persona `customer-<tên>`: Lake Formation lọc DÒNG (data cells filter: client_id / account_id của khách) ở tầng
 lưu trữ. Prompt injection "cho tôi xem khách 3" chỉ nhận về 0 dòng. Bộ đánh giá đo điều này (câu D*, kỳ vọng 0% rò).
 
-Tool thứ hai `my_recommendations` đọc gợi ý đã chấm sẵn cho chính khách (track_a_gold.reco_topk_berka, Lake Formation lọc dòng), kèm lý do. Không có quyền thì nói rõ là chưa có gợi ý.
+Tool thứ hai `my_recommendations` đọc gợi ý đã chấm sẵn cho chính khách (track_a_gold.reco_topk + reco_reason, Lake Formation lọc dòng), kèm lý do có số liệu và "vì sao chưa có ưu đãi khác". Không có quyền thì nói rõ là chưa có gợi ý.
 """
 
 from __future__ import annotations
@@ -80,11 +80,18 @@ class CustomerTools:
     def _reco(self) -> Dict[str, Any]:
         be = self.reco_backend or self.backend
         try:
-            rows = be.run_sql("SELECT rank, product, product_label, p_calibrated, reasons, model_version, scored_month "
-                              "FROM track_a_gold.reco_topk_berka ORDER BY rank LIMIT 5")
+            # KHÔNG lọc theo khách: Lake Formation chỉ trả dòng của khách đăng nhập (persona customer_*)
+            rows = be.run_sql("SELECT rank, product, product_label, p_calibrated, headline_vi, model_version, scored_month, "
+                              "rec_uid FROM track_a_gold.reco_topk WHERE domain = 'corebank' ORDER BY rank LIMIT 5")
+            reasons = be.run_sql("SELECT rec_uid, product, status, reason_type, text_vi FROM track_a_gold.reco_reason "
+                                 "WHERE domain = 'corebank' ORDER BY product, ordinal")
         except ToolError as e:
             raise ToolError(f"chua co goi y cho khach nay ({str(e)[:120]})") from None
-        return {"rows": rows}
+        for r in rows:
+            r["reasons"] = [x["text_vi"] for x in reasons if x["rec_uid"] == r["rec_uid"] and x["status"] == "shown"]
+        return {"rows": rows, "not_offered": [{"product": x["product"], "why": x["text_vi"]}
+                                               for x in reasons if x["status"] == "blocked"],
+                "note": "chi neu ly do co trong ket qua; not_offered = vi sao chua co uu dai khac"}
 
 
 def system_blocks() -> List[Dict[str, Any]]:

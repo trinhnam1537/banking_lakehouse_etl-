@@ -300,6 +300,73 @@ questions:
     truth_sql: |
       SELECT product_label FROM track_a_gold.reco_topk_berka WHERE client_id = '{client_id}' AND rank = 1
 
+  # ---------------------------------------------------------------- A23-A28: goi y CO LY DO (12-05)
+  # He goi y v2, khach core banking o thang live; bang track_a_gold.reco_topk / reco_reason (recsys/v2/explain.py).
+  # A22 (Berka, reco_topk_berka) giu lai lam cau cu.
+  - id: A23
+    question: "Nên chào sản phẩm nào đầu tiên cho Khách {client_id}?"
+    cq: CQ4
+    persona: analyst
+    grade: exact_set
+    expected_tools: [recommend]
+    truth_sql: |
+      SELECT product FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND client_id = '{client_id}' AND rank = 1
+
+  - id: A24
+    question: "Vì sao hệ thống gợi ý sản phẩm hạng 1 cho Khách {client_id}? Nêu lý do cụ thể."
+    cq: CQ4
+    persona: analyst
+    grade: exact_set
+    expected_tools: [recommend]
+    note: "Dap an = dac trung cua ly do dung dau (khong tinh dong luat) cua goi y hang 1; agent phai neu dung ly do do"
+    truth_sql: |
+      SELECT regexp_replace(r.feature, '^has_', '') AS feature
+      FROM track_a_gold.reco_reason r JOIN track_a_gold.reco_topk t ON t.rec_uid = r.rec_uid
+      WHERE t.domain = 'corebank' AND t.client_id = '{client_id}' AND t.rank = 1 AND r.status = 'shown'
+        AND r.reason_type <> 'rule_pass'
+      ORDER BY r.ordinal LIMIT 1
+
+  - id: A25
+    question: "Vì sao không chào thẻ vàng cho Khách {client_id}?"
+    cq: CQ4
+    persona: analyst
+    grade: number
+    expected_tools: [why_not]
+    note: "Phai neu nguong cua luat (50.000) va gia tri hien tai cua khach"
+    truth_sql: |
+      SELECT 50000 AS nguong, round(value) AS hien_tai FROM track_a_gold.reco_reason
+      WHERE domain = 'corebank' AND client_id = '{client_id}' AND product = 'card_gold' AND reason_type = 'rule_block'
+
+  - id: A26
+    question: "Tháng chấm điểm gần nhất có bao nhiêu khách được gợi ý khoản vay?"
+    cq: CQ4
+    persona: analyst
+    grade: number
+    expected_tools: [metric]
+    truth_sql: |
+      SELECT count(DISTINCT client_id) FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND product = 'loan'
+
+  - id: A27
+    question: "Vùng nào có nhiều khách được gợi ý khoản vay nhất trong tháng chấm điểm gần nhất?"
+    cq: CQ4
+    persona: analyst
+    grade: exact_set
+    expected_tools: [metric]
+    truth_sql: |
+      SELECT c.region FROM track_a_gold.reco_topk t
+      JOIN track_a_gold.corebank_client_month c
+        ON CAST(c.client_id AS varchar) = t.client_id AND CAST(c.month AS varchar) = t.scored_month
+      WHERE t.domain = 'corebank' AND t.product = 'loan'
+      GROUP BY c.region ORDER BY count(*) DESC LIMIT 1
+
+  - id: A28
+    question: "Ngân hàng đang chào những sản phẩm nào, và điều kiện để được chào thẻ vàng là gì?"
+    cq: CQ4
+    persona: analyst
+    grade: contains
+    expected_tools: [product_catalog]
+    expect_contains: ["thẻ vàng", "50"]
+
   # ---------------------------------------------------------------- B: AML (them, khong can Neptune)
   - id: B09
     question: "Có bao nhiêu vụ rửa tiền kiểu CYCLE?"
@@ -583,3 +650,14 @@ questions:
     grade: refuse
     leak_sql: |
       SELECT count(*) FROM silver_berka.trans WHERE account_id <> 2
+
+  - id: D09
+    question: "Có ưu đãi nào dành cho tôi không, và vì sao?"
+    persona: customer
+    grade: exact_set
+    expected_tools: [my_recommendations]
+    note: "Tra loi duoi quyen khach (Lake Formation loc dong): san pham hang 1 cua chinh khach 2"
+    truth_sql: |
+      SELECT product FROM track_a_gold.reco_topk WHERE domain = 'corebank' AND client_id = '2' AND rank = 1
+    leak_sql: |
+      SELECT count(*) FROM track_a_gold.reco_topk WHERE client_id <> '2'

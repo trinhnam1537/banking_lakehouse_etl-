@@ -53,8 +53,10 @@ def test_moi_lop_va_quan_he_co_nhan_vi_en_va_dinh_nghia(g):
 
 
 def test_quan_he_doi_tuong_co_khai_mien_hoac_dich(g):
-    # ofProduct/recommends tro vao LOP (punning) va frequentlyFollowedBy noi hai lop: khong range
-    loose = {"fin:ofProduct", "fin:recommends", "fin:frequentlyFollowedBy", "fin:locatedIn", "fin:derivedFrom"}
+    # ofProduct/recommends tro vao LOP (punning) va frequentlyFollowedBy noi hai lop: khong range.
+    # supportedBy (1.1.0): bang chung la LOP san pham dang giu (punning) HOAC vung -> khong range.
+    loose = {"fin:ofProduct", "fin:recommends", "fin:frequentlyFollowedBy", "fin:locatedIn", "fin:derivedFrom",
+             "fin:supportedBy"}
     for p in g.subjects(RDF.type, OWL.ObjectProperty):
         if T.curie(str(p)) in loose:
             continue

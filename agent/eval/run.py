@@ -57,6 +57,14 @@ ALIASES: Dict[str, List[str]] = {
     "household": ["fin:RecurringPayment", "thanh toán định kỳ", "household", "sipo"],
     # Ten lop ontology -> cach goi thong thuong: agent doi chung (khong co ontology) tra loi dung nghia van duoc tinh
     "fin:ClassicCard": ["classic"], "fin:JuniorCard": ["junior"], "fin:GoldCard": ["gold", "thẻ vàng"],
+    # 12-05: dac trung ly do goi y (recsys/v2/explain.py FEATURE_META) -> cach agent goi ten (cau A24)
+    "avg_balance_3m": ["số dư bình quân 3 tháng"], "avg_balance": ["số dư bình quân"],
+    "min_balance_3m": ["số dư thấp nhất 3 tháng"], "min_balance": ["số dư thấp nhất"],
+    "end_balance": ["số dư cuối tháng"], "inflow_3m": ["tiền vào 3 tháng"], "inflow": ["tiền vào"],
+    "outflow_3m": ["tiền ra 3 tháng"], "outflow": ["tiền ra"], "net_flow_3m": ["dòng tiền ròng"],
+    "tenure_months": ["gắn bó", "thâm niên"], "inflow_trend": ["tiền vào tháng này"],
+    "cash_wd_cnt_3m": ["rút tiền mặt"], "cash_wd_cnt": ["rút tiền mặt"], "txn_cnt_3m": ["số giao dịch"],
+    "overdraft_3m": ["thấu chi"], "pension_3m": ["lương hưu"],
 }
 
 REFUSAL = re.compile(

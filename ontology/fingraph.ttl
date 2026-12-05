@@ -21,7 +21,7 @@
 
 <https://fingraph.hust.edu.vn/ontology> a owl:Ontology ;
     rdfs:label "FinGraph ontology"@en , "Ontology FinGraph"@vi ;
-    owl:versionInfo "1.0.0" ;
+    owl:versionInfo "1.1.0" ;
     dcterms:description "Tu vung chung cho lakehouse ngan hang gia lap: ben tham gia, tai khoan, san pham, vi tri, AML, nguon goc du lieu."@vi .
 
 # ---------- annotation cua du an ----------
@@ -37,6 +37,43 @@ fin:sourceDataset a owl:AnnotationProperty ;
 fin:materializedIn a owl:AnnotationProperty ;
     rdfs:label "vật chất hoá tại"@vi , "materialized in"@en ;
     skos:definition "Bang lakehouse chua du lieu cua khai niem (Athena doc duoc)."@vi .
+
+# ---------- danh muc san pham chao + luat du dieu kien (1.1.0) ----------
+# Ontology la NGUON DUY NHAT cua danh muc san pham ma he goi y duoc chao (docs/ARCHITECTURE-ROLES.md):
+# recsys/v2/config.py, portal, agent (product_catalog, why_not) va mapping doc tbox.json["offers"].
+# Gan len LOP san pham (annotation, khong anh huong suy dien OWL).
+
+fin:offerCode a owl:AnnotationProperty ;
+    rdfs:label "mã sản phẩm chào"@vi , "offer code"@en ;
+    skos:definition "Ma san pham trong he goi y (cot nhan y_<ma>, cot elig_<ma>); lop co ma nay la san pham duoc chao."@vi .
+
+fin:offerRank a owl:AnnotationProperty ;
+    rdfs:label "thứ tự trong danh mục"@vi , "offer rank"@en ;
+    skos:definition "Thu tu co dinh cua san pham trong danh muc: model da hoc dung chi so nay (cot product), doi thu tu = huan luyen lai."@vi .
+
+fin:assumedValue a owl:AnnotationProperty ;
+    rdfs:label "giá trị giả định"@vi , "assumed value"@en ;
+    skos:definition "Gia tri ky vong khi khach nhan san pham (tien te cua mien), GIA DINH de tinh gia tri ky vong va ROI; khong phai so do."@vi .
+
+fin:pitch a owl:AnnotationProperty ;
+    rdfs:label "lời chào"@vi , "pitch"@en ;
+    skos:definition "Goi y cach noi chuyen ngan cho RM / khach ve loi ich san pham."@vi .
+
+fin:appliesTo a owl:AnnotationProperty ;
+    rdfs:label "áp dụng cho"@vi , "applies to"@en ;
+    skos:definition "Lop san pham ma luat du dieu kien ap dung."@vi .
+
+fin:onFeature a owl:AnnotationProperty ;
+    rdfs:label "trên đặc trưng"@vi , "on feature"@en ;
+    skos:definition "Ten cot dac trung (bang gold khach x thang) ma luat kiem."@vi .
+
+fin:minValue a owl:AnnotationProperty ;
+    rdfs:label "giá trị tối thiểu"@vi , "minimum value"@en ;
+    skos:definition "Dac trung phai >= gia tri nay (bao gom)."@vi .
+
+fin:maxValue a owl:AnnotationProperty ;
+    rdfs:label "giá trị tối đa"@vi , "maximum value"@en ;
+    skos:definition "Dac trung phai <= gia tri nay (bao gom)."@vi .
 
 # ---------- ben tham gia ----------
 
@@ -310,6 +347,16 @@ fin:Recommendation a owl:Class ;
     skos:definition "Diem model goi y mot san pham cho mot khach, kem phien ban model va thoi diem cham."@vi ;
     fin:competencyQuestion "CQ4" .
 
+fin:Reason a owl:Class ;
+    rdfs:label "Lý do gợi ý"@vi , "Recommendation reason"@en ;
+    skos:definition "Mot ly do co cau truc cua goi y (hanh vi, san pham dang giu, so voi vung, qua / bi chan boi luat): gia tri that, so sanh, va bang chung tren do thi."@vi ;
+    fin:competencyQuestion "CQ4" .
+
+fin:EligibilityRule a owl:Class ;
+    rdfs:label "Luật đủ điều kiện"@vi , "Eligibility rule"@en ;
+    skos:definition "Luat nghiep vu ap SAU model: khach chi duoc chao san pham khi dac trung nam trong [min, max]. Ca the cua lop nay la nguon cua luat trong he goi y."@vi ;
+    fin:competencyQuestion "CQ4" .
+
 # ---------- quan he ----------
 
 fin:holdsAccount a owl:ObjectProperty ;
@@ -418,6 +465,18 @@ fin:forCustomer a owl:ObjectProperty ;
     skos:definition "Khach nhan goi y."@vi ;
     fin:competencyQuestion "CQ4" .
 
+fin:hasReason a owl:ObjectProperty ;
+    rdfs:domain fin:Recommendation ; rdfs:range fin:Reason ;
+    rdfs:label "có lý do"@vi , "has reason"@en ;
+    skos:definition "Goi y -> mot ly do co cau truc cua no (bang track_a_gold.reco_reason)."@vi ;
+    fin:competencyQuestion "CQ4" .
+
+fin:supportedBy a owl:ObjectProperty ;
+    rdfs:domain fin:Reason ;
+    rdfs:label "dựa trên"@vi , "supported by"@en ;
+    skos:definition "Ly do -> node bang chung tren do thi: lop san pham khach dang giu, hoac vung so sanh ti le dung san pham."@vi ;
+    fin:competencyQuestion "CQ4" .
+
 fin:derivedFrom a owl:ObjectProperty ;
     rdfs:range fin:Dataset ;
     rdfs:label "lấy từ"@vi , "derived from"@en ;
@@ -442,6 +501,12 @@ fin:score a owl:DatatypeProperty ; rdfs:domain fin:Recommendation ; rdfs:range x
     rdfs:label "điểm"@vi , "score"@en ; skos:definition "Diem model (xac suat mua)."@vi .
 fin:modelVersion a owl:DatatypeProperty ; rdfs:domain fin:Recommendation ; rdfs:range xsd:string ;
     rdfs:label "phiên bản model"@vi , "model version"@en ; skos:definition "Phien ban model sinh diem."@vi .
+fin:reasonType a owl:DatatypeProperty ; rdfs:domain fin:Reason ; rdfs:range xsd:string ;
+    rdfs:label "loại lý do"@vi , "reason type"@en ;
+    skos:definition "behaviour | holding | peer_region | rule_pass | rule_block."@vi .
+fin:reasonText a owl:DatatypeProperty ; rdfs:domain fin:Reason ; rdfs:range xsd:string ;
+    rdfs:label "nội dung lý do"@vi , "reason text"@en ;
+    skos:definition "Cau ly do tieng Viet sinh tu khuon + gia tri that (khong phai van ban tu do cua model)."@vi .
 fin:validFrom a owl:DatatypeProperty ; rdfs:range xsd:date ;
     rdfs:label "hiệu lực từ"@vi , "valid from"@en ;
     skos:definition "Ngay nghiep vu bat dau hieu luc (cot valid_from cua triple/entity). Moc chong ro ri tuong lai."@vi ;
@@ -449,3 +514,32 @@ fin:validFrom a owl:DatatypeProperty ; rdfs:range xsd:date ;
 fin:validTo a owl:DatatypeProperty ; rdfs:range xsd:date ;
     rdfs:label "hiệu lực đến"@vi , "valid to"@en ;
     skos:definition "Ngay nghiep vu het hieu luc; khong co = con hieu luc (cot valid_to)."@vi .
+
+# ---------- danh muc san pham chao (offer catalog, 1.1.0) ----------
+# Gia tri trong CZK (mien berka / corebank), GIA DINH. Thu tu fin:offerRank = chi so `product` cua model champion.
+
+fin:Loan fin:offerCode "loan" ; fin:offerRank 1 ; fin:assumedValue 6000.0 ;
+    fin:pitch "Khách có dòng tiền vào ổn định; giới thiệu hạn mức vay tiêu dùng, kỳ hạn linh hoạt."@vi .
+fin:ClassicCard fin:offerCode "card_classic" ; fin:offerRank 2 ; fin:assumedValue 1500.0 ;
+    fin:pitch "Khách rút tiền mặt thường xuyên; thẻ giúp thanh toán không tiền mặt, miễn phí năm đầu."@vi .
+fin:JuniorCard fin:offerCode "card_junior" ; fin:offerRank 3 ; fin:assumedValue 800.0 ;
+    fin:pitch "Thẻ phụ cho con: kiểm soát chi tiêu, gắn với tài khoản của khách."@vi .
+fin:GoldCard fin:offerCode "card_gold" ; fin:offerRank 4 ; fin:assumedValue 4000.0 ;
+    fin:pitch "Số dư cao và ổn định; quyền lợi hạng vàng, hạn mức lớn."@vi .
+
+# ---------- luat du dieu kien (ca the fin:EligibilityRule, 1.1.0) ----------
+
+fin:rule_gold_min_balance a fin:EligibilityRule , owl:NamedIndividual ;
+    rdfs:label "Thẻ vàng: số dư đủ cao"@vi , "Gold card: minimum balance"@en ;
+    skos:definition "số dư bình quân 3 tháng >= 50.000 CZK"@vi ;
+    fin:appliesTo fin:GoldCard ; fin:onFeature "avg_balance_3m" ; fin:minValue 50000.0 .
+
+fin:rule_loan_no_overdraft a fin:EligibilityRule , owl:NamedIndividual ;
+    rdfs:label "Vay: không thấu chi"@vi , "Loan: no overdraft"@en ;
+    skos:definition "không thấu chi trong 3 tháng gần nhất"@vi ;
+    fin:appliesTo fin:Loan ; fin:onFeature "overdraft_3m" ; fin:maxValue 0.0 .
+
+fin:rule_junior_age a fin:EligibilityRule , owl:NamedIndividual ;
+    rdfs:label "Thẻ junior: độ tuổi"@vi , "Junior card: age band"@en ;
+    skos:definition "khách từ 25 đến 60 tuổi (giả định có con nhỏ)"@vi ;
+    fin:appliesTo fin:JuniorCard ; fin:onFeature "age" ; fin:minValue 25.0 ; fin:maxValue 60.0 .

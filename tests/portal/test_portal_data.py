@@ -15,8 +15,12 @@ def test_sql_builders_reject_injection():
 
 def test_sql_builders_use_int_and_expected_tables():
     s = D.sql_client_latest(" 42 ")
-    assert "client_id = 42" in s and "track_a_gold.berka_client_month" in s
-    assert "natural_key = 'client_id=42'" in D.sql_customer_uid(42)
+    # trang 360 dùng cùng miền với bộ gợi ý (corebank, tháng live): hồ sơ và gợi ý không lệch thời điểm
+    assert "client_id = 42" in s and "track_a_gold.corebank_client_month" in s
+    assert "natural_key = 'client_id=42'" in D.sql_customer_uid(42) and "'corebank'" in D.sql_customer_uid(42)
+    for q in (D.sql_reco_client(42), D.sql_reco_reasons(42), D.SQL_MY_RECO, D.SQL_MY_REASONS,
+              D.sql_campaign("loan", 10), D.sql_campaign_size("loan")):
+        assert "domain = 'corebank'" in q
 
 
 def test_segment_rates_escapes_region_and_uses_train_only():
@@ -103,7 +107,7 @@ def test_sql_goi_y_chan_injection_va_chi_san_pham_hop_le():
     assert "LIMIT 5000" in D.sql_campaign("card_gold", 99999)
     with pytest.raises(ValueError):
         D.sql_campaign("loan' --", 10)
-    assert "WHERE" not in D.SQL_MY_RECO          # khách: Lake Formation lọc dòng, portal không tự lọc
+    assert "client_id =" not in D.SQL_MY_RECO and "client_id =" not in D.SQL_MY_REASONS   # LF lọc dòng, portal không
     assert "client_id" in D.SQL_MY_RECO          # sự kiện online ghi mã khách thật (không phải hằng số "me")
 
 

@@ -508,8 +508,103 @@ Chi phí Athena khi publish dưới 0,01 USD (bảng vài trăm KB). Không cầ
 .\.venv\Scripts\python.exe -m recsys.v2.run all --domain berka     # huấn luyện + offline + chấm điểm (~30 s)
 .\.venv\Scripts\python.exe -m recsys.v2.run online --domain berka  # online mô phỏng Berka (~15 s)
 .\.venv\Scripts\python.exe -m recsys.v2.run publish --domain berka # ghi track_a_gold.reco_topk_berka, reco_score_berka
+.\.venv\Scripts\python.exe -m recsys.v2.refresh                   # corebank tháng live: chấm + publish + trôi (mục 12)
+.\.venv\Scripts\python.exe -m recsys.v2.explain_eval              # chất lượng lý do (mục 12.3)
 .\.venv\Scripts\python.exe -m recsys.v2.ablation                # O10: có / không đặc trưng đồ thị (~4 phút)
 .\.venv\Scripts\python.exe -m recsys.v2.pilot build --participants 8   # pilot người dùng (RECSYS-PILOT.md)
 .\.venv\Scripts\python.exe -m pytest tests/recsys tests/portal -q  # không cần AWS
 ..\portal-venv\Scripts\streamlit.exe run apps\portal\app.py         # portal
 ```
+
+---
+
+## 12. Bản 12-2026: next-best-offer có giải thích, khách core banking ở tháng live
+
+**Vì sao làm lại.** Bản 11-2026 mạnh về đánh giá nhưng sơ sài ở phần người dùng nhìn thấy:
+- chỉ chấm Berka cố định tháng 1998-09;
+- lý do chỉ là tên đặc trưng SHAP ("số dư bình quân 3 tháng; tiền ra 3 tháng"), không có giá trị, có lúc hiện cả "giới tính", "độ tuổi";
+- lời chào giống nhau cho mọi khách;
+- portal có ba bộ gợi ý khác nhau;
+- danh mục sản phẩm lặp ở 5 nơi;
+- node gợi ý trên KG không ai đọc.
+
+Ranh giới bốn lớp sau khi làm lại: [ARCHITECTURE-ROLES.md](ARCHITECTURE-ROLES.md).
+
+### 12.1 Luồng
+
+```
+silver_corebank (Berka dời +24 năm + simulator từ 2023-01)
+  │ Glue gold.corebank_uc2            -> track_a_gold.corebank_client_month (tới tháng LIVE), corebank_product_event
+  │ Glue pretrain.uc2_next_product_corebank -> nhãn cắt ở LABEL_END 2022-12 (simulator không tạo vay / thẻ mới)
+  ▼
+recsys.v2  train / evaluate trên lịch sử (train < 2021-07 <= valid < 2022-01 <= test <= 2022-09)
+           score tháng live (serving_frame, mã vùng cố định từ model card)
+           explain: lý do có cấu trúc + "vì sao không" (explain.py)
+  ▼  publish (persona analyst; bảng chung, DELETE theo domain)
+track_a_gold.reco_topk / reco_reason / reco_score   <- Lake Formation: khách chỉ đọc dòng của mình ở reco_topk / reco_reason
+  ├─► portal (RM, Khách 360, Chiến dịch, "Ưu đãi cho bạn")      một bộ gợi ý duy nhất
+  ├─► agent (recommend, why_not, product_catalog, metric reco_by_product; agent khách my_recommendations)
+  └─► KG (corebank.yml): fin:Recommendation -hasReason-> fin:Reason -supportedBy-> lớp sản phẩm đang giữ (cùng uid)
+
+Một lệnh: python -m recsys.v2.refresh [--gold] [--retrain]   (chấm + publish + báo cáo trôi)
+```
+
+### 12.2 Lý do gợi ý (`recsys/v2/explain.py`)
+
+| Loại | Ví dụ thật (khách corebank, tháng 2023-01) | Nguồn |
+|---|---|---|
+| Hành vi | "Số dư bình quân 3 tháng 42.022 CZK, cao hơn 55% khách; người từng dùng thẻ classic có trung vị 52.315 CZK" | SHAP chọn đặc trưng (≥ 10% tổng SHAP dương); giá trị thật; phân vị trong tháng chấm; trung vị người mua (`adopter_profile.json`) |
+| Đang giữ | "Đang dùng thanh toán định kỳ" (agent thêm: "từ 05/08/2017" + triple_id cạnh `hasHolding`) | KG |
+| So với vùng | "Khách cùng vùng central Bohemia dùng thẻ vàng nhiều gấp 1,5 lần mức chung" | tháng chấm; vùng trên KG |
+| Đủ điều kiện | "Đủ điều kiện: không thấu chi trong 3 tháng gần nhất" | luật trong ontology |
+| Vì sao không | "Chưa đủ điều kiện thẻ vàng: cần số dư bình quân 3 tháng ≥ 50.000 CZK (hiện 41.051 CZK)"; "Khách đã có khoản vay"; xác suất dưới ngưỡng; xếp sau | chính sách phục vụ + luật ontology |
+
+Nguyên tắc (có test):
+- **Không nêu đặc trưng nhạy cảm làm lý do.** Giới tính, tuổi, vùng, tháng trong năm, đặc trưng quận không bao giờ là lý do, kể cả khi SHAP lớn hoặc khi luật đặt trên tuổi. Luật tuổi của thẻ junior vẫn được áp, nhưng không được nêu.
+- **Trung thực với mô hình.** Lý do hành vi có SHAP dương cho đúng sản phẩm, và con số hiển thị bằng giá trị trong dòng đặc trưng.
+- **uid tất định trùng KG.** Cùng `ids.make_uid` với cùng khoá tự nhiên (test Spark so khớp).
+
+### 12.3 Kết quả (05-12-2026)
+
+**Offline, corebank** (test 2022-01..09; `reports/corebank/offline.md`, mô hình `v2-20261205-1600`):
+
+| Mô hình | Hit@1 | MAP@3 |
+|---|---:|---:|
+| v2 (champion, xếp theo điểm thô) | 0,804 | 0,894 |
+| popularity | 0,351 | 0,618 |
+| Ngẫu nhiên trong sản phẩm đủ điều kiện | 0,266 | 0,482 |
+
+Kết quả gần Berka (0,885), đúng như kỳ vọng vì cùng dữ liệu gốc dời thời gian. Đây là kiểm tra nhất quán, không phải bằng chứng mới. PSI điểm train → test < 0,08.
+
+**Chất lượng lý do** (`reports/corebank/explain_eval.md`, tháng live 2023-01, 4.534 khách, 4.168 gợi ý):
+
+| Chỉ số | Kết quả |
+|---|---:|
+| Gợi ý có ≥ 1 / ≥ 2 lý do (không tính dòng luật) | 99,6% / 91,0% |
+| Khách có đủ "vì sao không" cho mọi sản phẩm không được chào | 100% |
+| Lý do hành vi đúng chiều SHAP / đúng giá trị | 100% / 100% |
+| Lý do dùng đặc trưng nhạy cảm | 0 |
+| Tỉ trọng SHAP của đặc trưng nhạy cảm / bối cảnh (gợi ý hạng 1) | 30,8% (báo cáo, không giấu) |
+| Thử xoá: xác suất giảm khi xoá đặc trưng lý do / khi xoá ngẫu nhiên | 0,0205 / 0,0007; lý do > ngẫu nhiên ở 90,3% gợi ý |
+| Ổn định 2022-12 → 2023-01: giữ nguyên sản phẩm hạng 1; Jaccard tập lý do | 72,1%; 0,76 |
+
+Bộ đánh giá đã bắt hai lỗi trước khi phát hành, và cả hai đã được sửa:
+- 309 dòng "đủ điều kiện: 25–60 tuổi" nêu tuổi làm lý do;
+- 1,1% khách thiếu "vì sao không" cho sản phẩm đủ điều kiện nhưng xếp sau (thêm loại `lower_rank`).
+
+Trước khi có ngưỡng SHAP, 50% "lý do số 1" trên dữ liệu thử là đặc trưng nhiễu.
+
+**Trôi lịch sử → tháng live** (`reports/corebank/drift.md`):
+- PSI điểm: vay 0,43 (trôi), thẻ classic 0,22, junior 0,04, thẻ vàng 0,07.
+- Đặc trưng: số lần rút tiền mặt 1,88 và thâm niên 0,52 (simulator sinh hành vi khác lịch sử); số dư bình quân 3 tháng 0,07 (ổn định).
+- Tháng live không có nhãn, nên không đo được độ chính xác ở đó.
+
+### 12.4 Hạn chế
+
+1. **Tháng live không có nhãn mua.** Simulator chỉ sinh giao dịch và khách mới. Độ chính xác chỉ đo trên lịch sử; tháng live chỉ đo trôi.
+2. **`has_<sản phẩm>` nghĩa là "đã từng giữ".** Ví dụ khoản vay đã tất toán từ 1996 vẫn tính, nên "khách đã có khoản vay" có thể là khoản vay cũ.
+3. **Lý do so với vùng chưa nối cạnh `supportedBy` tới node vùng**, vì bảng lý do chưa có cột tên vùng. Bằng chứng đang giữ thì đã nối.
+4. **Phần "vì sao không" chỉ ở gold, không lên KG** (KG chỉ chép lý do được hiện).
+5. **Giá trị sản phẩm và chi phí liên hệ là giả định** (annotation `fin:assumedValue` trong ontology).
+6. **Câu chữ còn vụng ở luật trên cờ:** "không thấu chi trong 3 tháng gần nhất (hiện không)". Cần bỏ phần "(hiện …)" khi đặc
+   trưng là cờ 0/1, rồi publish lại và dựng lại KG cùng lúc để `fin:reasonText` khớp.

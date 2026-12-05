@@ -386,6 +386,18 @@
   },
   {
    "children": [],
+   "definition": "Luat nghiep vu ap SAU model: khach chi duoc chao san pham khi dac trung nam trong [min, max]. Ca the cua lop nay la nguon cua luat trong he goi y.",
+   "graph_sources": [],
+   "iri": "fin:EligibilityRule",
+   "label_en": "Eligibility rule",
+   "label_vi": "Luật đủ điều kiện",
+   "materialized_in": [],
+   "notations": [],
+   "parents": [],
+   "silver_tables": []
+  },
+  {
+   "children": [],
    "definition": "Chung chi quy.",
    "graph_sources": [],
    "iri": "fin:Fund",
@@ -910,9 +922,26 @@
   },
   {
    "children": [],
+   "definition": "Mot ly do co cau truc cua goi y (hanh vi, san pham dang giu, so voi vung, qua / bi chan boi luat): gia tri that, so sanh, va bang chung tren do thi.",
+   "graph_sources": [
+    "corebank"
+   ],
+   "iri": "fin:Reason",
+   "label_en": "Recommendation reason",
+   "label_vi": "Lý do gợi ý",
+   "materialized_in": [],
+   "notations": [],
+   "parents": [],
+   "silver_tables": [
+    "track_a_gold.reco_reason"
+   ]
+  },
+  {
+   "children": [],
    "definition": "Diem model goi y mot san pham cho mot khach, kem phien ban model va thoi diem cham.",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:Recommendation",
    "label_en": "Recommendation",
@@ -921,6 +950,7 @@
    "notations": [],
    "parents": [],
    "silver_tables": [
+    "track_a_gold.reco_topk",
     "track_a_gold.reco_topk_berka"
    ]
   },
@@ -1090,7 +1120,7 @@
    "silver_tables": []
   }
  ],
- "ontology_version": "1.0.0",
+ "ontology_version": "1.1.0",
  "properties": [
   {
    "definition": "So tien goc cua san pham / canh.",
@@ -1143,7 +1173,8 @@
    "definition": "Khach nhan goi y.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:forCustomer",
    "kind": "object",
@@ -1184,6 +1215,18 @@
    "kind": "object",
    "label_vi": "có việc giữ sản phẩm",
    "range": "fin:ProductHolding",
+   "transitive": false
+  },
+  {
+   "definition": "Goi y -> mot ly do co cau truc cua no (bang track_a_gold.reco_reason).",
+   "domain": "fin:Recommendation",
+   "graph_sources": [
+    "corebank"
+   ],
+   "iri": "fin:hasReason",
+   "kind": "object",
+   "label_vi": "có lý do",
+   "range": "fin:Reason",
    "transitive": false
   },
   {
@@ -1290,7 +1333,8 @@
    "definition": "Phien ban model sinh diem.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:modelVersion",
    "kind": "datatype",
@@ -1339,10 +1383,35 @@
    "transitive": true
   },
   {
+   "definition": "Cau ly do tieng Viet sinh tu khuon + gia tri that (khong phai van ban tu do cua model).",
+   "domain": "fin:Reason",
+   "graph_sources": [
+    "corebank"
+   ],
+   "iri": "fin:reasonText",
+   "kind": "datatype",
+   "label_vi": "nội dung lý do",
+   "range": "xsd:string",
+   "transitive": false
+  },
+  {
+   "definition": "behaviour | holding | peer_region | rule_pass | rule_block.",
+   "domain": "fin:Reason",
+   "graph_sources": [
+    "corebank"
+   ],
+   "iri": "fin:reasonType",
+   "kind": "datatype",
+   "label_vi": "loại lý do",
+   "range": "xsd:string",
+   "transitive": false
+  },
+  {
    "definition": "Lop san pham duoc goi y.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:recommends",
    "kind": "object",
@@ -1367,7 +1436,8 @@
    "definition": "Diem model (xac suat mua).",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:score",
    "kind": "datatype",
@@ -1393,6 +1463,18 @@
    "kind": "object",
    "label_vi": "chi tiêu ở nhóm",
    "range": "fin:MerchantCategory",
+   "transitive": false
+  },
+  {
+   "definition": "Ly do -> node bang chung tren do thi: lop san pham khach dang giu, hoac vung so sanh ti le dung san pham.",
+   "domain": "fin:Reason",
+   "graph_sources": [
+    "corebank"
+   ],
+   "iri": "fin:supportedBy",
+   "kind": "object",
+   "label_vi": "dựa trên",
+   "range": "",
    "transitive": false
   },
   {

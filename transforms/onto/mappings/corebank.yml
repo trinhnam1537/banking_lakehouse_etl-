@@ -88,6 +88,36 @@ entities:
     attributes:
       external: "'true'"
 
+  # Goi y + ly do co cau truc cua he goi y (docs/ARCHITECTURE-ROLES.md): ban CHEP kiem toan cua bang phuc vu
+  # track_a_gold.reco_topk / reco_reason (python -m recsys.v2.refresh). Khoa tu nhien TRUNG recsys/v2/explain.py
+  # (REC_KEY) nen uid tren do thi = rec_uid / reason_uid o gold: agent trich mot id, doc tu dau cung duoc.
+  - id: recommendation
+    class: fin:Recommendation
+    from: track_a_gold.reco_topk
+    where: "domain = 'corebank'"
+    key: [client_id, product, scored_month, model_version]
+    label: "concat('Gợi ý ', product_label, ' cho Khách ', client_id)"
+    valid_from: scored_month
+    attributes:
+      rank: rank
+      variant: variant
+      expected_value: expected_value
+      headline: headline_vi
+
+  # Chi ly do DUOC HIEN (status = shown); "vi sao khong" (blocked) o lai gold reco_reason cho tool why_not
+  - id: reason
+    class: fin:Reason
+    from: track_a_gold.reco_reason
+    where: "domain = 'corebank' AND status = 'shown'"
+    key: [client_id, product, scored_month, model_version, ordinal]
+    label: "concat('Lý do ', reason_type, ': ', text_vi)"
+    valid_from: scored_month
+    attributes:
+      feature: feature
+      value: value
+      population_pct: population_pct
+      adopter_median: adopter_median
+
 edges:
   - id: region_in_country
     predicate: fin:partOf
@@ -195,6 +225,79 @@ edges:
     valid_from: month
     valid_to: "last_day(month)"
     source_key: "concat('account_id=', account_id, '|cp=', counterparty_bank, '-', counterparty_account, '|month=', month)"
+
+  # ---- goi y + ly do (khop recsys/v2/explain.py) ----
+  - id: recommendation_for_customer
+    predicate: fin:forCustomer
+    from: track_a_gold.reco_topk
+    where: "domain = 'corebank'"
+    subject: {entity: recommendation, key: [client_id, product, scored_month, model_version]}
+    object: {entity: customer, key: [client_id]}
+    valid_from: scored_month
+    source_key: "concat('client_id=', client_id, '|product=', product, '|month=', scored_month, '|model=', model_version)"
+    expect_rows: "SELECT count(*) FROM {track_a_gold.reco_topk} WHERE domain = 'corebank'"
+
+  - id: recommendation_product
+    predicate: fin:recommends
+    from: track_a_gold.reco_topk
+    where: "domain = 'corebank'"
+    subject: {entity: recommendation, key: [client_id, product, scored_month, model_version]}
+    object: {product: "CASE WHEN product = 'loan' THEN 'loan' ELSE concat('card_type=', regexp_replace(product, '^card_', '')) END"}
+    valid_from: scored_month
+    source_key: "concat('client_id=', client_id, '|product=', product, '|month=', scored_month, '|model=', model_version)"
+    expect_rows: "SELECT count(*) FROM {track_a_gold.reco_topk} WHERE domain = 'corebank'"
+
+  - id: recommendation_score
+    predicate: fin:score
+    from: track_a_gold.reco_topk
+    where: "domain = 'corebank'"
+    subject: {entity: recommendation, key: [client_id, product, scored_month, model_version]}
+    object_literal: {expr: "p_calibrated", datatype: "xsd:double"}
+    valid_from: scored_month
+
+  - id: recommendation_model_version
+    predicate: fin:modelVersion
+    from: track_a_gold.reco_topk
+    where: "domain = 'corebank'"
+    subject: {entity: recommendation, key: [client_id, product, scored_month, model_version]}
+    object_literal: {expr: "model_version", datatype: "xsd:string"}
+    valid_from: scored_month
+
+  - id: recommendation_has_reason
+    predicate: fin:hasReason
+    from: track_a_gold.reco_reason
+    where: "domain = 'corebank' AND status = 'shown'"
+    subject: {entity: recommendation, key: [client_id, product, scored_month, model_version]}
+    object: {entity: reason, key: [client_id, product, scored_month, model_version, ordinal]}
+    valid_from: scored_month
+    source_key: "concat('client_id=', client_id, '|product=', product, '|month=', scored_month, '|model=', model_version, '|ordinal=', CAST(ordinal AS string))"
+    expect_rows: "SELECT count(*) FROM {track_a_gold.reco_reason} WHERE domain = 'corebank' AND status = 'shown'"
+
+  - id: reason_type
+    predicate: fin:reasonType
+    from: track_a_gold.reco_reason
+    where: "domain = 'corebank' AND status = 'shown'"
+    subject: {entity: reason, key: [client_id, product, scored_month, model_version, ordinal]}
+    object_literal: {expr: "reason_type", datatype: "xsd:string"}
+    valid_from: scored_month
+
+  - id: reason_text
+    predicate: fin:reasonText
+    from: track_a_gold.reco_reason
+    where: "domain = 'corebank' AND status = 'shown'"
+    subject: {entity: reason, key: [client_id, product, scored_month, model_version, ordinal]}
+    object_literal: {expr: "text_vi", datatype: "xsd:string"}
+    valid_from: scored_month
+
+  # Ly do "dang giu san pham": bang chung = LOP san pham dang giu (has_<ma> -> skos:notation corebank:...)
+  - id: reason_supported_by_holding
+    predicate: fin:supportedBy
+    from: track_a_gold.reco_reason
+    where: "domain = 'corebank' AND status = 'shown' AND evidence_kind = 'held_product'"
+    subject: {entity: reason, key: [client_id, product, scored_month, model_version, ordinal]}
+    object: {product: "CASE feature WHEN 'has_loan' THEN 'loan' WHEN 'has_household' THEN 'k_symbol=SIPO' WHEN 'has_insurance' THEN 'k_symbol=POJISTNE' ELSE concat('card_type=', regexp_replace(feature, '^has_card_', '')) END"}
+    valid_from: scored_month
+    source_key: "concat('client_id=', client_id, '|product=', product, '|month=', scored_month, '|model=', model_version, '|ordinal=', CAST(ordinal AS string))"
 
 holdings:
   # Tai khoan thanh toan: chu tai khoan giu fin:CurrentAccount tu ngay mo (khop Santander ind_cco)

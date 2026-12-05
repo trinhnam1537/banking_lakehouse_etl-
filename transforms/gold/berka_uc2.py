@@ -23,7 +23,8 @@ khi nào. Khoản trừ POJISTNE/SIPO đầu tiên trên sổ giao dịch là m�
 Point-in-time: mọi đặc trưng của tháng m chỉ dùng giao dịch có trans_date <= cuối tháng m.
 Tầng pre-train dựa vào bất biến này để không rò rỉ tương lai vào đặc trưng.
 
-Tham số (--KHOA): SOURCE_DB (silver_berka), GOLD_DB (track_a_gold).
+Tham số (--KHOA): SOURCE_DB (silver_berka), GOLD_DB (track_a_gold), TABLE_PREFIX (berka -> berka_product_event,
+berka_client_month). Corebank (Berka dời +24 năm + simulator) chạy cùng logic: transforms.gold.corebank_uc2.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
 
     src = args.get("SOURCE_DB", "silver_berka")
     gold = args.get("GOLD_DB", "track_a_gold")
+    prefix = args.get("TABLE_PREFIX", "berka")
     month = lambda c: F.trunc(F.col(c), "month")  # noqa: E731
 
     client = current(table(spark, src, "client"), "client_id")
@@ -150,9 +152,9 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
           .drop(*[f"acq_{p}" for p in PRODUCTS], "pension_flag", "overdraft_flag")
           .withColumn("month_end", F.last_day("month")))
 
-    n_ev = write_table(events, gold, "berka_product_event",
-                       comment="UC2: thang dau tien khach so huu tung san pham (Berka)")
-    n_cm = write_table(cm, gold, "berka_client_month", partition_by=None,
-                       comment="UC2: anh chup cuoi thang khach x thang - ho so, hanh vi, san pham dang giu (Berka)")
+    n_ev = write_table(events, gold, f"{prefix}_product_event",
+                       comment=f"UC2: thang dau tien khach so huu tung san pham ({src})")
+    n_cm = write_table(cm, gold, f"{prefix}_client_month", partition_by=None,
+                       comment=f"UC2: anh chup cuoi thang khach x thang - ho so, hanh vi, san pham dang giu ({src})")
     trans.unpersist()
-    return {"berka_product_event": n_ev, "berka_client_month": n_cm}
+    return {f"{prefix}_product_event": n_ev, f"{prefix}_client_month": n_cm}

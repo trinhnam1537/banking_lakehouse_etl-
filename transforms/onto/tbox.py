@@ -92,8 +92,44 @@ def compile_tbox(root: pathlib.Path = REPO) -> Dict[str, Any]:
         concepts.append({"iri": curie(str(ind)), "scheme": "fin:typologyScheme",
                          "notation": one(ind, SKOS.notation), "pref_label": one(ind, SKOS.prefLabel, "en")})
 
+    # Danh muc san pham chao + luat du dieu kien (1.1.0): nguon duy nhat cho he goi y, portal, agent
+    rules_by_class: Dict[str, List[Dict[str, Any]]] = {}
+    for r in sorted(set(g.subjects(RDF.type, fin("EligibilityRule")))):
+        target = one(r, fin("appliesTo"))
+        lo, hi = one(r, fin("minValue")), one(r, fin("maxValue"))
+        rules_by_class.setdefault(curie(target), []).append({
+            "id": curie(str(r)), "feature": one(r, fin("onFeature")),
+            "min": float(lo) if lo != "" else None, "max": float(hi) if hi != "" else None,
+            "text_vi": one(r, SKOS.definition, "vi"), "label_vi": one(r, RDFS.label, "vi")})
+    offers = []
+    for c in sorted(set(g.subjects(fin("offerCode"), None))):
+        iri = curie(str(c))
+        offers.append({"code": one(c, fin("offerCode")), "rank": int(one(c, fin("offerRank"))), "iri": iri,
+                       "label_vi": one(c, RDFS.label, "vi"), "value": float(one(c, fin("assumedValue"))),
+                       "pitch_vi": one(c, fin("pitch"), "vi"), "notations": lit(c, SKOS.notation),
+                       "rules": sorted(rules_by_class.get(iri, []), key=lambda x: x["id"])})
+    offers.sort(key=lambda o: o["rank"])
+
     version = one(URIRef("https://fingraph.hust.edu.vn/ontology"), OWL.versionInfo)
-    return {"version": version, "classes": classes, "properties": props, "concepts": concepts}
+    return {"version": version, "classes": classes, "properties": props, "concepts": concepts, "offers": offers}
+
+
+def offers(tbox: Dict[str, Any] = None) -> List[Dict[str, Any]]:
+    """Danh muc san pham chao theo thu tu fin:offerRank (chi thu vien chuan; Glue / portal / agent dung)."""
+    return list((tbox or load()).get("offers", []))
+
+
+def eligible(rule: Dict[str, Any], value) -> bool:
+    """Mot dong dac trung qua luat min/max khong. Thieu gia tri = khong qua (khong chao khi khong biet)."""
+    if value is None:
+        return False
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return False
+    if v != v:          # NaN
+        return False
+    return (rule.get("min") is None or v >= rule["min"]) and (rule.get("max") is None or v <= rule["max"])
 
 
 def subclass_closure(tbox: Dict[str, Any]) -> List[Dict[str, Any]]:

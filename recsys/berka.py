@@ -29,17 +29,36 @@ NUM = ["n_accounts", "txn_cnt", "inflow", "outflow", "end_balance", "cash_wd_cnt
 HAS = [f"has_{p}" for p in PRODUCTS]
 FEATURES = NUM + HAS + ["is_male", "region_code", "moy"]
 
-SQL = """
+def wide_sql(table: str = "track_a_pretrain.uc2_next_product") -> str:
+    """Bảng pre-train dạng dài (khách, tháng, sản phẩm chưa giữ) -> dạng rộng (khách, tháng) với y_<p>, elig_<p>."""
+    return """
 SELECT client_id, CAST(month AS varchar) AS month, split,
 """ + ",\n".join(f"       arbitrary({c}) AS {c}" for c in NUM) + ",\n" + ",\n".join(
-    f"       CAST(arbitrary(has_{p}) AS integer) AS has_{p}" for p in PRODUCTS) + """,
+        f"       CAST(arbitrary(has_{p}) AS integer) AS has_{p}" for p in PRODUCTS) + """,
        CASE WHEN arbitrary(gender) = 'M' THEN 1 ELSE 0 END AS is_male,
        arbitrary(region) AS region, month(month) AS moy,
 """ + ",\n".join(
-    f"       coalesce(max(CASE WHEN product = '{p}' THEN CAST(label AS integer) END), 0) AS y_{p},\n"
-    f"       count_if(product = '{p}') > 0 AS elig_{p}" for p in PRODUCTS) + """
-FROM track_a_pretrain.uc2_next_product
+        f"       coalesce(max(CASE WHEN product = '{p}' THEN CAST(label AS integer) END), 0) AS y_{p},\n"
+        f"       count_if(product = '{p}') > 0 AS elig_{p}" for p in PRODUCTS) + f"""
+FROM {table}
 GROUP BY client_id, month, split
+"""
+
+
+SQL = wide_sql()
+
+
+def serving_sql(gold_table: str = "track_a_gold.corebank_client_month", min_tenure: int = 0, month: str = "") -> str:
+    """Khung PHỤC VỤ: ảnh chụp tháng mới nhất (tháng live) từ gold, không qua pre-train (pre-train bỏ 3 tháng cuối vì
+    chưa biết nhãn). elig_<p> = chưa giữ p; y_<p> = 0 (không có nhãn, chỉ chấm điểm)."""
+    return """
+SELECT client_id, CAST(month AS varchar) AS month, 'serve' AS split,
+""" + ",\n".join(f"       {c}" for c in NUM) + ",\n" + ",\n".join(
+        f"       CAST(has_{p} AS integer) AS has_{p}" for p in PRODUCTS) + """,
+       CASE WHEN gender = 'M' THEN 1 ELSE 0 END AS is_male, region, month(month) AS moy,
+""" + ",\n".join(f"       0 AS y_{p}, NOT has_{p} AS elig_{p}" for p in PRODUCTS) + f"""
+FROM {gold_table}
+WHERE month = {f"DATE '{month}'" if month else f"(SELECT max(month) FROM {gold_table})"} AND tenure_months >= {int(min_tenure)}
 """
 
 
