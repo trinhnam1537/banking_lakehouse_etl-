@@ -49,15 +49,17 @@ def test_moi_mapping_hop_le_voi_tbox(tb):
 
 
 def test_berka_va_corebank_cung_cau_truc():
-    """corebank.yml sao từ berka.yml: cùng tập mục, cùng định nghĩa sản phẩm. Riêng Berka có thêm node gợi ý
-    (O10, `recommendation*`): hệ gợi ý v2 chỉ phục vụ miền Berka."""
+    """corebank.yml sao từ berka.yml: cùng tập mục, cùng định nghĩa sản phẩm. Gợi ý / lý do (`recommendation*`,
+    `reason*`) đọc từ bảng phục vụ riêng của từng miền nên được phép khác nhau."""
     b, c = M.load_all(["berka"])[0], M.load_all(["corebank"])[0]
-    o10 = lambda x: x.startswith("recommendation")  # noqa: E731
-    assert {e for e in b.entities if not o10(e)} == set(c.entities)
-    assert [e.id for e in b.edges if not o10(e.id)] == [e.id for e in c.edges]
+    o10 = lambda x: x.startswith(("recommendation", "reason"))  # noqa: E731
+    assert {e for e in b.entities if not o10(e)} == {e for e in c.entities if not o10(e)}
+    assert [e.id for e in b.edges if not o10(e.id)] == [e.id for e in c.edges if not o10(e.id)]
     assert [(h.id, h.product, h.product_notation) for h in b.holdings] == \
            [(h.id, h.product, h.product_notation) for h in c.holdings]
-    assert all(t.startswith("silver_corebank.") for t in c.tables())
+    # dữ liệu gốc chỉ từ silver_corebank; ngoại lệ duy nhất là hai bảng phục vụ của hệ gợi ý (gold)
+    assert all(t.startswith("silver_corebank.") or t in {"track_a_gold.reco_topk", "track_a_gold.reco_reason"}
+               for t in c.tables())
 
 
 def test_lop_khong_co_trong_tbox_lam_do(tb, raw_berka):

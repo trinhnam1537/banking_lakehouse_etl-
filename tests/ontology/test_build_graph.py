@@ -71,6 +71,20 @@ def silver(spark):
         ("2", "1998-09-01", 2, "loan", "Khoản vay", 0.012, 80.0, "treatment", "v2-test"),
     ], "client_id string, scored_month string, rank int, product string, product_label string, "
        "p_calibrated double, expected_value double, variant string, model_version string")
+    # Bang phuc vu chung (corebank): goi y + ly do co cau truc (recsys/v2/explain.py)
+    _table(spark, "track_a_gold.reco_topk", [
+        ("corebank", "2", "2023-01-01", 1, "card_classic", "Thẻ classic", 0.004, 6.0, "treatment", "v2-test",
+         "Thẻ classic: đang dùng thanh toán định kỳ"),
+    ], "domain string, client_id string, scored_month string, rank int, product string, product_label string, "
+       "p_calibrated double, expected_value double, variant string, model_version string, headline_vi string")
+    _table(spark, "track_a_gold.reco_reason", [
+        ("corebank", "2", "card_classic", "2023-01-01", "v2-test", 1, "shown", "holding", "has_household", 1.0,
+         None, None, "Đang dùng thanh toán định kỳ", "held_product"),
+        ("corebank", "2", "card_gold", "2023-01-01", "v2-test", 103, "blocked", "rule_block", "avg_balance_3m",
+         41051.0, None, None, "Chưa đủ điều kiện thẻ vàng", "rule"),
+    ], "domain string, client_id string, product string, scored_month string, model_version string, ordinal bigint, "
+       "status string, reason_type string, feature string, value double, population_pct double, "
+       "adopter_median double, text_vi string, evidence_kind string")
     # MBD: khach a mua SP1 o thang 1 va 2 (mot holding, purchase_months=2), SP3 o thang 2; khach b khong mua
     _table(spark, "silver_mbd.target_month", [
         ("a" * 64, D(2022, 1, 31), True, False, False, False, 0),
@@ -484,3 +498,26 @@ def test_o10_goi_y_thanh_node_recommendation(graph):
     assert any(p == "fin:score" for p, _ in t)
     recon = {r["mapping_id"]: (r["expected"], r["got"]) for r in report["reconciliation"]}
     assert recon["berka.recommendation_product"] == (2, 2)
+
+
+def test_goi_y_corebank_cung_uid_voi_gold_va_ly_do_co_bang_chung(corebank):
+    """Hợp đồng gold <-> KG (docs/ARCHITECTURE-ROLES.md): uid Spark dựng trên đồ thị = rec_uid / reason_uid mà
+    recsys/v2/explain.py ghi ở gold; lý do "đang giữ" trỏ vào lớp sản phẩm khách giữ; lý do bị chặn không lên đồ thị."""
+    from recsys.v2 import explain as X
+
+    spark = corebank
+    tb = T.load()
+    entity, triple, exp = B.build(spark, M.load_all(["berka", "corebank"]), tb)
+    B.check_invariants(spark, entity, triple, exp, tb)
+    rec = X.rec_uid("corebank", "2", "card_classic", "2023-01-01", "v2-test")
+    rsn = X.reason_uid("corebank", "2", "card_classic", "2023-01-01", "v2-test", 1)
+    uids = {r.uid: r.class_iri for r in entity.where("class_iri IN ('fin:Recommendation', 'fin:Reason') "
+                                                      "AND source_system = 'corebank'").collect()}
+    assert uids == {rec: "fin:Recommendation", rsn: "fin:Reason"}          # blocked (ordinal 103) không lên đồ thị
+    t = {(r.subject_uid, r.predicate_iri, r.object_uid or r.object_literal) for r in triple.where(
+        f"subject_uid IN ('{rec}', '{rsn}')").collect()}
+    assert (rec, "fin:hasReason", rsn) in t
+    assert (rec, "fin:forCustomer", X.customer_uid("corebank", "2")) in t
+    assert (rec, "fin:recommends", ids.product_uid("fin:ClassicCard")) in t
+    assert (rsn, "fin:supportedBy", ids.product_uid("fin:RecurringPayment")) in t
+    assert (rsn, "fin:reasonType", "holding") in t

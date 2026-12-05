@@ -923,20 +923,25 @@
   {
    "children": [],
    "definition": "Mot ly do co cau truc cua goi y (hanh vi, san pham dang giu, so voi vung, qua / bi chan boi luat): gia tri that, so sanh, va bang chung tren do thi.",
-   "graph_sources": [],
+   "graph_sources": [
+    "corebank"
+   ],
    "iri": "fin:Reason",
    "label_en": "Recommendation reason",
    "label_vi": "Lý do gợi ý",
    "materialized_in": [],
    "notations": [],
    "parents": [],
-   "silver_tables": []
+   "silver_tables": [
+    "track_a_gold.reco_reason"
+   ]
   },
   {
    "children": [],
    "definition": "Diem model goi y mot san pham cho mot khach, kem phien ban model va thoi diem cham.",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:Recommendation",
    "label_en": "Recommendation",
@@ -945,6 +950,7 @@
    "notations": [],
    "parents": [],
    "silver_tables": [
+    "track_a_gold.reco_topk",
     "track_a_gold.reco_topk_berka"
    ]
   },
@@ -1167,7 +1173,8 @@
    "definition": "Khach nhan goi y.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:forCustomer",
    "kind": "object",
@@ -1213,7 +1220,9 @@
   {
    "definition": "Goi y -> mot ly do co cau truc cua no (bang track_a_gold.reco_reason).",
    "domain": "fin:Recommendation",
-   "graph_sources": [],
+   "graph_sources": [
+    "corebank"
+   ],
    "iri": "fin:hasReason",
    "kind": "object",
    "label_vi": "có lý do",
@@ -1324,7 +1333,8 @@
    "definition": "Phien ban model sinh diem.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:modelVersion",
    "kind": "datatype",
@@ -1375,7 +1385,9 @@
   {
    "definition": "Cau ly do tieng Viet sinh tu khuon + gia tri that (khong phai van ban tu do cua model).",
    "domain": "fin:Reason",
-   "graph_sources": [],
+   "graph_sources": [
+    "corebank"
+   ],
    "iri": "fin:reasonText",
    "kind": "datatype",
    "label_vi": "nội dung lý do",
@@ -1385,7 +1397,9 @@
   {
    "definition": "behaviour | holding | peer_region | rule_pass | rule_block.",
    "domain": "fin:Reason",
-   "graph_sources": [],
+   "graph_sources": [
+    "corebank"
+   ],
    "iri": "fin:reasonType",
    "kind": "datatype",
    "label_vi": "loại lý do",
@@ -1396,7 +1410,8 @@
    "definition": "Lop san pham duoc goi y.",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:recommends",
    "kind": "object",
@@ -1421,7 +1436,8 @@
    "definition": "Diem model (xac suat mua).",
    "domain": "fin:Recommendation",
    "graph_sources": [
-    "berka"
+    "berka",
+    "corebank"
    ],
    "iri": "fin:score",
    "kind": "datatype",
@@ -1452,7 +1468,9 @@
   {
    "definition": "Ly do -> node bang chung tren do thi: lop san pham khach dang giu, hoac vung so sanh ti le dung san pham.",
    "domain": "fin:Reason",
-   "graph_sources": [],
+   "graph_sources": [
+    "corebank"
+   ],
    "iri": "fin:supportedBy",
    "kind": "object",
    "label_vi": "dựa trên",

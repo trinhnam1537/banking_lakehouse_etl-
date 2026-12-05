@@ -123,8 +123,43 @@ ORDER BY kind, valid_from""".strip()
 
 
 def sql_entity(uid: str) -> str:
-    return f"SELECT uid, class_iri, also_types, label, source_system, source_dataset, attributes, valid_from, valid_to " \
-           f"FROM {DB}.entity WHERE uid = '{_uid(uid)}'"
+    return f"SELECT uid, class_iri, also_types, label, source_system, source_dataset, natural_key, attributes, " \
+           f"valid_from, valid_to FROM {DB}.entity WHERE uid = '{_uid(uid)}'"
+
+
+# ---------------------------------------------------------------- hệ gợi ý (docs/ARCHITECTURE-ROLES.md)
+# Bảng phục vụ CHUNG (recsys/v2/refresh.py publish): gợi ý + lý do có cấu trúc, miền corebank ở tháng live.
+# rec_uid / reason_uid = uid của node fin:Recommendation / fin:Reason trên đồ thị (cùng khoá tự nhiên).
+RECO_DOMAIN = "corebank"
+
+
+def _cid(v: Any) -> str:
+    c = str(v).strip()
+    if not re.fullmatch(r"\d{1,9}", c):
+        raise ToolError("client_id phai la so nguyen (vd 2)")
+    return c
+
+
+def sql_reco(cid: str) -> str:
+    return ("SELECT rank, product, product_label, product_iri, p_calibrated, expected_value, headline_vi, pitch, variant, "
+            "model_version, scored_month, rec_uid, customer_uid, product_uid FROM track_a_gold.reco_topk "
+            f"WHERE domain = '{RECO_DOMAIN}' AND client_id = '{_cid(cid)}' ORDER BY rank")
+
+
+def sql_reco_reasons(cid: str, product: Optional[str] = None) -> str:
+    extra = f" AND product = '{product}'" if product else ""
+    return ("SELECT rec_uid, reason_uid, product, status, reason_type, feature, value, population_pct, adopter_median, "
+            "text_vi, evidence_uid, evidence_kind FROM track_a_gold.reco_reason "
+            f"WHERE domain = '{RECO_DOMAIN}' AND client_id = '{_cid(cid)}'{extra} ORDER BY product, ordinal")
+
+
+def sql_holding_evidence(customer_uid: str, product_uids: List[str]) -> str:
+    """Cạnh hasHolding thật trên đồ thị cho lý do "đang giữ": triple_id + ngày bắt đầu giữ (bằng chứng kiểm chứng được)."""
+    pl = ", ".join(f"'{_uid(u)}'" for u in product_uids)
+    return (f"SELECT h.triple_id, h.valid_from, o.object_uid AS product_uid FROM {DB}.triple h "
+            f"JOIN {DB}.triple o ON o.subject_uid = h.object_uid AND o.predicate_iri = 'fin:ofProduct' "
+            f"WHERE h.subject_uid = '{_uid(customer_uid)}' AND h.predicate_iri = 'fin:hasHolding' "
+            f"AND o.object_uid IN ({pl}) ORDER BY h.valid_from")
 
 
 def sql_neighborhood(uid: str, predicate_iri: Optional[str], direction: str, limit: int) -> str:
@@ -311,11 +346,24 @@ TOOL_SPECS: List[Dict[str, Any]] = [
      "input_schema": _obj({"uid": _NS, "min_confidence": {"type": ["number", "null"]},
                            "limit": {"type": ["integer", "null"]}}, ["uid", "min_confidence", "limit"])},
     {"name": "recommend", "strict": True,
-     "description": "Goi y san pham tiep theo cho MOT khach Berka (he goi y v2, track_a_gold.reco_topk_berka): hang, "
-                    "san pham, xac suat da hieu chinh, ly do (SHAP), goi y cach noi chuyen, nhom thu nghiem, phien ban "
-                    "model. client_id la so (vd Khach 2 -> 2). Trich [metric:<cite_id>]. Khong co dong = khong co goi "
-                    "y phu hop (da giu het, khong qua luat, hoac kha nang qua thap) - noi ro, khong tu doan.",
-     "input_schema": _obj({"client_id": _S}, ["client_id"])},
+     "description": "Goi y san pham tiep theo cho MOT khach (he goi y v2, khach core banking o thang moi nhat): hang, "
+                    "san pham, xac suat da hieu chinh, tieu de, LY DO CO CAU TRUC (gia tri that, so voi khach khac, "
+                    "san pham dang giu kem triple_id tren do thi, luat du dieu kien), loi chao, nhom thu nghiem, phien "
+                    "ban model. Truyen client_id (so, vd Khach 2 -> 2) HOAC uid khach. Trich [uid:<rec_uid>] cho goi y "
+                    "va [uid:<reason_uid>] / [triple:<evidence_triple_id>] cho tung ly do. Chi neu ly do co trong ket "
+                    "qua. Khong co dong = khong co goi y phu hop -> dung why_not de giai thich.",
+     "input_schema": _obj({"client_id": _NS, "uid": _NS}, ["client_id", "uid"])},
+    {"name": "why_not", "strict": True,
+     "description": "Vi sao KHONG chao san pham X cho khach: khach da giu, khong qua luat du dieu kien (kem gia tri "
+                    "hien tai va nguong), dang trong thoi gian cho sau phan hoi, hoac kha nang qua thap. Neu X DA duoc "
+                    "goi y thi tra hang va xac suat. product = ma (loan, card_classic, card_junior, card_gold) hoac IRI "
+                    "(fin:GoldCard). Trich [uid:<reason_uid>].",
+     "input_schema": _obj({"client_id": _S, "product": _S}, ["client_id", "product"])},
+    {"name": "product_catalog", "strict": True,
+     "description": "Danh muc san pham ma he goi y duoc chao (tu ontology: ma, lop, nhan, gia tri gia dinh, loi chao, "
+                    "luat du dieu kien kem nguong). Dung cho cau hoi 'ngan hang chao nhung san pham nao', 'dieu kien "
+                    "the vang la gi'. Trich [metric:<cite_id>].",
+     "input_schema": _obj({}, [])},
     {"name": "metric", "strict": True,
      "description": "THONG KE TONG HOP co dinh nghia san (tang chi so), doc silver/gold duoi quyen persona. Dung cho cau "
                     "hoi dem / ti le / trung binh theo nhom (vd ti le dang ky tien gui theo nghe nghiep, so vu rua tien "
@@ -392,6 +440,61 @@ class Tools:
                 f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
         return out if ok else {**out, "_is_error": True}
 
+    def _client_id(self, a: Dict[str, Any]) -> str:
+        """client_id trực tiếp, hoặc tra từ uid khách (Berka hay corebank: cùng client_id, nối bằng fin:sameAs)."""
+        if a.get("client_id"):
+            return _cid(a["client_id"])
+        if not a.get("uid"):
+            raise ToolError("can client_id hoac uid")
+        ent = self._rows(sql_entity(a["uid"]))
+        nk = str(ent[0].get("natural_key") or "") if ent else ""
+        if not ent or ent[0].get("class_iri") != "fin:Customer" or not nk.startswith("client_id="):
+            raise ToolError("uid khong phai khach hang co client_id")
+        return _cid(nk.split("=", 1)[1])
+
+    def _recommend(self, cid: str) -> Dict[str, Any]:
+        recs = self.backend.run_sql(sql_reco(cid))
+        reasons = self.backend.run_sql(sql_reco_reasons(cid))
+        shown = [r for r in reasons if r.get("status") == "shown"]
+        # bằng chứng "đang giữ" trên đồ thị: triple_id của cạnh hasHolding thật + ngày bắt đầu giữ
+        held = sorted({r["evidence_uid"] for r in shown if r.get("evidence_kind") == "held_product" and r.get("evidence_uid")})
+        ev = {}
+        if recs and held:
+            for h in self._rows(sql_holding_evidence(recs[0]["customer_uid"], held)):
+                ev.setdefault(h["product_uid"], h)
+        for r in shown:
+            h = ev.get(r.get("evidence_uid"))
+            if h:
+                r["evidence_triple_id"], r["held_since"] = h["triple_id"], h["valid_from"]
+        for rec in recs:
+            rec["reasons"] = [{k: v for k, v in r.items() if k not in ("rec_uid", "product", "status")}
+                              for r in shown if r.get("rec_uid") == rec["rec_uid"]]
+        out = {"client_id": cid, "rows": recs, "source_tables": ["track_a_gold.reco_topk", "track_a_gold.reco_reason"],
+               "note": "p_calibrated la xac suat da hieu chinh (0.004 = 0,4%). rec_uid / reason_uid la uid node tren "
+                       "do thi. population_pct = % khach co gia tri THAP hon."}
+        if not recs:
+            out["why_none"] = [r["text_vi"] for r in reasons if r.get("status") == "blocked"]
+        return out
+
+    def _why_not(self, cid: str, product: str) -> Dict[str, Any]:
+        from transforms.onto import tbox as TB
+
+        offers = TB.offers()
+        p = str(product).strip()
+        code = next((o["code"] for o in offers if p in (o["code"], o["iri"]) or p.lower() == o["label_vi"].lower()), None)
+        if code is None:
+            raise ToolError(f"san pham khong co trong danh muc chao: {[o['code'] for o in offers]}")
+        rows = self.backend.run_sql(sql_reco_reasons(cid, code))
+        blocked = [r for r in rows if r.get("status") == "blocked"]
+        if blocked:
+            return {"client_id": cid, "product": code, "recommended": False, "rows": blocked}
+        recs = [r for r in self.backend.run_sql(sql_reco(cid)) if r["product"] == code]
+        if recs:
+            return {"client_id": cid, "product": code, "recommended": True, "rows": recs,
+                    "note": "san pham NAY DANG duoc goi y; dung recommend de xem ly do"}
+        return {"client_id": cid, "product": code, "recommended": False, "rows": [],
+                "note": "khong co du lieu cham diem cho khach nay (khach moi hoac ngoai thang cham)"}
+
     def _dispatch(self, name: str, a: Dict[str, Any]) -> Dict[str, Any]:
         if name == "describe":
             return {"rows": C.describe(self.cat, _text(a["term"], 120).replace("''", "'"))}
@@ -401,7 +504,13 @@ class Tools:
             ent = self._rows(sql_entity(a["uid"]))
             if not ent:
                 raise ToolError("khong co node voi uid nay")
-            return {"entity": ent[0], "rows": self._rows(sql_customer_360(a["uid"], a.get("as_of")))}
+            out = {"entity": ent[0], "rows": self._rows(sql_customer_360(a["uid"], a.get("as_of")))}
+            nk = str(ent[0].get("natural_key") or "")
+            if ent[0].get("class_iri") == "fin:Customer" and nk.startswith("client_id="):
+                recs = self.backend.run_sql(sql_reco(nk.split("=", 1)[1]))      # gợi ý hiện tại (cùng bảng recommend)
+                out["recommendations"] = [{k: r[k] for k in ("rank", "product_label", "p_calibrated", "headline_vi",
+                                                             "rec_uid", "scored_month")} for r in recs]
+            return out
         if name == "neighborhood":
             return {"rows": self._rows(sql_neighborhood(a["uid"], a.get("predicate_iri"), a["direction"],
                                                         a.get("limit") or 50))}
@@ -410,16 +519,19 @@ class Tools:
         if name == "query":
             return {"rows": self._rows(check_readonly_sql(a["sql"]))}
         if name == "recommend":
-            cid = str(a["client_id"]).strip()
-            if not re.fullmatch(r"\d{1,9}", cid):
-                raise ToolError("client_id phai la so nguyen (vd 2)")
-            rows = self.backend.run_sql(
-                "SELECT rank, product, product_label, product_iri, p_calibrated, reasons, pitch, variant, "
-                f"model_version, scored_month FROM track_a_gold.reco_topk_berka WHERE client_id = '{cid}' ORDER BY rank")
-            cite = hashlib.md5(f"reco_topk_berka:{cid}:{rows[0]['model_version'] if rows else ''}".encode()).hexdigest()
+            return self._recommend(self._client_id(a))
+        if name == "why_not":
+            return self._why_not(_cid(a["client_id"]), a["product"])
+        if name == "product_catalog":
+            from transforms.onto import tbox as TB
+
+            offers = TB.offers()
+            cite = hashlib.md5(json.dumps(offers, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
             self.seen_ids.add(cite)
-            return {"rows": rows, "cite_id": cite, "source_tables": ["track_a_gold.reco_topk_berka"],
-                    "note": "p_calibrated la xac suat da hieu chinh (vd 0.073 = 7,3%). Trich [metric:<cite_id>]."}
+            return {"rows": [{"code": o["code"], "iri": o["iri"], "label": o["label_vi"], "assumed_value_czk": o["value"],
+                              "pitch": o["pitch_vi"], "rules": [r["text_vi"] for r in o["rules"]]} for o in offers],
+                    "cite_id": cite, "source": "ontology/fingraph.ttl (fin:offerCode, fin:EligibilityRule)",
+                    "note": "gia tri la GIA DINH de tinh gia tri ky vong, khong phai so do"}
         if name == "metric":
             filters = {f["name"]: f["value"] for f in (a.get("filters") or [])}
             try:
