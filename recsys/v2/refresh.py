@@ -4,6 +4,10 @@
     python -m recsys.v2.refresh --gold          # chạy Glue gold.corebank_uc2 trước (lấy tháng live mới từ silver)
     python -m recsys.v2.refresh --retrain       # + pre-train + huấn luyện lại + đánh giá offline
     python -m recsys.v2.refresh --no-publish    # chỉ chấm và báo cáo, không ghi lake
+    python -m recsys.v2.refresh --source --gold # kéo dữ liệu core banking mới (sourcing -> silver) rồi gold -> chấm
+
+Sau publish, danh sách chào (trừ nhóm holdout 10%) được xuất lên S3 cho kênh liên hệ (simulator đọc như CRM thật):
+track-a/gold/_exports/reco_offers/corebank/latest.json + history/ (vòng phản hồi, recsys/v2/online_loop.py).
 
 Các bước:
   1. (--gold / --retrain) Glue gold.corebank_uc2 [+ pretrain.uc2_next_product_corebank], persona TerraformAdmin
@@ -34,6 +38,10 @@ from .data import load, matrices, serving_frame
 from .model import Ranker
 from .run import REGISTRY, REPORTS
 
+# Bảng core banking cần cho gợi ý (lượt mua mới nằm ở loan / card): sourcing JDBC cdc1 -> chain silver
+COREBANK_JOBS = ("src.corebank_client", "src.corebank_account", "src.corebank_disp", "src.corebank_card",
+                 "src.corebank_loan", "src.corebank_trans", "src.corebank_standing_order")
+
 DRIFT_FEATURES = ("avg_balance_3m", "inflow_3m", "outflow_3m", "cash_wd_cnt_3m", "tenure_months", "n_products")
 
 
@@ -55,6 +63,47 @@ def run_glue(transform: str, job: str, release: str = "", profile: str = "fingra
         raise RuntimeError(f"{transform}: {r['JobRunState']} {r.get('ErrorMessage', '')[:300]}")
     log(f"  glue {transform}: SUCCEEDED sau {r.get('ExecutionTime')} s")
     return rid
+
+
+def run_sourcing(jobs=COREBANK_JOBS, profile: str = "fingraph-mcp", log=print) -> None:
+    """Kích sourcing -> silver (chain) qua Lambda trigger, CHỜ mọi Step Functions xong (lịch tự động đang tắt để tiết
+    kiệm; chạy tay khi cần dữ liệu mới). Lỗi một job thì dừng."""
+    import boto3
+
+    sess = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
+    lam, sfn = sess.client("lambda"), sess.client("stepfunctions")
+    arns = []
+    for j in jobs:
+        out = json.loads(lam.invoke(FunctionName="fingraph-dev-trigger",
+                                    Payload=json.dumps({"job_id": j, "chain": True}).encode())["Payload"].read())
+        if not out.get("ok"):
+            raise RuntimeError(f"{j}: {out}")
+        arns.append((j, out["execution_arn"]))
+        log(f"  {j}: {out['status']}")
+    pending = dict(arns)
+    while pending:
+        time.sleep(20)
+        for j, arn in list(pending.items()):
+            st = sfn.describe_execution(executionArn=arn)["status"]
+            if st != "RUNNING":
+                log(f"  {j}: {st}")
+                if st != "SUCCEEDED":
+                    raise RuntimeError(f"{j}: {st}")
+                pending.pop(j)
+    # silver chạy theo chain SAU sourcing: đợi các lần chạy slv-corebank_* mới nhất xong
+    machine = arns[0][1].rsplit(":", 1)[0].replace(":execution:", ":stateMachine:")
+    t0 = time.time()
+    while time.time() - t0 < 900:
+        ex = sfn.list_executions(stateMachineArn=machine, maxResults=40)["executions"]
+        slv = [e for e in ex if e["name"].startswith("slv-corebank_")]
+        if slv and all(e["status"] != "RUNNING" for e in slv[:len(jobs)]):
+            bad = [e["name"] for e in slv[:len(jobs)] if e["status"] != "SUCCEEDED"]
+            if bad:
+                raise RuntimeError(f"silver loi: {bad}")
+            log(f"  silver corebank: {len(slv[:len(jobs)])} lan chay SUCCEEDED")
+            return
+        time.sleep(20)
+    raise RuntimeError("silver corebank chua xong sau 15 phut")
 
 
 def drift_report(log=print) -> dict:
@@ -102,6 +151,7 @@ def drift_report(log=print) -> dict:
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Lam moi goi y corebank: [gold] [retrain] score publish drift")
+    ap.add_argument("--source", action="store_true", help="keo du lieu core banking moi: sourcing -> silver (chain)")
     ap.add_argument("--gold", action="store_true", help="chay Glue gold.corebank_uc2 truoc")
     ap.add_argument("--retrain", action="store_true", help="+ pretrain + huan luyen lai + danh gia")
     ap.add_argument("--release", default="", help="sha ban code cho Glue (mac dinh: con tro SSM)")
@@ -110,6 +160,8 @@ def main(argv=None) -> int:
     from . import run as RUN
 
     t0 = time.time()
+    if a.source:
+        run_sourcing()
     if a.gold or a.retrain:
         run_glue("gold.corebank_uc2", "fingraph-dev-gold-spark", a.release)
     if a.retrain:
@@ -118,7 +170,12 @@ def main(argv=None) -> int:
     else:
         RUN.main(["score", "--domain", "corebank"])
     if not a.no_publish:
+        import pandas as pd
+
+        from . import serve as SV
+
         RUN.main(["publish", "--domain", "corebank"])
+        SV.export_offers(pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet"))
     drift_report()
     print(f"refresh xong [{time.time() - t0:.0f}s]")
     return 0

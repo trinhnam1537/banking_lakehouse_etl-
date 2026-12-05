@@ -13,6 +13,7 @@ Xuất: DataFrame `reco_topk` (một dòng mỗi (khách, hạng)) -> parquet + 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import pathlib
 from typing import Dict, Iterable, List, Optional
 
@@ -179,6 +180,51 @@ def latest(ds: Dataset) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------------------------- xuất ra lake
+HOLDOUT_SHARE = 0.10
+OFFERS_PREFIX = "_exports/reco_offers"
+
+
+def in_holdout(client_id, share: float = HOLDOUT_SHARE) -> bool:
+    """Nhóm HOLDOUT (ổn định theo băm, độc lập với A/B): được chấm điểm nhưng KHÔNG được chào. So lượt mua sản phẩm
+    "đáng lẽ được chào" của holdout với nhóm được chào = tác động GIA TĂNG thật của việc chào (vòng phản hồi P1-6)."""
+    from .online import assign
+
+    return assign(client_id, experiment="reco_holdout", treatment_share=share) == "treatment"
+
+
+def offers_doc(topk: pd.DataFrame) -> dict:
+    """Danh sách chào cho kênh liên hệ (simulator đọc như hệ thống CRM thật): mọi gợi ý trừ khách holdout."""
+    hold = topk["client_id"].astype(str).map(in_holdout)
+    off = topk[~hold]
+    return {"domain": str(topk["domain"].iat[0]), "scored_month": str(topk["scored_month"].iat[0]),
+            "model_version": str(topk["model_version"].iat[0]), "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+            "holdout_share": HOLDOUT_SHARE,
+            "holdout": [{"client_id": str(r.client_id), "product": r.product, "rank": int(r.rank)}
+                        for r in topk[hold].itertuples()],
+            "offers": [{"client_id": str(r.client_id), "product": r.product, "rank": int(r.rank), "variant": r.variant}
+                       for r in off.itertuples()]}
+
+
+def export_offers(topk: pd.DataFrame, profile: str = "fg-analyst-mcp", database: str = "track_a_gold",
+                  region: str = "ap-southeast-1", log=print) -> str:
+    """Ghi danh sách chào lên S3 dưới gold (persona analyst có quyền ghi): latest.json (simulator / CRM đọc) +
+    history/ (mỗi lần chấm một file, để đánh giá vòng phản hồi về sau)."""
+    import boto3
+
+    sess = boto3.Session(profile_name=profile, region_name=region)
+    loc = sess.client("glue").get_database(Name=database)["Database"]["LocationUri"].rstrip("/")
+    bucket, _, prefix = loc.removeprefix("s3://").partition("/")
+    doc = offers_doc(topk)
+    body = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+    base = f"{prefix}/{OFFERS_PREFIX}/{doc['domain']}"
+    s3 = sess.client("s3")
+    stamp = doc["generated_at"].replace(":", "").replace("-", "")
+    s3.put_object(Bucket=bucket, Key=f"{base}/history/{doc['scored_month']}_{doc['model_version']}_{stamp}.json", Body=body)
+    s3.put_object(Bucket=bucket, Key=f"{base}/latest.json", Body=body)
+    log(f"  chao: {len(doc['offers']):,} loi chao, {len(doc['holdout']):,} goi y holdout -> s3://{bucket}/{base}/latest.json")
+    return f"s3://{bucket}/{base}/latest.json"
+
+
 def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analyst-mcp",
             workgroup: str = "fingraph-dev-analyst", database: str = "track_a_gold", region: str = "ap-southeast-1",
             log=print) -> str:
