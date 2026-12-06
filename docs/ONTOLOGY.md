@@ -667,9 +667,10 @@ nếu cần gọi ngoài). Không cần graph database trả phí.
 - Amazon Neptune: https://aws.amazon.com/neptune/ · Amazon Bedrock: https://aws.amazon.com/bedrock/
 - Nguồn dữ liệu: `docs/sourcing/berka.md`, `docs/sourcing/uc2-datasets.md`; tầng gold/pre-train: `docs/TRANSFORMS.md`.
 
-## Luật đủ điều kiện bằng SHACL, sinh từ ontology (12-07)
+## Luật đủ điều kiện: một đặc tả trong ontology, kiểm bằng SHACL (12-07)
 
-**Vai trò mới của ontology.** Ontology không chỉ mô tả luật mà trực tiếp quyết định.
+**Một đặc tả, hai cài đặt tương đương.** Luật đủ điều kiện chỉ khai báo một lần trong TTL. Python (`serve.rule_mask`)
+dùng đặc tả đó để **phục vụ**; SHACL dùng nó để **kiểm và giải thích**.
 - `transforms/onto/eligibility_shacl.py` đọc các cá thể `fin:EligibilityRule` (appliesTo, onFeature, minValue,
   maxValue) và sinh `ontology/shapes/eligibility.shacl.ttl`. Mỗi luật thành một property shape
   `sh:minInclusive` / `sh:maxInclusive`; đích là `fin:OfferCandidate` của đúng sản phẩm (SPARQL target, SHACL-AF).
@@ -680,8 +681,36 @@ nếu cần gọi ngoài). Không cần graph database trả phí.
 - **Khớp 100%** với luật Python của hệ gợi ý (`serve.rule_mask`) và với các dòng `rule_block` đã publish trên gold.
 
 **Hệ quả.**
-- Đổi ngưỡng (ví dụ số dư thẻ vàng) chỉ cần sửa TTL rồi chạy lại: shape, hệ gợi ý, agent và portal cùng đổi.
+- Đổi ngưỡng (ví dụ số dư thẻ vàng) chỉ cần sửa TTL rồi chạy lại: shape sinh lại; hệ gợi ý, agent và portal đọc cùng
+  đặc tả.
+- **SHACL không đặt trên đường phục vụ:** pySHACL mất khoảng 14–54 s cho 5,8 nghìn khách, còn Python vector hoá chỉ vài
+  mili-giây. SHACL dùng để kiểm định kỳ và tài liệu hoá luật.
 - Test `tests/ontology/test_eligibility_shacl.py` canh để file shape luôn khớp TTL.
 
 **Giới hạn.** Ontology vẫn là "lightweight ontology" (RDFS + SKOS + SHACL, căn chỉnh FIBO). Phần suy diễn là bao đóng
 tính bằng SQL, không dùng bộ suy diễn OWL đầy đủ.
+
+## Thành phần thật của KG (12-07, D3)
+
+Số node theo nguồn (nghiệm thu 12-07, `docs/onto-acceptance.md`, tổng 3.399.192):
+
+| Nguồn | Node | Tỉ lệ | Ghi chú |
+|---|---:|---:|---|
+| IBM AML (tổng hợp) | 2.881.013 | 84,8% | Account, Party, Bank, LaunderingAttempt |
+| Core banking (Berka dời +24 năm + simulator) | 206.756 | 6,1% | Gồm 6.597 Recommendation, 14.979 Reason |
+| MBD (Sber) | 112.294 | 3,3% | Khách + sản phẩm đang giữ |
+| Bank Marketing | 96.328 | 2,8% | |
+| OpenSanctions | 72.060 | 2,1% | Party cấm vận |
+| Berka 1999 | 30.696 | 0,9% | |
+
+**Đọc đúng:**
+- **Phần lớn KG là dữ liệu AML tổng hợp.** Kết luận về hình dạng mạng (bậc, đường đi) chỉ đúng cho bộ tổng hợp đó.
+- **Các vũ trụ dữ liệu rời nhau có chủ đích.** Không có khoá chung thì không nối thực thể:
+  - Câu agent A13 (Berka ↔ MBD) và B08 (AML ↔ Berka) kiểm rằng agent **từ chối** nối;
+  - nghiệm thu O8 kiểm `same_as` chỉ có giữa Berka và corebank (cùng `client_id`, độ tin cậy 1,0).
+- **Entity resolution chỉ có giá trị thật ở phần khớp tên với danh sách cấm vận** (hàng đợi duyệt `same_as_review`).
+- **Cạnh `fin:frequentlyFollowedBy` = 0.** Mọi lift chuyển tiếp sản phẩm trên Berka đều < 1,1 nên không ghi cạnh nào,
+  không tạo bằng chứng giả.
+- **Neptune là bản chiếu, không phải nguồn.** Nguồn là `track_a_onto` trên Iceberg. Neptune nạp lại bằng tay theo phiên
+  để chạy truy vấn nhiều bước; sau mỗi lần nạp phải đối chiếu số node / cạnh với Iceberg.
+

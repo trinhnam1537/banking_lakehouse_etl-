@@ -21,7 +21,7 @@ Ba tính từ phải chứng minh được khi bảo vệ:
 |---|---|---|
 | **Dữ liệu lớn** | Lô và luồng cùng một lake; mở rộng bằng thêm worker, không viết lại code | 3,28 triệu node / 8,16 triệu cạnh; Kafka → ClickHouse vài giây; Glue 4 × G.2X |
 | **Có ích cho doanh nghiệp** | Mức tăng mua có thể đo được; giải thích được với khách và kiểm toán; phân quyền ở tầng dữ liệu | Mức tăng mua 1,84 lần [1,20; 3,62]; 100% lý do trung thực; 17/17 kiểm tra phân quyền |
-| **Có ontology thật** | Ontology quyết định danh mục sản phẩm, luật đủ điều kiện và từ vựng của agent, không chỉ để trang trí | Một nguồn danh mục duy nhất; agent 100% so với đối chứng 33%; KG thuần (đầy đủ, 3 seed) vượt độ phổ biến khoảng 20 điểm Hit@1; phần riêng của taxonomy chưa tách được |
+| **Có ontology thật** | Ontology là đặc tả duy nhất của danh mục sản phẩm, luật đủ điều kiện và từ vựng của agent; luật được kiểm bằng SHACL sinh từ chính ontology | Một nguồn danh mục duy nhất; agent 100% so với đối chứng 33%; KG thuần (đầy đủ, 3 seed) vượt độ phổ biến khoảng 20 điểm Hit@1; phần riêng của taxonomy chưa tách được |
 
 ## 2. Người dùng và việc họ làm
 
@@ -232,7 +232,28 @@ Hạn 1: **báo cáo môn Hệ gợi ý sau khoảng 2 tuần.** Hạn 2: bảo 
 
 | Câu hỏi | Đề xuất | Phương án khác |
 |---|---|---|
-| Portal chạy ở đâu? | EC2 Kafka sẵn có, truy cập bằng SSM port forward: 0 USD thêm, không lộ ra Internet | ALB + Cognito + HTTPS công khai: khoảng 20 USD/tháng, đúng kiểu sản xuất hơn nhưng tốn công |
+| Portal chạy ở đâu? | **Đổi sau review 12-06 (E2):** máy riêng t4g.small, role máy = persona analyst duy nhất (khoá persona khi deploy), truy cập bằng SSM port forward; kênh khách đi qua Reco API. Đặt chung máy Kafka bị bỏ: máy phải giữ credential của mọi persona và ai mở được SSM là chọn được persona bất kỳ | ALB + Cognito + HTTPS công khai: khoảng 20 USD/tháng |
 | Reco API lưu ở đâu? | DynamoDB on-demand | Đọc file JSON trên S3 theo khách: rẻ, đơn giản, nhưng không truy vấn được |
 | Xác thực API? | IAM (SigV4): không cần quản lý khoá | API key qua API Gateway: dễ demo bằng `curl` hơn |
 | Mô hình so sánh nào? | ALS + ItemKNN + LightGCN + Markov | Thêm SASRec nếu còn thời gian |
+
+## 10. Hai đối tượng người dùng, hai cơ chế danh tính (B3, chỉ thiết kế)
+
+| | Nhân viên nội bộ (RM, analyst, AML, DE) | Khách hàng thật (app, web) |
+|---|---|---|
+| Danh tính | IAM: role persona, assume qua SSO / MFA | IdP: Amazon Cognito user pool (hoặc IdP của ngân hàng) cấp JWT |
+| Kênh | Portal (máy nội bộ, SSM), Athena, MCP | App → **API Gateway HTTP API + JWT authorizer** → Lambda Reco API |
+| Lọc dữ liệu | **Lake Formation**: che cột PII, lọc dòng theo persona, ở tầng lưu trữ | API lấy `client_id` từ **claim của JWT** (không nhận từ đường dẫn); DynamoDB đọc đúng partition `client_id` |
+| Mở rộng | Vài chục persona: ổn | Hàng triệu khách: không tạo role IAM hay data cell filter cho từng khách |
+
+**Hiện trạng demo.** Mỗi khách demo là một role IAM cộng một data cell filter Lake Formation cho mỗi cặp khách × bảng
+(`setproduct(customers, tables)`). Cách này chỉ dùng được với vài khách. Lake Formation không lọc dòng động theo thuộc tính
+phiên đăng nhập.
+
+**Đường lên sản xuất.**
+- Giữ Lake Formation cho người dùng nội bộ.
+- Kênh khách chỉ đọc qua API. Trong Lambda, `client_id` lấy từ `requestContext.authorizer.jwt.claims`, giống cách
+  `CUSTOMER_ROLES` hiện ánh xạ role sang `client_id`.
+- Function URL với `AWS_IAM` giữ cho gọi giữa các dịch vụ (CRM backend ký SigV4). App di động không ký SigV4 được, nên
+  cần API Gateway.
+

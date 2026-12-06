@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pathlib
 import sys
 import time
 from dataclasses import replace
@@ -302,6 +303,9 @@ def run(log=print, n_seeds: int = 3) -> dict:
     return res
 
 
+REPORTS_DIR = pathlib.Path(__file__).resolve().parent / "reports" / "corebank"
+
+
 def _ms(v):
     return f"{np.mean(v):.4f} ± {np.std(v):.4f}"
 
@@ -313,6 +317,9 @@ def to_md(r: dict, codes) -> str:
          f"Đồ thị: {r['kg']['holds']:,} cạnh giữ sản phẩm, {r['kg']['loc']:,} vị trí, {r['kg']['acc']:,} tài khoản, "
          f"{r['kg']['taxonomy']} cạnh subClassOf. TransE 32 chiều, huấn luyện lại mỗi 6 tháng chỉ trên cạnh trước mốc "
          "(chống rò rỉ). Sinh bởi `python -m recsys.v2.kge`.", "",
+         "> **Đọc kèm `kge_ablation.md`.** Mục 2 dưới đây (bộ gợi ý thuần KG) lấy số **3 seed** từ ablation nếu có. Bản đầu "
+         "ghi \"có taxonomy 0,544 / bỏ taxonomy 0,353\" chỉ từ một seed; ablation cho thấy KG đầy đủ ổn định, còn đóng "
+         "góp riêng của taxonomy **chưa tách được** (biến thể bỏ thành phần dao động mạnh giữa các seed).", "",
          "## 1. Mô hình chính + đặc trưng KG (3 seed)", "", "| Chỉ số | " + " | ".join(lab[k] for k in V) + " |",
          "|---|" + "---:|" * len(V)]
     for k in ("hit@1", "map@3", "ndcg@3"):
@@ -321,11 +328,22 @@ def to_md(r: dict, codes) -> str:
         L.append(f"| PR-AUC {c} | " + " | ".join(_ms([s["pr_auc"][c] for s in V[v]]) for v in V) + " |")
     L.append("| Tỉ trọng gain của own_kge | " + " | ".join(_ms([s["kge_gain_share"] for s in V[v]]) for v in V) + " |")
     k = r["kg_only"]
-    L += ["", "## 2. Bộ gợi ý thuần KG (dự đoán liên kết, không mô hình hành vi)", "",
-          "| Bộ xếp hạng | Hit@1 | MAP@3 |", "|---|---:|---:|"]
-    names = {"kge": "TransE (có taxonomy)", "kge_no_onto": "TransE (bỏ taxonomy)", "popularity": "Độ phổ biến",
-             "random": "Ngẫu nhiên"}
-    L += [f"| {names[n]} | {x['hit@1']:.4f} | {x['map@3']:.4f} |" for n, x in k.items()]
+    L += ["", "## 2. Bộ gợi ý thuần KG (dự đoán liên kết, không mô hình hành vi)", ""]
+    abl = REPORTS_DIR / "kge_ablation.json"
+    if abl.exists():
+        A = json.loads(abl.read_text(encoding="utf-8"))
+        L += ["Số 3 seed lấy từ `kge_ablation.md` (cùng tập test).", "",
+              "| Bộ xếp hạng | Hit@1 | MAP@3 |", "|---|---:|---:|"]
+        L += [f"| TransE: {ABLATION_VI[n]} | {_ms([x['hit@1'] for x in v])} | {_ms([x['map@3'] for x in v])} |"
+              for n, v in A["variants"].items()]
+        L += [f"| Độ phổ biến | {A['popularity']['hit@1']:.4f} | {A['popularity']['map@3']:.4f} |",
+              f"| Ngẫu nhiên | {A['random']['hit@1']:.4f} | {A['random']['map@3']:.4f} |"]
+    else:
+        L += ["**Một seed, chưa có ablation: không dùng để kết luận về taxonomy.**", "",
+              "| Bộ xếp hạng | Hit@1 | MAP@3 |", "|---|---:|---:|"]
+        names = {"kge": "TransE (có taxonomy)", "kge_no_onto": "TransE (bỏ taxonomy)", "popularity": "Độ phổ biến",
+                 "random": "Ngẫu nhiên"}
+        L += [f"| {names[n]} | {x['hit@1']:.4f} | {x['map@3']:.4f} |" for n, x in k.items()]
     return "\n".join(L) + "\n"
 
 

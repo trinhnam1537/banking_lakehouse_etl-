@@ -111,3 +111,12 @@ SELECT * FROM track_a_pretrain.uc2_next_product WHERE split = 'train' AND label 
 Quyền (Lake Formation, repo hạ tầng `modules/governance`): role `fingraph-dev-xfm-glue` được **SELECT** trên
 `silver_*` và `track_a_gold`, **ALL** trên `track_a_gold` và `track_a_pretrain`. DE có ALL. DA/BA được SELECT
 `track_a_pretrain`.
+
+## Bảo trì Iceberg và time travel (12-07)
+
+Bảng gold / pretrain / onto ghi `createOrReplace` hoặc DELETE + INSERT, nên mỗi lần chạy sinh snapshot mới. Job
+`<tầng>.iceberg_maintenance` (lịch CN 19:00 UTC) gom file nhỏ, gom delete file và giữ **7 ngày, tối thiểu 5 snapshot**.
+- Muốn tái lập đúng bộ dữ liệu đã huấn luyện mô hình champion thì gắn **Iceberg tag** lên snapshot của bảng pretrain
+  (cú pháp: SILVER-ARCHITECTURE.md mục 16).
+- Không có tag thì snapshot cũ hơn mức giữ bị xoá.
+
