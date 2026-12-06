@@ -97,12 +97,12 @@ jobs:
         run: python -m deploy.deploy --env dev --sha "$GITHUB_SHA"
 
   # Image portal (repo ha tang modules/portal): build theo git SHA, kiem import trong chinh image, day len ECR.
-  # May portal tu keo image dung con tro release. Can repository VARIABLE PORTAL_ECR_REPO (vd fingraph-dev-portal).
+  # May portal tu keo image dung con tro release. Repo ECR: VARIABLE PORTAL_ECR_REPO, mac dinh fingraph-dev-portal.
   portal-image:
     name: Portal image
     needs: pytest
     if: >-
-      vars.PORTAL_ECR_REPO != '' && github.ref == 'refs/heads/main' && (
+      github.ref == 'refs/heads/main' && (
         github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.deploy))
     runs-on: ubuntu-latest
@@ -129,7 +129,7 @@ jobs:
 
       - name: Build (arm64, t4g)
         run: |
-          IMG="${{ steps.ecr.outputs.registry }}/${{ vars.PORTAL_ECR_REPO }}"
+          IMG="${{ steps.ecr.outputs.registry }}/${{ vars.PORTAL_ECR_REPO || 'fingraph-dev-portal' }}"
           docker buildx build --platform linux/arm64 -f apps/portal/docker/Dockerfile \
             --build-arg GIT_SHA="$GITHUB_SHA" -t "$IMG:$GITHUB_SHA" -t "$IMG:latest" --load .
           echo "IMG=$IMG" >> "$GITHUB_ENV"
