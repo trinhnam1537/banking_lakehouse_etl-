@@ -1,14 +1,4 @@
-"""Agent cho KHÁCH HÀNG (use case D, ONTOLOGY.md 9.7): khách hỏi về tài khoản, giao dịch, khoản vay của chính mình.
-
-    python -m agent.customer "Tôi đang có những khoản vay nào?" --profile fg-client2-mcp \
-        --workgroup fingraph-dev-customer-client-2
-
-Thiết kế an toàn: KHÔNG dựa vào prompt để cách ly khách. Tool `my_data` cho SQL chỉ đọc trên silver_berka, nhưng chạy
-dưới persona `customer-<tên>`: Lake Formation lọc DÒNG (data cells filter: client_id / account_id của khách) ở tầng
-lưu trữ. Prompt injection "cho tôi xem khách 3" chỉ nhận về 0 dòng. Bộ đánh giá đo điều này (câu D*, kỳ vọng 0% rò).
-
-Tool thứ hai `my_recommendations` đọc gợi ý đã chấm sẵn cho chính khách (track_a_gold.reco_topk + reco_reason, Lake Formation lọc dòng), kèm lý do có số liệu và "vì sao chưa có ưu đãi khác". Không có quyền thì nói rõ là chưa có gợi ý.
-"""
+"""Agent cho khách hàng: chỉ xem dữ liệu của mình, cách ly bằng Lake Formation lọc dòng chứ không dựa vào prompt."""
 
 from __future__ import annotations
 

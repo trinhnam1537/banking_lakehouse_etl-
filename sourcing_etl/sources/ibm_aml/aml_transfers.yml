@@ -1,7 +1,4 @@
-# IBM AML phat lai vao Kafka (simulators.aml.replay stream). Key = tai khoan nguon.
-# Value JSON: txn_id, event_ts, from_bank, from_account, to_bank, to_account, amount_*,
-# *_currency, payment_format. KHONG co is_laundering (xem aml_labels).
-# Raw: moi dong = mot ban tin (value la chuoi JSON) -> silver boc. Tai lieu: docs/sourcing/ibm-aml.md
+# IBM AML phat lai vao Kafka (key = tai khoan nguon, value JSON, KHONG co is_laundering); silver boc value. Xem docs/sourcing/ibm-aml.md
 
 name: aml_transfers
 source_type: kafka

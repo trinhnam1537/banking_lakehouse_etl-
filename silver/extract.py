@@ -1,17 +1,4 @@
-"""Raw NDJSON -> DataFrame mỗi dòng một bản ghi, mỗi cột entry một chuỗi.
-
-Ba bước, cố ý tách để mỗi bước làm đúng một việc:
-
-  1. read_lines   đọc file thành từng dòng TEXT — không suy schema. Raw nhiều
-                  hình dạng; để Spark đoán schema trên 18 MB exchangeInfo vừa
-                  chậm vừa sai khi hai dòng khác cấu trúc.
-  2. explode      bóc mảng bản ghi theo records_path; lấy cột envelope
-                  (from: response/request/line) TRƯỚC khi nổ mảng — nếu làm sau,
-                  mỗi bản ghi phải parse lại cả dòng 18 MB.
-  3. select       một lần from_json với schema sinh từ các path của entry.
-
-Đầu ra: mọi cột là STRING. Ép kiểu là việc của transform.py.
-"""
+"""Raw NDJSON -> DataFrame cột chuỗi: đọc dòng TEXT (không suy schema), lấy envelope trước khi nổ mảng, rồi from_json."""
 
 from __future__ import annotations
 
@@ -83,9 +70,7 @@ def explode_records(lines, cfg: SilverConfig, shape: Shape, records_path: Option
         # roi bo o day — mot dong khong ban ghi khong phai du lieu.
         df = df.where(F.col(REC).isNotNull())
 
-    # BO DONG RAW NGAY SAU KHI NO: moi ban ghi van mang ca dong goc (FDIC:
-    # 3 MB/dong x 27.834 ban ghi = ~83 GB khi cache -> OutOfMemory, da gap
-    # 09-28). Envelope va REC da boc xong, dong goc khong con can.
+    # BO DONG RAW NGAY SAU KHI NO: giu lai thi moi ban ghi mang ca dong goc -> OOM (FDIC ~83 GB, gap 09-28).
     return df.drop(LINE).withColumn(ORD, F.monotonically_increasing_id())
 
 

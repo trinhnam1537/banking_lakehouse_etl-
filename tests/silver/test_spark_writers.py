@@ -1,8 +1,4 @@
-"""Writer trên Spark + Iceberg thật: đi hết extract -> transform -> writer.
-
-Mỗi test dựng raw đúng định dạng sourcing, chạy SilverRunner như Glue chạy,
-rồi đọc bảng Iceberg để kiểm. Tên kịch bản mô tả đúng tình huống thật.
-"""
+"""Writer trên Spark + Iceberg thật: dựng raw, chạy SilverRunner (extract -> transform -> writer) rồi đọc bảng kiểm."""
 
 from __future__ import annotations
 

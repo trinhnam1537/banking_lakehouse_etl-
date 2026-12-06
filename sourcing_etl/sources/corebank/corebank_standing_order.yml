@@ -1,8 +1,4 @@
-# Core banking gia lap: Postgres corebank (Berka doi +24 nam + simulator tu 2023-01-01).
-# Phan tich nguon, schema, credential: docs/sourcing/corebank.md
-# Tren AWS: Postgres o may EC2 "he thong nguon" (repo ha tang, modules/kafka), mo 5432 ra
-# internet CHI SSL; Glue src-shell (ngoai VPC, co psycopg2) doc qua IP public trong secret.
-# Chay tren may: python -m local.run_entry corebank_standing_order
+# Core banking gia lap (Postgres corebank, docs/sourcing/corebank.md); chay may: python -m local.run_entry corebank_standing_order
 
 name: corebank_standing_order
 source_type: jdbc

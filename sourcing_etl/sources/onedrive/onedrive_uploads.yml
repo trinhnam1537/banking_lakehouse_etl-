@@ -1,8 +1,5 @@
-# File nguoi dung keo tha len thu muc OneDrive ca nhan -> raw, moi ngay mot lan.
-# Tai lieu (dang ky app Azure, dang nhap, chi phi): docs/sourcing/onedrive.md
-#
-# Moi thu muc / moi loai file mot entry: entry nay doc CSV. Excel thi chep entry,
-# doi file_format: xlsx + name_pattern: "*.xlsx" (+ sheet neu khong phai sheet dau).
+# File nguoi dung keo tha len thu muc OneDrive ca nhan -> raw, moi ngay mot lan (docs/sourcing/onedrive.md).
+# Entry nay doc CSV; Excel thi chep entry, doi file_format: xlsx + name_pattern: "*.xlsx".
 
 name: onedrive_uploads
 source_type: onedrive
@@ -14,9 +11,7 @@ enabled: true
 onedrive:
   # Refresh token, KHONG phai mat khau. Tao bang scripts/onedrive_login.py
   secret_name: fingraph/src/oauth/onedrive
-  # ID thu muc chia se (10-27): https://1drv.ms/f/c/afeecb8f63339f68/IgAhWByJ... -> resid=...
-  # Theo ID nen doi ten / di chuyen thu muc tren web van doc dung. Thu muc phai nam trong
-  # OneDrive CUA tai khoan da dang nhap (onedrive_login.py), khong phai thu muc nguoi khac chia se.
+  # ID thu muc chia se (resid=...): doi ten/di chuyen van doc dung; thu muc phai nam trong OneDrive CUA tai khoan da dang nhap.
   folder_id: "AFEECB8F63339F68!s891c5821359e4271b88e13a60880a460"
   name_pattern: "*.csv"
   file_format: csv

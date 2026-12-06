@@ -1,5 +1,4 @@
--- silver_cards.chargeback — nhan gian lan the tung giao dich, den tre 20 ngay (chi danh gia / huan luyen).
--- Sinh tu entry `cards_chargeback` (simple append). Khong partition: 2 cot, vai trieu dong.
+-- silver_cards.chargeback — nhan gian lan the, den tre 20 ngay; entry `cards_chargeback` (simple append), khong partition.
 -- Khoa: trans_num -> silver_cards.card_authorization.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_cards.chargeback (
     `trans_num` string COMMENT 'Khoa noi voi silver_cards.card_authorization',

@@ -1,16 +1,4 @@
-"""Sinh Postman collection tu cac file YAML trong sourcing_etl/sources.
-
-Moi entry `source_type: api` thanh mot request, gom thu muc theo nha cung cap
-(alphavantage, binance...). Entry khong phai HTTP (kafka, s3, postgres) bi bo qua.
-
-URL ghep giong het sourcing/readers/api.py: base_url + path + query + tham so
-trang dau tien. Khoa bi mat KHONG doc tu Secrets Manager — moi `secret_inject`
-thanh mot bien collection rong (vd {{alphavantage_apikey}}), tu dien trong Postman.
-
-Chay:
-    python scripts/gen_postman.py
-    python scripts/gen_postman.py --out postman/fingraph.postman_collection.json
-"""
+"""Sinh Postman collection tu cac file YAML trong sourcing_etl/sources (moi entry api la mot request, secret thanh bien rong)."""
 import argparse
 import json
 import re

@@ -1,16 +1,5 @@
-# Mapping OpenSanctions (silver_opensanctions) -> FinGraph. Buoc O5 luot 2; thiet ke: docs/ONTOLOGY.md muc 5.5,
-# use case B (AML: chuoi so huu toi doi tuong cam van, CQ8).
-#
-# MOT khong gian dinh danh fin:Party cho moi thuc the phap ly FtM (Person / Company / Organization /
-# LegalEntity / PublicBody), khoa entity_id. Doi tuong bi cam van (is_target) gan THEM fin:SanctionedEntity.
-# Vi sao khong tach lop chinh: canh so huu (Ownership) noi ca doi tuong cam van lan cong ty lien quan
-# khong bi cam van; cung lop + cung khoa -> cung uid du dong nguon den tu muc nao.
-#
-# Nhan = ten cong khai trong danh sach cam van (khong phai PII cua khach ngan hang).
-# phones / emails (PII) KHONG dua len do thi.
-#
-# Canh fin:isDirectlyOwnedBy: tu thuc the FtM loai Ownership (asset -> owner, weight = ty le so huu).
-# Chi giu canh co CA HAI dau la thuc the phap ly da len do thi (join), con lai (vd tau, may bay) bo.
+# Mapping OpenSanctions -> FinGraph (O5, CQ8): moi thuc the FtM la fin:Party khoa entity_id, doi tuong cam van gan them fin:SanctionedEntity.
+# Canh isDirectlyOwnedBy tu Ownership, chi giu khi CA HAI dau da len do thi; phones/emails (PII) khong len do thi.
 
 source_system: opensanctions
 database: silver_opensanctions

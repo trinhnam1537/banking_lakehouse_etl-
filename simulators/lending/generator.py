@@ -1,10 +1,4 @@
-"""Sinh hồ sơ vay tổng hợp theo schema và phân phối gần đúng của Home Credit.
-
-Dùng khi chưa tải bộ Kaggle (cần đồng ý luật cuộc thi), và cho simulator sinh hồ sơ
-mới hằng ngày. Tỷ lệ theo thống kê công khai của application_train.csv:
-hợp đồng tiền mặt ~90%, nữ ~66%, DAYS_EMPLOYED = 365243 (hưu/không đi làm) ~18%,
-EXT_SOURCE_1 thiếu ~56%, tỷ lệ vỡ nợ ~8%.
-"""
+"""Sinh hồ sơ vay tổng hợp theo schema và phân phối gần đúng của Home Credit (khi chưa có bộ Kaggle)."""
 
 from __future__ import annotations
 

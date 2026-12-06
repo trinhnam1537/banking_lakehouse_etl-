@@ -1,13 +1,4 @@
-"""Huấn luyện + đánh giá chung cho mọi bộ dữ liệu "wide": mỗi dòng (khách, tháng), một cột nhãn mỗi sản phẩm.
-
-Mô hình: một LightGBM nhị phân cho mỗi sản phẩm (propensity), dừng sớm trên tập valid theo PR-AUC (nhãn rất hiếm,
-ROC-AUC dễ đẹp giả). Điểm các sản phẩm được so trực tiếp để xếp hạng cho từng khách: mỗi mô hình ước xác suất
-P(mua p | khách, tháng) nên cùng thang đo, không cần hiệu chỉnh thêm khi chỉ cần thứ tự.
-
-Đối chứng (baseline), bắt buộc phải thắng mới có giá trị:
-  popularity   tỉ lệ mua của sản phẩm trên tập train (mọi khách cùng một thứ tự)
-  repeat       luật hành vi: mua tháng trước > số lần đã mua > độ phổ biến (tận dụng tính lặp lại rất mạnh)
-"""
+"""Huấn luyện + đánh giá chung cho dữ liệu wide: một LightGBM mỗi sản phẩm, phải thắng baseline popularity / repeat."""
 
 from __future__ import annotations
 
@@ -43,9 +34,7 @@ def fit(spec: Spec, df, seed: int = 7, max_rounds: int = 2000, neg_rate: float =
     import lightgbm as lgb
 
     tr, va, te = (df[df[spec.split_col] == s] for s in ("train", "valid", "test"))
-    # Cot phan loai phai duoc ma hoa so truoc (spec.categorical = ten cot da la ma so nguyen).
-    # ascontiguousarray: to_numpy co the tra mang thu tu Fortran (tuy cach pandas xep khoi cot); LightGBM 4.7 tren
-    # Windows doc mang khong C-contiguous thi crash "access violation" o set_label (do 11-18).
+    # ascontiguousarray: LightGBM 4.7 tren Windows crash "access violation" o set_label neu mang khong C-contiguous.
     X = lambda d: np.ascontiguousarray(d[spec.feature_cols].to_numpy(dtype=np.float32, na_value=np.nan))  # noqa: E731
     Yv = lambda d, c: d[c].to_numpy(dtype=np.float64)  # noqa: E731
     cat_idx = [spec.feature_cols.index(c) for c in spec.categorical]

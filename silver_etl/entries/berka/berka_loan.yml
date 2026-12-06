@@ -1,8 +1,5 @@
-# Silver Berka — tai lieu: docs/sourcing/berka.md (muc "Silver")
-# Nguon: entry sourcing `berka_loan` -> landing/berka/loan/ (manifest -> Lambda trigger -> entry nay)
-#
-# CDC5, nguon tinh -> simple overwrite_table. Toi da 1 khoan vay / tai khoan.
-# payments = amount / duration (decimal(6,2) o nguon, raw giu chuoi).
+# Silver Berka (docs/sourcing/berka.md): entry sourcing `berka_loan`, CDC5 nguon tinh -> simple overwrite_table.
+# Toi da 1 khoan vay / tai khoan; payments = amount / duration.
 
 name: berka_loan
 description: Khoan vay (Berka goc) - trang thai tra no, nhan cho mo hinh rui ro tin dung

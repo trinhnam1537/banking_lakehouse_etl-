@@ -1,18 +1,4 @@
-"""Đánh giá OFFLINE của hệ gợi ý v2 (docs/RECSYS-V2.md mục 4). Mỗi hàm trả dict thuần để ghi JSON / Markdown.
-
-Bảy nhóm câu hỏi, mỗi nhóm một họ chỉ số. Mô hình gợi ý "tốt" phải đạt ở MỌI nhóm, không chỉ nhóm 1:
-
-  1. Độ chính xác xếp hạng (cho từng khách): Hit@1, MRR, MAP@3, NDCG@3, Recall@3
-  2. Độ chính xác nhắm khách (cho từng sản phẩm): ROC-AUC, PR-AUC, lift@1%, recall@5%
-  3. Hiệu chỉnh xác suất (con số hiển thị có đúng nghĩa không): Brier, ECE, bảng độ tin cậy
-  4. Ngoài độ chính xác: độ phủ danh mục, phân bố hiển thị (Gini), độ mới (gợi ý sản phẩm khách chưa từng mua),
-     cá nhân hoá (hai khách ngẫu nhiên nhận danh sách khác nhau thế nào)
-  5. Công bằng / độ bền theo phân khúc: chỉ số theo phân khúc + tỉ số xấu nhất / tốt nhất
-  6. Ổn định theo thời gian: chỉ số theo từng tháng test, PSI phân bố điểm train -> test
-  7. Giá trị kinh doanh: chiến dịch top x% -> chuyển đổi kỳ vọng, doanh thu, chi phí, ROI, so với chọn ngẫu nhiên
-  + Đánh giá ngoại tuyến chính sách (off-policy, IPS/SNIPS/DR) để ước lượng kết quả online từ log cũ (mục 4.8).
-  + Bootstrap ghép cặp: khoảng tin cậy 95% của chênh lệch so với đối chứng.
-"""
+"""Đánh giá offline hệ gợi ý v2 (docs/RECSYS-V2.md mục 4): bảy nhóm chỉ số, off-policy và bootstrap ghép cặp."""
 
 from __future__ import annotations
 
@@ -48,9 +34,7 @@ def ranking(Y: np.ndarray, S: np.ndarray, E: Optional[np.ndarray] = None, k: int
 
 
 def random_ranking(Y: np.ndarray, E: np.ndarray, k: int = 3, draws: int = 50, seed: int = 0) -> Dict[str, float]:
-    """Đối chứng NGẪU NHIÊN trong các sản phẩm đủ điều kiện: trung bình `draws` lần xáo thứ tự. Đây là mức sàn thật
-    của bài toán: khi mỗi khách chỉ còn 1-3 sản phẩm đủ điều kiện, đoán bừa cũng đạt Hit@1 cao, nên mọi con số xếp
-    hạng phải đọc so với mức này chứ không phải so với 0."""
+    """Đối chứng ngẫu nhiên trong sản phẩm đủ điều kiện: mức sàn thật để đọc các chỉ số xếp hạng."""
     rng = np.random.default_rng(seed)
     runs = [ranking(Y, rng.random(Y.shape), E, k) for _ in range(draws)]
     return {key: (float(np.mean([r[key] for r in runs])) if key != "rows" else runs[0]["rows"]) for key in runs[0]}
@@ -177,17 +161,7 @@ def campaign(y: np.ndarray, p: np.ndarray, value: float, cost: float, fracs: Seq
 # ---------------------------------------------------------------------------------------------- 4.8 off-policy
 def off_policy(Y: np.ndarray, E: np.ndarray, target: np.ndarray, reward_model: np.ndarray, pop: np.ndarray,
                eps: float = 0.3, seed: int = 0) -> Dict:
-    """Ước lượng ONLINE từ log của chính sách cũ (đánh giá chính sách ngoại tuyến).
-
-    Mô phỏng log: chính sách cũ μ chọn 1 sản phẩm cho mỗi khách = sản phẩm phổ biến nhất (đủ điều kiện) với xác suất
-    1-ε, ngẫu nhiên đều với xác suất ε (thăm dò). Phần thưởng quan sát = nhãn của ĐÚNG sản phẩm đã chọn.
-    Chính sách mới π = top-1 của mô hình (`target`, chỉ số sản phẩm). Ước lượng giá trị V(π) = tỉ lệ khách nhận:
-      IPS   = mean( 1[a = π(x)] r / μ(a|x) )               không chệch, phương sai lớn
-      SNIPS = Σ w r / Σ w                                   tự chuẩn hoá, ít phương sai hơn
-      DM    = mean( r̂(x, π(x)) )                           dùng mô hình phần thưởng, chệch nếu mô hình sai
-      DR    = DM + mean( w (r − r̂(x, a)) )                 kép: đúng nếu MỘT trong hai (μ hoặc r̂) đúng
-    Vì MBD/Berka có nhãn của MỌI sản phẩm, giá trị THẬT V(π) = mean(Y[x, π(x)]) tính được: kiểm được độ chệch của
-    từng bộ ước lượng — điều không làm được trên log thật."""
+    """Đánh giá chính sách ngoại tuyến (IPS/SNIPS/DM/DR) trên log mô phỏng; có nhãn mọi sản phẩm nên đo được độ chệch."""
     rng = np.random.default_rng(seed)
     n, K = Y.shape
     elig_n = E.sum(1)

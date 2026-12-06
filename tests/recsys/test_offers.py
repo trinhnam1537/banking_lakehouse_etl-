@@ -1,7 +1,5 @@
-"""Danh mục sản phẩm chào có MỘT nguồn: ontology (docs/ARCHITECTURE-ROLES.md). Hệ gợi ý, portal, đặc trưng đồ thị và
-mapping đồ thị phải khớp tbox.json["offers"]; luật đủ điều kiện lấy từ cá thể fin:EligibilityRule.
-
-Chỉ thư viện chuẩn (+ yaml): chạy cả ở job CI Python 3.9 không có numpy / lightgbm."""
+"""Danh mục sản phẩm chào có MỘT nguồn (ontology): recsys, portal, mapping phải khớp tbox.json["offers"].
+Chỉ thư viện chuẩn (+ yaml) để chạy được ở job CI Python 3.9."""
 
 from __future__ import annotations
 

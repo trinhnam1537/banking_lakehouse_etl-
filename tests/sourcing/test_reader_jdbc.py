@@ -1,8 +1,4 @@
-"""Reader JDBC với câu SQL khai trong entry (sourcing/readers/jdbc.py, sqltemplate.py).
-
-Driver (psycopg2, PyMySQL) do profile Glue cài; test thay kết nối và cursor bằng
-bản giả tối thiểu, nên chạy được mà không cần database.
-"""
+"""Reader JDBC với SQL khai trong entry (jdbc.py, sqltemplate.py); kết nối/cursor giả, không cần database."""
 
 from __future__ import annotations
 

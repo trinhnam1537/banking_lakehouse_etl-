@@ -1,5 +1,4 @@
--- silver_bank_marketing.contact_additional — UCI Bank Marketing bank-additional-full (41.188 dong)
--- kem 5 chi so kinh te vi mo. Sinh tu entry `bank_marketing_contact_additional` (overwrite_table). Khong partition.
+-- silver_bank_marketing.contact_additional — UCI bank-additional-full (41.188 dong, kem 5 chi so vi mo); overwrite_table, khong partition.
 -- Khoa: (source_file, source_row). Nhan UC2: subscribed.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_bank_marketing.contact_additional (
     `source_file` string COMMENT 'File goc trong archive UCI',

@@ -1,29 +1,5 @@
 """Nạp lịch sử core banking: Berka (MariaDB công khai của CTU) -> Postgres corebank.
-
-    python -m simulators.corebank.seed                      # toàn bộ 4.500 tài khoản
-    python -m simulators.corebank.seed --limit-accounts 300 # bản nhỏ để thử nhanh
-    python -m simulators.corebank.seed --sanction-hits 5    # gieo 5 khách trùng tên cấm vận
-    python -m simulators.corebank.seed --if-empty           # máy nguồn AWS: chỉ nạp khi DB rỗng
-
-Schema `core` chưa có thì seed tự áp `schema.sql` (cạnh file này). Stack local đã áp sẵn
-qua docker-entrypoint-initdb.d; máy nguồn trên AWS thì không — Postgres ở đó do repo hạ tầng
-dựng, schema thuộc về repo này.
-
-Biến đổi so với bản gốc (mọi thứ GIẢ LẬP đều tất định theo id -> chạy lại ra y hệt):
-
-  * Dời ngày +24 năm: 1993-1998 -> 2017-2022. Bội số của 4 nên 29/02/1996 vẫn hợp lệ
-    (2020), và ngày trong tháng giữ nguyên (lãi cuối tháng vẫn rơi cuối tháng).
-    Ngày sinh dời cùng để tuổi khách không đổi.
-  * Họ tên (Faker cs_CZ theo giới tính), số định danh kiểu rodné číslo, email,
-    điện thoại, địa chỉ: Berka đã ẩn danh nên không có; thiếu chúng thì bài toán
-    sàng lọc cấm vận không có gì để so.
-  * Số thẻ 16 chữ số hợp lệ Luhn — simulator giao dịch thẻ dùng làm cc_num, nhờ
-    đó luồng thẻ nối được về khách hàng core banking.
-  * booked_at: Berka chỉ có ngày; giờ được sinh tất định trong 07:00-20:00.
-  * `--sanction-hits N`: thay tên N khách bằng tên NGƯỜI trong danh sách cấm vận
-    OpenSanctions. Đáp án ghi ra data/ground_truth/sanction_hits.csv (KHÔNG ghi vào
-    hệ thống nguồn) để đánh giá bước screening.
-"""
+Dời ngày +24 năm, sinh tất định họ tên / định danh / số thẻ Luhn; --sanction-hits gieo khách trùng tên cấm vận."""
 
 from __future__ import annotations
 

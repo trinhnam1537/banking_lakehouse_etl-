@@ -1,13 +1,4 @@
-"""Phục vụ gợi ý (batch): chấm điểm tháng báo cáo MỚI NHẤT bằng mô hình đã lưu, trả top-k sản phẩm cho từng khách kèm
-LÝ DO (3 đặc trưng đóng góp nhiều nhất, SHAP của LightGBM: pred_contrib).
-
-    python -m recsys.recommend --k 2                 # MBD: ghi recsys/reports/mbd_topk_<thang>.parquet
-    from recsys.recommend import recommend_mbd       # dung trong portal / agent: recommend_mbd([client_id, ...], k=2)
-
-Mô hình lấy từ recsys/reports/mbd_<sp>.lgb.txt (sinh bởi `python -m recsys.mbd`). Điểm là xác suất ĐÃ BỊ LỆCH do lấy mẫu
-âm 25% khi huấn luyện (odds x4): dùng để XẾP HẠNG, không đọc như xác suất tuyệt đối. Cột `p_calibrated` hiệu chỉnh lại
-odds theo tỉ lệ lấy mẫu.
-"""
+"""Phục vụ gợi ý batch: top-k sản phẩm mỗi khách kèm lý do SHAP; điểm đã lệch do lấy mẫu âm, dùng p_calibrated nếu cần xác suất."""
 
 from __future__ import annotations
 

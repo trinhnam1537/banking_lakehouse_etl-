@@ -1,11 +1,4 @@
-"""PRE-TRAIN — UC2 cho CORE BANKING: cùng logic transforms.pretrain.uc2_next_product trên gold corebank_*.
-
-    aws glue start-job-run --job-name fingraph-dev-pretrain-spark --arguments '{"--TRANSFORM":"pretrain.uc2_next_product_corebank"}'
-
-Mốc chia tập = mốc Berka dời +24 năm (cùng dữ liệu gốc): train < 2021-07-01 <= valid < 2022-01-01 <= test.
-LABEL_END = 2022-12-01: từ 2023-01 dữ liệu do simulator sinh, không có sự kiện mua vay / thẻ của khách cũ.
-Ra: track_a_pretrain.uc2_next_product_corebank (+ _stats).
-"""
+"""PRE-TRAIN UC2 core banking: logic uc2_next_product trên gold corebank_*, mốc chia Berka +24 năm, LABEL_END = 2022-12-01."""
 
 from __future__ import annotations
 

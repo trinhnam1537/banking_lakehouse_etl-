@@ -1,15 +1,4 @@
-"""Benchmark pipeline từ số liệu ĐÃ GHI của mỗi lần chạy (không chạy thêm job nào) -> s3://<bucket>/_ops/benchmark/.
-
-    .\\.venv\\Scripts\\python.exe scripts\\benchmark_report.py --env dev --s3 s3://fingraph-lakehouse-dev-439024108643/_ops/benchmark/
-
-Nguồn:
-  - bảng <prefix>-src-job-log, <prefix>-slv-job-log (DynamoDB): mỗi lần chạy sourcing / silver ghi thời gian,
-    số bản ghi đọc/ghi, byte, số file (sourcing/runner.py, silver runner). Chỉ lấy dòng RUN#, status SUCCESS.
-  - Glue get_job_runs của các job Spark tầng gold / pretrain / onto: thời gian chạy, DPU-giờ (Glue tự tính).
-
-Ra: bảng theo job (số lần, trung vị / p95 thời gian, tổng bản ghi, bản ghi/giây) + bảng Glue (DPU-giờ, ước
-chi phí 0,44 USD/DPU-giờ ở ap-southeast-1, kiểm lại trên trang giá Glue trước khi đưa vào luận văn).
-"""
+"""Benchmark pipeline từ số liệu ĐÃ GHI (job-log DynamoDB + Glue get_job_runs, không chạy thêm job) -> s3://<bucket>/_ops/benchmark/."""
 
 from __future__ import annotations
 

@@ -1,9 +1,4 @@
-# OpenSanctions — danh sach cam van (bo `sanctions`: ~72 nghin doi tuong, ~300 nghin entity).
-# Giay phep CC BY-NC 4.0: dung cho do an phi thuong mai, ghi nguon. Bo `default` (co PEP)
-# nang 2,6 GB -> khong dung tren Glue Python Shell. Tai lieu: docs/sourcing/opensanctions.md
-#
-# Ban PHANG mot dong mot doi tuong (targets.simple.csv, ~74 MB): du cho sang loc ten.
-# CDC5 hang tuan: anh chup day du, doc theo luong (khong nap 74 MB vao RAM).
+# OpenSanctions `sanctions` (CC BY-NC 4.0, docs/sourcing/opensanctions.md) — ban PHANG mot dong mot doi tuong cho sang loc ten, CDC5 hang tuan.
 
 name: opensanctions_targets
 source_type: httpfile

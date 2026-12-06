@@ -1,16 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_trans` -> landing/corebank/trans/ (manifest -> Lambda trigger -> entry nay)
-#
-# Bang SU KIEN: so giao dich chi INSERT o nguon -> simple append (khong lich su phien ban).
-# Idempotent theo ds_source: chay lai cung manifest xoa dong cua manifest do roi ghi lai.
-# ds_partition_date = NGAY NGHIEP VU (trans_date), bang partition theo THANG (DDL viet tay
-# silver_etl/ddl/silver_corebank/trans.sql): 1,06 trieu dong / ~2.200 ngay -> partition
-# theo ngay chi ~500 dong, qua nhieu file nho.
-#
-# Chuan hoa (docs/sourcing/corebank.md muc 5):
-#   trans_type 'VYBER' (loi goc Berka, 16.666 dong) -> direction DEBIT
-#   k_symbol NULL / '' / ' ' -> NULL
-#   ma Sec -> nhom tieng Anh (operation_type, purpose); giu cot ma goc
+# Silver core banking trans: bang SU KIEN -> simple append idempotent theo ds_source, partition THANG (ddl/silver_corebank/trans.sql).
+# Chuan hoa (corebank.md muc 5): VYBER -> DEBIT, k_symbol rong -> NULL, ma Sec -> nhom tieng Anh (giu cot goc).
 
 name: corebank_trans
 description: So giao dich tai khoan - su kien, append theo manifest

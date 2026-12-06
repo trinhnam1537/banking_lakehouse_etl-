@@ -1,7 +1,4 @@
-"""Biến môi trường của stack local. Import module này TRƯỚC boto3.
-
-Không ghi đè biến đã đặt: muốn trỏ sang AWS thật thì đặt biến trước khi chạy.
-"""
+"""Biến môi trường của stack local (import TRƯỚC boto3); không ghi đè biến đã đặt."""
 
 import os
 

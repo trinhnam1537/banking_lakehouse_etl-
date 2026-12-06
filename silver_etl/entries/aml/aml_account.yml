@@ -1,6 +1,5 @@
-# Silver IBM AML: tai khoan -> phap nhan (landing/aml/accounts/). Tinh, nap mot lan theo bo du lieu.
-# Khoa (bank_id, account_number): ma tai khoan chi duy nhat trong mot ngan hang.
-# entity_id gom nhieu tai khoan (o nhieu ngan hang) ve cung mot chu the -> nut Party tren do thi.
+# Silver IBM AML: tai khoan -> phap nhan (landing/aml/accounts/), tinh. Khoa (bank_id, account_number) vi ma TK chi duy nhat trong 1 ngan hang.
+# entity_id gom nhieu tai khoan ve cung mot chu the -> nut Party tren do thi.
 
 name: aml_account
 description: IBM AML - danh muc tai khoan va phap nhan so huu

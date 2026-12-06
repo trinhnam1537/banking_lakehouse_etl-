@@ -1,16 +1,4 @@
-"""Cấu hình một entry silver — đọc từ YAML (chạy tay, CI) hoặc DynamoDB (Glue).
-
-Một entry = một bảng silver. Nó trả lời năm câu hỏi:
-
-  source      đọc raw nào, bóc bản ghi ở đâu trong dòng raw
-  columns     cột nào, lấy từ đường nào, ép về kiểu gì
-  technical   khoá nghiệp vụ, ngày dữ liệu, thứ tự CDC — sinh cột ds_*
-  writer      ghi thế nào: scd2 | scd4a | simple(append/overwrite)
-  quality     điều kiện để một lần chạy được phép ghi
-
-Không có dòng Spark nào ở đây: file này phải nạp được trong CI, trong Lambda
-router và trong `python -m silver.ddl` mà không cần pyspark.
-"""
+"""Cấu hình entry silver (source/columns/technical/writer/quality) từ YAML hoặc DynamoDB — không import pyspark."""
 
 from __future__ import annotations
 
@@ -51,13 +39,7 @@ class SimpleMode(str, Enum):
 
 
 class ColumnFrom(str, Enum):
-    """Cột lấy từ đâu trong dòng raw.
-
-    record    trong bản ghi đã bóc theo records_path (mặc định)
-    response  gốc `_response` — envelope: SEC frames `tag`, GLEIF `meta...`
-    request   `_request` — tham số đã gọi (mã chứng khoán, trang)
-    line      gốc dòng raw — `_src_ingest_ts`, `_kafka_offset`...
-    """
+    """Cột lấy từ đâu trong dòng raw: record (mặc định), `_response`, `_request` hoặc gốc dòng (line)."""
 
     RECORD = "record"
     RESPONSE = "response"
@@ -155,13 +137,7 @@ class TargetSpec:
 
 @dataclass
 class PartitionDateSpec:
-    """ds_partition_date lấy từ đâu.
-
-    ingest_date  partition raw `ingest_date=YYYY-MM-DD` (mặc định — ngày kéo)
-    run_date     tham số --DATA_DATE của lần chạy (backfill)
-    column       một cột nghiệp vụ đã ép kiểu (vd. `record_date` của Treasury)
-    expr         biểu thức Spark SQL tuỳ ý
-    """
+    """Nguồn ds_partition_date: ingest_date (mặc định), run_date (--DATA_DATE), column nghiệp vụ hoặc expr Spark SQL."""
 
     source: str = "ingest_date"
     column: Optional[str] = None

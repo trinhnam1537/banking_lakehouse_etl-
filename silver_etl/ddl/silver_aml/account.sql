@@ -1,6 +1,5 @@
--- silver_aml.account — tai khoan IBM AML -> phap nhan so huu (~2 trieu dong, tinh).
--- Sinh tu entry `aml_account` (simple append). Khong partition (bang tham chieu).
--- Khoa: (bank_id, account_number). entity_id gom tai khoan ve chu the (nut Party tren do thi).
+-- silver_aml.account — tai khoan IBM AML -> phap nhan so huu (~2 trieu dong), entry `aml_account` (simple append), khong partition.
+-- Khoa: (bank_id, account_number); entity_id gom tai khoan ve chu the (nut Party).
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_aml.account (
     `bank_id` string COMMENT 'Ma ngan hang, khop transfer.from_bank / to_bank',
     `bank_name` string COMMENT 'Ten ngan hang tong hop',

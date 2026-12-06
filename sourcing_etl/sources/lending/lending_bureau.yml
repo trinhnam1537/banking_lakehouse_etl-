@@ -1,7 +1,4 @@
-# He thong cho vay gia lap: Postgres lending theo Home Credit Default Risk (Kaggle).
-# Phan tich nguon, schema, credential: docs/sourcing/lending.md
-# Profile src-vpc -> enabled: false cho toi khi repo ha tang tao profile.
-# Chay tren may: python -m local.run_entry lending_bureau
+# He thong cho vay gia lap (Postgres lending, Home Credit; docs/sourcing/lending.md); profile src-vpc -> enabled: false cho toi khi co profile.
 
 name: lending_bureau
 source_type: jdbc

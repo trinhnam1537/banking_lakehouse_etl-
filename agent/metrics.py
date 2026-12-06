@@ -1,18 +1,4 @@
-"""Tầng chỉ số (semantic / metrics layer) cho agent: thống kê TỔNG HỢP có định nghĩa sẵn, có trích dẫn.
-
-Vì sao cần (đánh giá lần 1, 18-11, câu A07, A11):
-  - Câu thống kê ("tỉ lệ đăng ký theo nghề nghiệp") không có uid/triple để trích, nên kiểm grounding chặn câu trả
-    lời dù số đúng; agent phải tự viết SQL qua tool `query` (8-12 lượt, vượt số lượt tối đa).
-  - Tool `query` chỉ đọc track_a_onto/track_a_gold; dữ liệu thống kê lại nằm ở silver.
-
-Cách làm: mỗi chỉ số là một định nghĩa CỐ ĐỊNH (bảng nguồn, độ đo, các chiều được phép, bộ lọc được phép).
-LLM chỉ chọn `metric` + `by` + `filters`; SQL sinh từ định nghĩa, tham số đi qua whitelist, không ghép chuỗi tự do.
-Mỗi kết quả trả `cite_id` = băm (chỉ số, chiều, bộ lọc) 32 hex: agent trích [metric:<cite_id>] và nêu `source_tables`.
-Kiểm grounding coi cite_id như một id đã thấy trong phiên (agent/grounding.py).
-
-Mọi bảng silver đọc qua `_cur()`: bản ghi HIỆN HÀNH (bỏ dòng xoá, lấy bản mới nhất theo ds_key), cùng quy tắc với
-transforms.common.current. Chạy dưới persona analyst: Lake Formation che cột PII; các chỉ số ở đây không cần cột PII.
-"""
+"""Tầng chỉ số cho agent: thống kê tổng hợp định nghĩa cố định, SQL sinh từ whitelist, mỗi kết quả có cite_id để trích dẫn."""
 
 from __future__ import annotations
 

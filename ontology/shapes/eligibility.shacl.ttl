@@ -1,0 +1,41 @@
+# SINH TU DONG tu ca the fin:EligibilityRule trong ontology/fingraph.ttl
+# (python -m transforms.onto.eligibility_shacl). KHONG sua tay: sua luat trong TTL roi chay lai.
+@prefix fin: <https://fingraph.hust.edu.vn/ontology#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+fin:LoanEligibilityShape a sh:NodeShape ;
+    rdfs:label "Đủ điều kiện chào Khoản vay"@vi ;
+    sh:target [ a sh:SPARQLTarget ;
+        sh:select """PREFIX fin: <https://fingraph.hust.edu.vn/ontology#> SELECT ?this WHERE { ?this fin:candidateFor fin:Loan }""" ] ;
+    sh:property [ sh:path fin:overdraft_3m ;
+                  sh:minCount 1 ;
+                  sh:datatype xsd:double ;
+                  sh:maxInclusive 0.0 ;
+                  sh:message "không thấu chi trong 3 tháng gần nhất"@vi ;
+                  rdfs:seeAlso fin:rule_loan_no_overdraft ] .
+
+fin:JuniorCardEligibilityShape a sh:NodeShape ;
+    rdfs:label "Đủ điều kiện chào Thẻ junior"@vi ;
+    sh:target [ a sh:SPARQLTarget ;
+        sh:select """PREFIX fin: <https://fingraph.hust.edu.vn/ontology#> SELECT ?this WHERE { ?this fin:candidateFor fin:JuniorCard }""" ] ;
+    sh:property [ sh:path fin:age ;
+                  sh:minCount 1 ;
+                  sh:datatype xsd:double ;
+                  sh:minInclusive 25.0 ;
+                  sh:maxInclusive 60.0 ;
+                  sh:message "khách từ 25 đến 60 tuổi (giả định có con nhỏ)"@vi ;
+                  rdfs:seeAlso fin:rule_junior_age ] .
+
+fin:GoldCardEligibilityShape a sh:NodeShape ;
+    rdfs:label "Đủ điều kiện chào Thẻ vàng"@vi ;
+    sh:target [ a sh:SPARQLTarget ;
+        sh:select """PREFIX fin: <https://fingraph.hust.edu.vn/ontology#> SELECT ?this WHERE { ?this fin:candidateFor fin:GoldCard }""" ] ;
+    sh:property [ sh:path fin:avg_balance_3m ;
+                  sh:minCount 1 ;
+                  sh:datatype xsd:double ;
+                  sh:minInclusive 50000.0 ;
+                  sh:message "số dư bình quân 3 tháng >= 50.000 CZK"@vi ;
+                  rdfs:seeAlso fin:rule_gold_min_balance ] .
+

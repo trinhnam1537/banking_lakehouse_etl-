@@ -1,6 +1,4 @@
-"""Hợp đồng ontology (bước O4, docs/ONTOLOGY-BUILD.md): TBox đúng cú pháp, nhất quán, đủ nhãn
-cho agent, taxonomy đủ mã nguồn, câu hỏi năng lực có khái niệm, SHACL bắt đồ thị sai, và
-tbox.json (Glue đọc) không lệch khỏi TTL."""
+"""Hợp đồng ontology (O4): TBox hợp lệ, đủ nhãn/taxonomy, SHACL bắt đồ thị sai, tbox.json khớp TTL."""
 
 from __future__ import annotations
 

@@ -1,32 +1,4 @@
-"""Reader cho cơ sở dữ liệu quan hệ (PostgreSQL / MySQL / MariaDB).
-
-Entry khai NGUYÊN câu SQL (`jdbc.query`); reader không tự dựng câu nào. Việc của
-reader chỉ còn:
-
-  1. kết nối (thông tin từ Secrets Manager, không bao giờ từ YAML), mở phiên
-     READ ONLY, chạy `init_sql`
-  2. bind tham số: `:watermark` (mốc CDC1), `:chunk_size`, `:run_ts`, `jdbc.params`
-  3. đọc kết quả theo luồng, chia lô, lấy mốc từ cột `cdc.watermark_column`
-
-Vì sao để SQL trong entry thay vì sinh từ schema/table như trước: nguồn thật
-hiếm khi là "SELECT * một bảng". Cần JOIN để lấy khoá nghiệp vụ, chọn cột để bỏ
-PII, ép kiểu ngay ở nguồn, hay lọc mềm (`deleted_at IS NULL`). Cách làm này giống
-`query` mode của Kafka Connect JDBC / `--query ... $CONDITIONS` của Sqoop, nhưng
-tham số tường minh (`:watermark`) thay vì để framework tự chèn WHERE.
-
-Hai chế độ đọc:
-
-  một truy vấn (mặc định)   Server-side cursor, đọc dần, phù hợp bảng vừa.
-  chia khúc (chunk_size>0)  Keyset pagination: chạy lại câu với `:watermark` mới
-                            sau mỗi khúc. Mỗi khúc là một truy vấn ngắn: không giữ
-                            transaction/snapshot hàng giờ, đứt mạng chỉ mất một
-                            khúc. Đây là cách Debezium incremental snapshot và
-                            Airbyte đọc bảng lớn.
-
-Secret dạng chuẩn mà RDS sinh khi bật managed credentials:
-
-    {"host": ..., "port": 5432, "username": ..., "password": ..., "dbname": ...}
-"""
+"""Reader CSDL quan hệ (PostgreSQL / MySQL): entry khai NGUYÊN câu SQL; reader mở phiên READ ONLY, bind tham số, đọc theo luồng/chia khúc."""
 
 from __future__ import annotations
 
@@ -102,13 +74,7 @@ class JdbcReader(Reader):
     # ---------- tham số ----------
 
     def _bind_value(self, value: Optional[str]) -> Any:
-        """Ép mốc về kiểu mà driver so sánh đúng.
-
-        - int: số thật, không phải chuỗi — so chuỗi '9' > '10'.
-        - timestamp + MySQL: 'YYYY-MM-DD HH:MM:SS[.ffffff]' UTC, vì MySQL không
-          hiểu 'T' và hậu tố '+00:00' của ISO 8601 (so sánh âm thầm sai).
-        - timestamp + Postgres: giữ ISO 8601 (timestamptz đọc được).
-        """
+        """Ép mốc về kiểu driver so đúng: int là số thật; timestamp MySQL dạng 'YYYY-MM-DD HH:MM:SS' UTC; Postgres giữ ISO 8601."""
         if value is None:
             return None
         wtype = self.cfg.cdc.watermark_type
@@ -142,9 +108,7 @@ class JdbcReader(Reader):
                 return cur
             return conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
-        # PyMySQL: cursor mac dinh tai TOAN BO ket qua truoc dong dau tien.
-        # SSDictCursor doc dan tu socket; gia la khong duoc dung lau giua hai lan
-        # doc (net_write_timeout) — moi lo chi la mot lan ghi bo dem, xa gioi han do.
+        # PyMySQL: SSDictCursor doc dan tu socket thay vi tai TOAN BO ket qua (moi lo xa gioi han net_write_timeout).
         import pymysql.cursors  # noqa: PLC0415
 
         return conn.cursor(pymysql.cursors.SSDictCursor if streaming else pymysql.cursors.DictCursor)
@@ -248,12 +212,7 @@ def _mysql_ts(value: str) -> str:
 
 
 def _jsonable(rec: Dict[str, Any]) -> Dict[str, Any]:
-    """Ép kiểu của driver về kiểu JSON ghi được.
-
-    psycopg2 trả về datetime, Decimal, UUID, memoryview... `json.dumps` không
-    nuốt được. Xử lý ở đây thay vì ở writer, vì đây là chỗ duy nhất biết dữ
-    liệu đến từ driver nào.
-    """
+    """Ép kiểu của driver (datetime, Decimal, UUID...) về kiểu JSON ghi được."""
     import decimal
     import uuid as _uuid
 

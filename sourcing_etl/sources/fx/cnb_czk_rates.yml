@@ -1,9 +1,5 @@
-# Ty gia CZK cua Ngan hang Quoc gia Sec (CNB) — VCB KHONG niem yet CZK, ma Berka/core banking
-# tinh bang CZK. File nam: Date|1 AUD|1 USD|100 JPY|... (don vi trong ten cot!), ngay dd.mm.yyyy.
-# GIUA NAM CNB chen dong header MOI khi danh sach tien doi (1993: 3 header, 1995: 3...)
-# -> csv_repeated_header: true, neu khong cac dong sau lech cot ma khong bao loi.
-# 1993-1998: ty gia THAT cua thoi Berka; 2017-2026: truc thoi gian sau khi doi +24 nam.
-# Tai lieu: docs/sourcing/fx-rates.md
+# Ty gia CZK cua CNB (VCB khong niem yet CZK). Xem docs/sourcing/fx-rates.md
+# CNB chen header MOI giua nam khi doi danh sach tien -> csv_repeated_header: true, neu khong se lech cot ma khong bao loi.
 
 name: cnb_czk_rates
 source_type: httpfile

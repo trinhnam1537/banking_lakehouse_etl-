@@ -1,20 +1,4 @@
-"""Entry YAML -> bảng job_config. Thay `aws_dynamodb_table_item` của Terraform.
-
-Item giữ ĐÚNG hình dạng Terraform từng seed (Lambda trigger, dispatcher, silver
-router và Glue đều đọc nó), nên chuyển chủ sở hữu không phải sửa phía đọc.
-
-Ba quy tắc:
-
-  1. Kiểm tra TRƯỚC khi ghi bằng đúng from_dict() mà Glue/Lambda dùng. Một
-     entry sai -> không ghi gì cả (CI đỏ), không có trạng thái nửa vời.
-  2. UpdateItem chỉ các thuộc tính mình sở hữu. Thuộc tính khác trên item
-     (last_dispatched_at của dispatcher cũ...) được giữ nguyên.
-  3. Entry bị xoá khỏi repo -> enabled = false, KHÔNG xoá item: còn lịch sử,
-     và Lambda trigger trả SKIPPED thay vì "không tìm thấy".
-
-So sánh theo NGỮ NGHĨA (config giải mã ra dict), không theo chuỗi: Terraform
-và Python tuần tự hoá JSON khác nhau, so chuỗi thì lần nào cũng thấy "đổi".
-"""
+"""Entry YAML -> bảng job_config: kiểm tra trước khi ghi, chỉ UpdateItem thuộc tính mình sở hữu, entry bị xoá thì enabled=false."""
 
 from __future__ import annotations
 

@@ -1,30 +1,5 @@
 """Sinh hoạt động core banking mới, từng ngày nghiệp vụ, ghi THẲNG vào Postgres.
-
-    python -m simulators.corebank.simulate --days 30         # 30 ngày tiếp theo
-    python -m simulators.corebank.simulate --until 2023-03-31
-    python -m simulators.corebank.simulate --live --sleep 60 # mỗi phút một ngày, chạy mãi
-
-Ngày bắt đầu = ngày sau giao dịch cuối cùng trong core.trans, nhưng không sớm hơn
-SIM_EPOCH (mặc định 2023-01-01; lịch sử Berka đã dời kết thúc 2022-12-31).
-
-Mỗi ngày, các hành vi bám theo mẫu của chính Berka (mã tiếng Séc giữ nguyên):
-
-  giao dịch thường    số lượng ~ Poisson(nhịp lịch sử của TỪNG tài khoản)
-                      VKLAD nộp tiền mặt | VYBER rút tiền mặt | VYBER KARTOU rút thẻ
-                      PREVOD NA UCET chuyển đi | PREVOD Z UCTU nhận về
-  ngày 10             lương/lương hưu (PREVOD Z UCTU, k_symbol DUCHOD cho khách > 60 tuổi)
-  ngày 15             lệnh định kỳ core.standing_order (SIPO, POJISTNE, UVER, LEASING)
-  ngày 20             trả nợ vay (UVER). Thiếu tiền -> loan.status C->D; đủ lại D->C;
-                      hết kỳ hạn -> A (đủ) / B (từng quá hạn)
-  cuối tháng          lãi UROK (dư dương), phí SLUZBY, lãi phạt SANKC. UROK (dư âm)
-  rải rác             khách mới (client + account + disp OWNER, có thể kèm thẻ),
-                      đổi điện thoại/địa chỉ, khoá thẻ  -> các bảng có updated_at thay đổi
-  mỗi ngày            khách hiện hữu MUA vay / thẻ theo xu hướng ẩn + hiệu ứng khi được hệ gợi ý chào
-                      (simulators/corebank/purchase.py; tắt bằng SIM_PURCHASES=0)
-
-Mọi thứ đi qua UPDATE/INSERT thường nên trigger updated_at chạy đúng như hệ thống
-thật — tầng sourcing CDC1 bắt được mà không biết đây là dữ liệu giả lập.
-"""
+Hành vi bám mẫu Berka (giao dịch, lương, vay, lãi, khách mới, mua sản phẩm); đi qua UPDATE/INSERT thường để CDC bắt được."""
 
 from __future__ import annotations
 

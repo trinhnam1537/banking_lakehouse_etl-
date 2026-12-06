@@ -1,15 +1,4 @@
-"""Điểm vào Glue job silver và chạy tay.
-
-Chế độ (--MODE):
-  run        (mặc định) raw -> silver cho một entry
-  ddl        chỉ tạo / tiến hoá bảng của một entry (không đọc dữ liệu)
-  apply_ddl  chạy MỌI file .sql dưới --DDL_PREFIX — tạo bảng trên Glue Catalog
-             từ thư mục silver_etl/ddl/ (Terraform upload lên S3)
-
-Cấu hình:
-  --JOB_CONFIG_TABLE + --JOB_NAME   từ DynamoDB (Glue)
-  --config <file.yml>               từ file (chạy tay)
-"""
+"""Điểm vào Glue job silver: --MODE run (mặc định) | ddl | apply_ddl; cấu hình từ DynamoDB hoặc --config <file.yml>."""
 
 from __future__ import annotations
 
@@ -109,7 +98,11 @@ def main(argv=None) -> int:
     p.add_argument("--REBUILD_FROM", dest="rebuild_from")
     p.add_argument("--RUN_ID", dest="run_id")
     p.add_argument("--DDL_PREFIX", dest="ddl_prefix")
-    p.add_argument("--MODE", dest="mode", default="run", choices=["run", "ddl", "apply_ddl"])
+    p.add_argument("--MODE", dest="mode", default="run", choices=["run", "ddl", "apply_ddl", "maintain"])
+    # --MODE maintain: bao tri Iceberg cac database silver (transforms/ops/iceberg_maintenance.py); role silver co ALL
+    p.add_argument("--DATABASES", dest="databases", default="")
+    for k in ("TABLES", "RETAIN_DAYS", "RETAIN_LAST", "ORPHAN_DAYS", "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN"):
+        p.add_argument(f"--{k}", dest=f"maint_{k.lower()}", default=None)
     args, _ = p.parse_known_args(argv)
 
     # SFN truyen chuoi rong cho tham so khong dung ("--MANIFEST ''") -> coi nhu khong co
@@ -118,6 +111,17 @@ def main(argv=None) -> int:
             setattr(args, k, None)
 
     spark = spark_session()
+
+    if args.mode == "maintain":
+        from transforms.ops.iceberg_maintenance import maintain
+
+        dbs = [x for x in (args.databases or "").split(",") if x]
+        if not dbs:
+            raise SystemExit("--MODE maintain can --DATABASES silver_corebank,silver_cards,...")
+        extra = {k: getattr(args, f"maint_{k.lower()}") for k in ("TABLES", "RETAIN_DAYS", "RETAIN_LAST", "ORPHAN_DAYS",
+                                                                  "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN")}
+        res = maintain(spark, dbs, {k: v for k, v in extra.items() if v not in (None, "")})
+        return 0 if res["summary"]["failed_steps"] == 0 else 1
 
     if args.mode == "apply_ddl":
         n = apply_ddl_dir(spark, args.ddl_prefix or "silver_etl/ddl")

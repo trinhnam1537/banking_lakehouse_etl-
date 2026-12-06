@@ -1,22 +1,5 @@
-"""onto.build_graph — mapping + silver -> track_a_onto.entity, track_a_onto.triple (bước O7).
-
-    aws glue start-job-run --job-name fingraph-dev-onto-spark \
-        --arguments '{"--TRANSFORM":"onto.build_graph"}'
-    # chỉ dựng một số nguồn:  "--MAPPINGS":"berka,mbd"
-
-Luồng:
-  1. Đọc TBox (tbox.json) + mapping (mappings/*.yml), KIỂM TĨNH (mapping.validate): lớp,
-     quan hệ, domain/range. Sai thì dừng trước khi đọc dữ liệu.
-  2. Mỗi bảng silver được tham chiếu -> view tạm chỉ giữ bản HIỆN HÀNH (ds_is_current, bỏ
-     dòng xoá, khoá trùng lấy bản mới nhất theo ds_etl_timestamp).
-  3. Sinh node (entities + node sản phẩm từ TBox + node ProductHolding) và cạnh.
-  4. KIỂM BẤT BIẾN (docs/ONTOLOGY-BUILD.md O7). Vi phạm -> raise, KHÔNG ghi: bảng giữ phiên
-     bản cũ, agent không bao giờ đọc một đồ thị hỏng.
-  5. Ghi đè toàn bộ (createOrReplace): idempotent, snapshot Iceberg cũ còn để so phiên bản.
-
-Mỗi lần dựng lại TOÀN BỘ nguồn được chọn. Khi chỉ dựng một số nguồn (--MAPPINGS), các
-nguồn khác bị xoá khỏi bảng — dùng cho thử nghiệm; lịch chạy thật dựng tất cả.
-"""
+"""onto.build_graph — mapping + silver hiện hành -> track_a_onto.entity/triple (O7): kiểm tĩnh, kiểm bất biến rồi mới ghi đè.
+--MAPPINGS chỉ dựng một số nguồn (thử nghiệm) — các nguồn khác bị xoá khỏi bảng."""
 
 from __future__ import annotations
 
@@ -374,10 +357,7 @@ def build(spark, mappings: List[M.Mapping], tb: Dict[str, Any]):
     triple = triple.withColumn("triple_id", ids.triple_id_col(
         F.col("subject_uid"), F.col("predicate_iri"), F.coalesce(F.col("object_uid"), F.col("object_literal")),
         F.col("valid_from"), F.col("source_dataset")))
-    # Chốt kết quả MỘT lần (cắt lineage): đồ thị là hợp của hàng chục nhánh SQL/join; không chốt thì
-    # mỗi phép kiểm bất biến tính lại cả cây và kế hoạch truy vấn phình tới mức driver hết heap khi
-    # in plan (gặp khi dựng berka + corebank cùng lúc). localCheckpoint giữ trên executor, đủ cho
-    # một job chạy lại được từ đầu.
+    # Chốt kết quả MỘT lần (cắt lineage): không chốt thì mỗi phép kiểm tính lại cả cây, plan phình làm driver hết heap.
     return entity.localCheckpoint(eager=True), triple.localCheckpoint(eager=True), expectations
 
 

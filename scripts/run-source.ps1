@@ -1,20 +1,4 @@
-﻿# Chạy thử một job sourcing từ đầu đến cuối: nguồn -> S3 raw -> job_log.
-#
-#   .\scripts\run-source.ps1                                  # berka_order, chay tren AWS qua Lambda trigger
-#   .\scripts\run-source.ps1 -Job berka_trans                 # job khac
-#   .\scripts\run-source.ps1 -Mode local                      # chay tren may, ghi S3 that
-#   .\scripts\run-source.ps1 -Mode dry                        # chi doc nguon, khong ghi gi
-#
-# Ba chế độ, từ rẻ đến đắt:
-#
-#   dry    Đọc nguồn thật, đếm bản ghi, không ghi gì. Nguồn API: không cần AWS.
-#          Nguồn JDBC (Berka): CẦN credential, vì thông tin kết nối nằm trong
-#          Secrets Manager (fingraph/src/...). Cần .venv của repo này (README).
-#   local  Chạy framework trên máy, ghi S3 và DynamoDB thật. Không tốn Glue.
-#   glue   Gọi Lambda trigger -> Step Functions -> Glue job dùng chung của profile.
-#          Đây là đường chạy thật khi có lịch — test đúng IAM, đúng bản code
-#          đã deploy (ETL_RELEASE), đúng khoá theo entry.
-#
+﻿# Chạy thử một job sourcing nguồn -> S3 raw -> job_log; -Mode dry (chỉ đọc nguồn) | local (ghi S3 thật) | glue (mặc định, qua Lambda trigger).
 # Yêu cầu cho local/glue: credential còn hạn (. .\docs\iam\assume.ps1).
 
 param(
@@ -44,8 +28,7 @@ $jobLogTable = "$prefix-src-job-log"
 Push-Location $repoRoot
 try {
     # ---------- 1. Doc nguon: luon chay truoc, re va bat loi YAML som ----------
-    # Goi reader truc tiep, KHONG qua `sourcing.main --dry-run`: runner van
-    # ghi RUN# vao DynamoDB ke ca khi dry-run, nen buoc nay khong can AWS.
+    # Goi reader truc tiep (khong qua sourcing.main --dry-run vi runner van ghi RUN# vao DynamoDB).
     Write-Host "== [1] Doc nguon $Job ($relYml)" -ForegroundColor Cyan
     & $python -c @"
 from sourcing.config import load_config
@@ -77,9 +60,7 @@ if isinstance(rec, dict):
     if (-not $env:AWS_ACCESS_KEY_ID) {
         throw "Chua co credential. Chay assume.ps1 cua repo ha tang (docs\iam\assume.ps1)"
     }
-    # Bucket: bien moi truong LAKEHOUSE_BUCKET, hoac .env o goc repo nay.
-    # .env sinh tu terraform output, chay tu REPO HA TANG:
-    #   .\scripts\gen-env.ps1 -Out ..\banking_lakehouse_etl\.env
+    # Bucket: bien moi truong LAKEHOUSE_BUCKET, hoac .env (sinh bang scripts/gen-env.ps1 o repo ha tang).
     $bucket = $env:LAKEHOUSE_BUCKET
     $envFile = Join-Path $repoRoot ".env"
     if (-not $bucket -and (Test-Path $envFile)) {
@@ -100,9 +81,7 @@ if isinstance(rec, dict):
         if ($LASTEXITCODE -ne 0) { throw "Job that bai (exit $LASTEXITCODE)" }
     }
     else {
-        # Glue job theo entry da go (10-12): moi entry chay tren Glue job DUNG CHUNG
-        # cua profile, qua Lambda trigger -> Step Functions (khoa entry, Timeout,
-        # ghim ban code --ETL_RELEASE). Chay qua Lambda la dung duong chay that.
+        # Chay qua Lambda trigger -> Step Functions tren Glue job DUNG CHUNG cua profile (dung duong chay that).
         $fn = "$prefix-trigger"
         Write-Host "== [3] Lambda $fn {job_id: src.$Job}, doi toi da 14 phut" -ForegroundColor Cyan
         $payload = Join-Path ([System.IO.Path]::GetTempPath()) "run-source-payload.json"

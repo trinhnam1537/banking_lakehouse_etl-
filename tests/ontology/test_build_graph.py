@@ -1,8 +1,4 @@
-"""onto.build_graph (O7) trên Spark + Iceberg local: silver mẫu nhỏ -> entity, triple.
-
-Dữ liệu mẫu Berka đủ cho mọi loại mục: node, cạnh, cạnh gộp (transfersTo theo tháng), holding
-n-ary có lớp cố định (Loan) và tra theo skos:notation (thẻ, k_symbol). Đáp án tính tay ở comment.
-"""
+"""onto.build_graph (O7) trên Spark + Iceberg local: silver Berka mẫu nhỏ -> entity, triple (mọi loại mục)."""
 
 from __future__ import annotations
 

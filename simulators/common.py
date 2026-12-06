@@ -1,25 +1,4 @@
-"""Dùng chung cho mọi simulator: kết nối, đồng hồ nghiệp vụ, ghi inbox S3, nhãn trễ.
-
-Mọi tham số lấy từ biến môi trường, mặc định trỏ vào stack local
-(`local/docker-compose.yml`). Chạy trên EC2 "hệ thống nguồn" thì chỉ đổi biến.
-
-    COREBANK_DSN     postgresql://corebank:corebank@localhost:5433/corebank
-    LENDING_DSN      postgresql://lending:lending@localhost:5434/lending
-    KAFKA_BOOTSTRAP  localhost:19092
-    RAW_BUCKET       bucket chứa landing/_inbox/ (file EOD, nhãn)
-    AWS_ENDPOINT_URL http://localhost:5050 khi dùng moto (bỏ trống trên AWS)
-    SIM_EPOCH        2023-01-01 — ngày nghiệp vụ đầu tiên sau dữ liệu lịch sử
-    DATA_DIR         ./data — nơi đặt file Kaggle đã tải (bị .gitignore)
-
-ĐỒNG HỒ CHUNG. Bảy nguồn đến từ bảy thời kỳ khác nhau (Berka 1993-98, IBM AML
-09/2022, Sparkov 2019-20, PaySim không có ngày...). Simulator dời tất cả về một
-trục: lịch sử kết thúc trước SIM_EPOCH, dữ liệu mới sinh từ SIM_EPOCH trở đi.
-Tỷ giá VCB có từ giữa 2020 nên trục này quy đổi được sang VND.
-
-NHÃN TRỄ. Nhãn gian lận/rửa tiền/vỡ nợ KHÔNG đi cùng giao dịch: ngân hàng chỉ
-biết sau điều tra hoặc chargeback. `LabelSink` giữ nhãn lại N ngày nghiệp vụ rồi
-mới ghi thành file riêng — demo phát hiện thời gian thực không bị rò nhãn.
-"""
+"""Dùng chung cho mọi simulator: kết nối (biến môi trường), đồng hồ nghiệp vụ chung từ SIM_EPOCH, ghi inbox S3, nhãn trễ."""
 
 from __future__ import annotations
 
@@ -85,11 +64,7 @@ def lending_conn():
 
 
 def kafka_producer(client_id: str):
-    """Producer an toàn: idempotent + acks=all — producer thử lại không sinh bản trùng.
-
-    Broker có SASL (máy nguồn EC2): đặt KAFKA_SASL_USERNAME / KAFKA_SASL_PASSWORD
-    (KAFKA_SASL_MECHANISM mặc định SCRAM-SHA-512). Không đặt = PLAINTEXT (Redpanda local).
-    """
+    """Producer idempotent + acks=all; đặt KAFKA_SASL_USERNAME / KAFKA_SASL_PASSWORD nếu broker có SASL."""
     from confluent_kafka import Producer
 
     from sourcing.readers.kafka import sasl_conf
@@ -153,11 +128,7 @@ def stable_id(*parts: Any, n: int = 20) -> str:
 
 
 class LabelSink:
-    """Gom nhãn theo ngày nghiệp vụ, ghi file sau `delay_days` ngày.
-
-    Gọi `advance(today)` mỗi khi đồng hồ sang ngày mới; `close()` xả phần còn lại
-    (khi phát lại xong toàn bộ file).
-    """
+    """Gom nhãn theo ngày nghiệp vụ, ghi file sau `delay_days` ngày; gọi advance(today) mỗi ngày mới, close() xả phần còn lại."""
 
     def __init__(self, source: str, header: Sequence[str], delay_days: int, dry: bool = False):
         self.source, self.header, self.delay, self.dry = source, list(header), delay_days, dry

@@ -1,31 +1,4 @@
-"""Lambda trigger — MỘT cửa vào cho mọi luồng job.
-
-    EventBridge Scheduler (mỗi job một lịch)   {"job_id": "src.x", "trigger": {...}}
-    Gọi tay / Lambda console "Test"             {"job_id": "src.x", "wait_seconds": 300}
-    EventBridge rule "Job Run Succeeded"        luồng trước chạy xong -> luồng sau
-    SQS (nếu sau này cần đệm)                   {"Records": [{"body": "<một trong các dạng trên>"}]}
-        │
-        ▼
-    Lambda NÀY
-      · chuẩn hoá mọi dạng event -> RunRequest
-      · đọc job_config MỘT lần, áp override, kiểm tra bằng đúng from_dict()
-      · ghi ORCH#<run_id> có điều kiện (chống chạy trùng cùng một tick lịch)
-      · StartExecution(job-runner, name=<type>-<job>-<run_id>)
-      · (tuỳ chọn) đợi execution xong rồi trả tóm tắt — để test không cần script
-        │
-        ▼
-    Step Functions job-runner (dùng chung mọi luồng)
-      Glue startJobRun.sync -> RecordSuccess/RecordFailure -> (chain) PutEvents
-
-job_id: `<type>.<ten>` — `src.gleif_lei`, `slv.gleif_legal_entity`. Không có
-tiền tố thì hiểu là DEFAULT_JOB_TYPE (src), để `gleif_lei` vẫn chạy được.
-
-Ba action:
-    run       (mặc định) kích một lần chạy
-    validate  chỉ đọc config + override + kiểm tra, trả tham số Glue sẽ truyền.
-              Không ghi gì, không tốn Glue.
-    status    checkpoint + vài lần chạy gần nhất (hoặc đúng một run_id)
-"""
+"""Lambda trigger — MỘT cửa vào mọi luồng job: event -> RunRequest -> kiểm config -> StartExecution (action run/validate/status)."""
 
 from __future__ import annotations
 
@@ -125,12 +98,7 @@ class Trigger:
         return self._release_cache["value"]
 
     def _attach_release(self, jt: JobType, prep) -> Optional[str]:
-        """Job dùng chung: ghim ĐÚNG một bản code cho lần chạy này.
-
-        Không ghim thì bootstrap tự đọc con trỏ SSM lúc Glue khởi động — vẫn
-        chạy được, nhưng deploy giữa lúc chờ khởi động sẽ đổi code dưới chân
-        lần chạy. Spark còn cần --extra-py-files để executor có code.
-        """
+        """Ghim ĐÚNG một bản code cho lần chạy (tránh deploy giữa chừng đổi code); Spark cần thêm --extra-py-files."""
         if not prep.profile:
             return None
         release = self.current_release()
@@ -145,12 +113,7 @@ class Trigger:
 
     @staticmethod
     def lease_fields(timeout_minutes: int, now: float) -> Dict[str, str]:
-        """Khoá theo entry cho Step Functions (job dùng chung không còn tự tuần tự).
-
-        lease_until = hết timeout Glue + 10 phút dư: lần chạy treo/bị giết mà không
-        kịp nhả khoá thì khoá tự hết hạn, không khoá entry mãi. Chuỗi số vì
-        Step Functions chỉ nhét chuỗi vào thuộc tính N của DynamoDB.
-        """
+        """Khoá theo entry cho Step Functions: lease_until = timeout Glue + 10 phút để khoá treo tự hết hạn (chuỗi vì SFN chỉ ghi chuỗi vào N)."""
         until = int(now) + int(timeout_minutes) * 60 + 600
         return {"lease_now": str(int(now)), "lease_until": str(until),
                 "lease_expires": str(until + 86400)}

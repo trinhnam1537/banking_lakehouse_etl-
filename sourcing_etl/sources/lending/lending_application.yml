@@ -1,9 +1,5 @@
-# He thong cho vay gia lap: Postgres lending theo Home Credit Default Risk (Kaggle).
-# Phan tich nguon, schema, credential: docs/sourcing/lending.md
-# Profile src-vpc -> enabled: false cho toi khi repo ha tang tao profile.
-# Chay tren may: python -m local.run_entry lending_application
-# days_employed = 365243 la MA 'khong di lam/huu' cua nguon, khong phai so ngay.
-# extra: cac cot it dung cua 122 cot goc (jsonb) — raw giu nguyen, silver chon.
+# He thong cho vay gia lap (Postgres lending, Home Credit; docs/sourcing/lending.md); profile src-vpc -> enabled: false cho toi khi co profile.
+# days_employed = 365243 la MA 'khong di lam/huu', khong phai so ngay; extra (jsonb) giu cac cot it dung.
 
 name: lending_application
 source_type: jdbc

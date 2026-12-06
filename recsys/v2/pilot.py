@@ -1,23 +1,4 @@
-"""Pilot với NGƯỜI DÙNG THẬT cho hệ gợi ý v2 (docs/RECSYS-PILOT.md).
-
-    python -m recsys.v2.pilot build --participants 8      # sinh bài đánh giá -> recsys/v2/pilot/tasks.parquet
-    streamlit run apps/portal/app.py                      # người tham gia làm bài ở trang "Đánh giá mù (pilot)"
-    python -m recsys.v2.pilot analyze [--sus sus.csv]     # -> recsys/v2/reports/berka/pilot.md
-
-Vì sao cần: mô phỏng online (online.py) cho khách ảo trả lời theo nhãn thật, nên nó chỉ kiểm chứng PHƯƠNG PHÁP
-thử nghiệm, không đo được người dùng thật thấy gợi ý thế nào. Pilot đo ba thứ mà offline và mô phỏng không đo được:
-
-  1. Sở thích mù: người đóng vai RM xem hồ sơ khách, chọn danh sách A hay B (một là v2, một là độ phổ biến, thứ tự
-     ngẫu nhiên, nhãn ẩn). Đây là interleaving / so sánh cặp do NGƯỜI làm: nhạy hơn A/B nhiều lần với ít người.
-  2. Lý do có ích không: chấm 1-5 lời giải thích SHAP của v2, và "lý do có khớp hồ sơ không".
-  3. Khả dụng: bảng hỏi SUS (10 câu) sau phiên.
-
-Bài lấy từ tháng TEST (đã biết khách mua gì 3 tháng sau), nên phân tích thêm được: người chọn danh sách nào thì
-top-1 của danh sách đó có trúng sản phẩm khách thật sự mua không (người so với mô hình so với hành vi thật).
-
-Chỉ chọn khách mà top-1 của hai chính sách KHÁC nhau (nếu giống nhau thì so sánh vô nghĩa). Mỗi người làm
-TASKS_PER_PERSON bài: ANCHORS bài chung cho mọi người (đo độ đồng thuận giữa người chấm) + phần còn lại riêng.
-"""
+"""Pilot với người dùng thật (build / analyze): sở thích mù A/B, chấm lý do, SUS (docs/RECSYS-PILOT.md)."""
 
 from __future__ import annotations
 

@@ -1,27 +1,5 @@
-"""SCD4a snapshot — MỘT bảng chứa cả hiện hành lẫn lịch sử.
-
-Bảng partition theo ds_partition_date; mỗi partition là ẢNH CHỤP ĐẦY ĐỦ của
-ngày đó. Lần chạy cho ngày D ghi đè ĐÚNG partition D (dynamic overwrite) —
-chạy lại ngày D bao nhiêu lần cũng ra cùng kết quả.
-
-  "main"  = partition mới nhất:   WHERE ds_partition_date = (SELECT max(...))
-  "hist"  = mọi partition cũ hơn.
-
-ds_record_status so với ảnh chụp LIỀN TRƯỚC (ngày lớn nhất < D):
-
-  I  key mới xuất hiện
-  U  key có, ds_hash khác
-  N  key có, không đổi
-  D  key có ở ảnh trước, ảnh này không còn (emit_deletes) — dòng mang giá trị
-     của ảnh trước, để truy vấn "hôm nay mất những ngân hàng nào" không cần join.
-
-Đổi lấy sự đơn giản đó là dung lượng: mỗi ngày một bản đầy đủ. Với 27.834 ngân
-hàng × 365 ngày ≈ 10 triệu dòng/năm — Iceberg + Parquet nén vẫn nhỏ. Bảng
-hàng trăm triệu dòng mà ít đổi thì dùng SCD2.
-
-GIỚI HẠN CÓ CHỦ Ý: một lô chỉ một ngày. Backfill ngày cũ làm status của các
-ngày SAU nó thành cũ (so sánh với nền đã đổi) — chạy lại các ngày sau theo thứ tự.
-"""
+"""SCD4a: mỗi partition ds_partition_date là ảnh chụp đầy đủ, ghi đè đúng partition D; status I/U/N/D so với ảnh liền trước.
+Một lô chỉ một ngày — backfill ngày cũ thì phải chạy lại các ngày sau theo thứ tự."""
 
 from __future__ import annotations
 

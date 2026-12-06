@@ -1,5 +1,4 @@
--- silver_paysim.fraud_label — nhan gian lan PaySim, den tre 30 ngay (chi huan luyen / danh gia).
--- Sinh tu entry `paysim_fraud_label` (simple append). Khong partition.
+-- silver_paysim.fraud_label — nhan gian lan PaySim, den tre 30 ngay; entry `paysim_fraud_label` (simple append), khong partition.
 -- Khoa: txn_ref -> silver_paysim.transaction.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_paysim.fraud_label (
     `txn_ref` string COMMENT 'Khoa noi voi silver_paysim.transaction',

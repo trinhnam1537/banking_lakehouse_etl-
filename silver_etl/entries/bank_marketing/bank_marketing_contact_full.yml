@@ -1,8 +1,5 @@
-# Silver UCI Bank Marketing (bank-full.csv, 45.211 dong, 05/2008-11/2010) — docs/sourcing/uc2-datasets.md
-# Nguon: entry sourcing `bank_marketing_full` (httpfile, CDC5) -> landing/bank_marketing/full/
-# Mot dong = mot lan goi telemarketing toi mot khach (KHONG co ma khach). Nhan UC2: subscribed.
-# Bo tinh, chup lai toan bo moi lan -> simple overwrite_table. Khoa: (source_file, source_row).
-# Luu y: duration_sec chi biet SAU cuoc goi -> RO RI nhan neu dung lam dac trung du doan.
+# Silver UCI Bank Marketing bank-full (45.211 lan goi, khong ma khach): bo tinh -> overwrite_table, khoa (source_file, source_row).
+# Luu y: duration_sec chi biet SAU cuoc goi -> RO RI nhan neu dung lam dac trung.
 
 name: bank_marketing_contact_full
 description: Bank Marketing (bank-full) - lan goi telemarketing va ket qua dang ky tien gui co ky han

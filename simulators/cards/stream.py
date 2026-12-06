@@ -1,26 +1,5 @@
 """Giao dịch thẻ kiểu Sparkov -> Kafka topic card.authorizations (+ chargeback trễ).
-
-    python -m simulators.cards.stream generate --days 7 --speed 0          # 7 ngày nghiệp vụ, nhanh nhất
-    python -m simulators.cards.stream generate --live --rate 5             # giờ THẬT, ~5 giao dịch/giây
-                                       # (--rate: thêm chủ thẻ Faker tới đủ nhịp, mỗi thẻ giữ nhịp người thật)
-    python -m simulators.cards.stream replay data/sparkov/fraudTrain.csv   # phát lại bộ Kaggle
-
-Bộ Kaggle (1,85 triệu giao dịch 2019-2020, 1.000 khách Mỹ, sinh bằng Sparkov):
-    kaggle datasets download -d kartik2112/fraud-detection -p data/sparkov --unzip
-
-Chế độ `generate` tái hiện cách Sparkov sinh dữ liệu (hồ sơ khách theo tuổi/giới,
-nhóm merchant, số tiền phân phối gamma, giờ giao dịch theo hồ sơ, gian lận theo đợt)
-nhưng CHỦ THẺ LÀ KHÁCH CORE BANKING: cc_num = core.card.card_number, họ tên/giới/
-ngày sinh lấy từ core.client. Nhờ vậy luồng thẻ nối được về khách hàng và tài khoản.
-Không đọc được corebank thì tự sinh 1.000 chủ thẻ bằng Faker.
-
-Giữ đúng tên cột của Sparkov (trans_date_trans_time, cc_num, merchant, category, amt,
-first, last, gender, street, city, state, zip, lat, long, city_pop, job, dob, trans_num,
-unix_time, merch_lat, merch_long) để mã xử lý viết cho bộ Kaggle dùng lại được.
-Khác Sparkov: cc_num là số thẻ ĐÃ CHE (PCI DSS) kèm card_token = md5(số thẻ) để nối
-về core.card; bỏ tiền tố "fraud_" vô nghĩa ở tên merchant; is_fraud KHÔNG đi vào Kafka
-mà thành file chargeback landing/_inbox/cards/labels/ sau --label-delay-days ngày.
-"""
+Chủ thẻ là khách core banking, giữ tên cột Sparkov; số thẻ đã che, is_fraud thành file chargeback trễ."""
 
 from __future__ import annotations
 
@@ -78,10 +57,7 @@ def _synthetic(fake, i: int) -> Dict:
 
 
 def holders(rng: random.Random, target_daily: float = 0.0) -> List[Dict]:
-    """Chu the = khach core banking. target_daily > 0 (--live): them chu the Faker cho toi
-    khi tong nhip >= target_daily giao dich/ngay. Moi the van giu nhip 0,5-3 giao dich/ngay
-    nhu khach that, nen rule theo the (VELOCITY, so tien so voi baseline) khong phai doi;
-    so dot gian lan cung tang theo so the."""
+    """Chu the = khach core banking; --live them chu the Faker toi khi du nhip target_daily, moi the giu nhip nguoi that."""
     from faker import Faker
 
     fake = Faker("cs_CZ")
@@ -201,9 +177,7 @@ def cmd_generate(args) -> None:
         wall0, sim0 = time.monotonic(), dt.datetime.combine(d, dt.time())
         for ts, ev, fraud in evs:
             if args.live:
-                # Gio THAT: event_ts = dong ho. Truoc 11-09 chi ngu toi da 1/rate giay moi giao
-                # dich -> mot ngay mo phong phat het trong ~13 phut, event_ts chay truoc gio that
-                # hang thang (repo ha tang SETUP-LOG, su co 11-09). Nhip do so chu the quyet dinh.
+                # Gio THAT: event_ts = dong ho, nhip do so chu the quyet dinh (tranh event_ts chay truoc gio that, su co 11-09).
                 if ts < started:
                     continue  # phan da qua cua ngay dau (vd vua khoi dong lai): khong phat bu
                 wait = (ts - dt.datetime.utcnow()).total_seconds()

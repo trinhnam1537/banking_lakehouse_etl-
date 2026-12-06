@@ -1,8 +1,5 @@
-# Silver MBD-mini (Sber AI Lab) targets — docs/sourcing/uc2-datasets.md
-# Nguon: entry sourcing `mbd_targets` (httpfile tar.gz parquet, CDC5) -> landing/mbd/targets/
-# Mot dong = (khach doanh nghiep, thang bao cao). target_1..4 = khach mua san pham k trong
-# thang SAU (ten san pham bi an danh -> fin:AnonymousProduct_k tren ontology).
-# Bo tinh -> overwrite_table. ds_partition_date = thang bao cao (mon), ~12 gia tri.
+# Silver MBD-mini targets (docs/sourcing/uc2-datasets.md): (khach DN, thang), target_1..4 = mua san pham k thang SAU (an danh).
+# Bo tinh -> overwrite_table; ds_partition_date = thang bao cao.
 
 name: mbd_target_month
 description: MBD-mini - nhan mua 4 san pham an danh theo khach x thang

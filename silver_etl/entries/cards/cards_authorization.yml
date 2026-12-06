@@ -1,11 +1,5 @@
-# Silver giao dich the (kieu Sparkov) — docs/sourcing/cards.md
-# Nguon: entry sourcing `cards_authorizations` (Kafka card.authorizations, profile edge, micro-batch 5 phut)
-#   -> landing/cards/authorizations/. Ban tin JSON nam trong `value` (shape kafka_message).
-# Bang SU KIEN: append theo manifest (moi micro-batch mot manifest). Khoa trans_num; at-least-once
-# cua Kafka -> khu trung theo trans_num trong lo.
-# Noi voi core banking: card_token = md5(so the) = silver_corebank.card.card_token.
-# PII: ho ten, dia chi, ngay sinh, nghe nghiep cua chu the -> phan quyen LF (cot) khi mo cho DA/BA.
-# Nhan gian lan KHONG o day: den tre 20 ngay qua cards_chargebacks.
+# Silver giao dich the (docs/sourcing/cards.md): Kafka card.authorizations micro-batch -> append, khu trung trans_num; nhan den tre qua chargeback.
+# Noi corebank: card_token = md5(so the); PII chu the -> phan quyen LF theo cot.
 
 name: cards_authorization
 description: Giao dich the (authorization) tu Kafka, append theo micro-batch

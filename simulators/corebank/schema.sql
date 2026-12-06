@@ -1,14 +1,4 @@
--- "Core banking" giả lập: dữ liệu Berka (ngân hàng Séc 1993-1998, dời +24 năm)
--- cộng simulator sinh giao dịch mới từ 2023-01-01 (simulators/corebank/simulate.py).
---
--- Khác bản gốc CTU ở những chỗ một hệ thống nguồn thật PHẢI có, và tầng sourcing
--- dựa vào:
---   * created_at / updated_at (trigger tự cập nhật)  -> mốc CDC1 cho bảng bị SỬA
---   * trans_id tăng dần, trans chỉ INSERT (append)    -> CDC1 chia khúc theo trans_id
---   * xoá mềm (status), không DELETE                   -> CDC1 không mất bản ghi xoá
---   * tên cột đọc được thay cho A2..A16, mã tiếng Séc giữ nguyên (silver dịch)
---   * họ tên / số định danh giả lập cho client          -> sàng lọc cấm vận có cái để so
---
+-- "Core banking" giả lập từ Berka (dời +24 năm), thêm created_at/updated_at, xoá mềm, trans append-only cho CDC.
 -- File này được Postgres chạy MỘT lần khi khởi tạo volume (docker-entrypoint-initdb.d).
 
 CREATE SCHEMA IF NOT EXISTS core;
@@ -143,10 +133,8 @@ BEGIN
   END LOOP;
 END $$;
 
--- User CHỈ ĐỌC cho ETL (secret fingraph/src/corebank_pg). Không dùng user chủ DB.
--- Role PHẢI có sẵn trước file này, và mật khẩu KHÔNG nằm ở đây:
---   local: local/initdb/corebank-roles.sql (etl_reader/etl_reader, chỉ cho máy dev)
---   AWS:   máy nguồn tự sinh mật khẩu (repo hạ tầng modules/kafka/scripts/corebank-init.sh)
+-- User CHỈ ĐỌC cho ETL (secret fingraph/src/corebank_pg); role phải có sẵn, mật khẩu KHÔNG nằm ở đây
+-- (local: local/initdb/corebank-roles.sql; AWS: corebank-init.sh của repo hạ tầng).
 GRANT USAGE ON SCHEMA core TO etl_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA core TO etl_reader;
 ALTER DEFAULT PRIVILEGES IN SCHEMA core GRANT SELECT ON TABLES TO etl_reader;

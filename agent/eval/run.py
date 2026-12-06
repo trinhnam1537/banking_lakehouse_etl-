@@ -1,18 +1,4 @@
-"""Chạy bộ câu hỏi đánh giá agent (bước O12, agent/README.md mục A7; chi tiết docs/AI-AGENT.md mục 9).
-
-    # Xem kế hoạch + ước chi phí, KHÔNG gọi model (mặc định)
-    python -m agent.eval.run --workgroup fingraph-dev-analyst
-    # Chạy thật (tốn tiền model): thêm --yes
-    python -m agent.eval.run --workgroup fingraph-dev-analyst --truth-workgroup fingraph-dev-de \
-        --neptune fingraph-dev-neptune-ops --only A01,A03,B01 --yes
-
-Mỗi câu: (1) chạy `truth_sql` trên SILVER dưới workgroup DE -> đáp án độc lập với đồ thị; (2) hỏi agent dưới
-workgroup analyst; (3) chấm TẤT ĐỊNH bằng code (không dùng LLM chấm): refuse | contains | exact_set | number.
-Chấm tự động là CẬN DƯỚI có thể kiểm lại: exact_set chỉ đo độ phủ (recall) nên mọi câu exact_set được đánh dấu
-`manual_check` để người chấm xem thêm độ chính xác (precision) và nội dung trích dẫn.
-
-Kết quả: agent/eval/results/<thời điểm>.jsonl (từng câu, gồm câu trả lời, tool, token) và .md (bảng tổng hợp).
-"""
+"""Chạy bộ câu hỏi đánh giá agent: đáp án từ silver, chấm tất định bằng code; mặc định chỉ ước chi phí, --yes để chạy thật."""
 
 from __future__ import annotations
 
@@ -28,9 +14,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 HERE = Path(__file__).resolve().parent
 QUESTIONS = HERE / "questions.yml"
 
-# Giá theo model (USD / triệu token, giá vào / ra; đọc cache 0,1x, ghi cache 1,25x giá vào). Giá Claude API;
-# Bedrock global inference profile cùng mức với Claude API cho các model này (kiểm lại trên trang giá Bedrock
-# trước khi đưa vào luận văn). Khoá là chuỗi con của model id.
+# Giá theo model (USD / triệu token vào / ra; đọc cache 0,1x, ghi cache 1,25x); khoá là chuỗi con của model id.
 MODEL_PRICES = {"opus-5-5": (4.0, 20.0), "opus-4-6": (5.0, 25.0), "sonnet-4-6": (3.0, 15.0),
                 "haiku-4-5": (1.0, 5.0)}
 
@@ -163,11 +147,7 @@ def _found(item: str, text_f: str) -> bool:
 
 def grade(q: Dict[str, Any], text: str, stop_reason: str, truth_rows: Optional[Sequence[Dict[str, Any]]]
           ) -> Dict[str, Any]:
-    """{passed: bool | None, detail, manual_check}. passed None = không chấm được (thiếu đáp án).
-
-    Ràng buộc bổ sung cho MỌI kiểu chấm (rubric câu giải thích, 12-2026):
-      require_citation: [uid | triple | metric]  câu trả lời phải có ít nhất một trích dẫn mỗi loại
-      forbid_contains:  [...]                     không được chứa (vd nêu tuổi / giới tính làm lý do gợi ý)"""
+    """{passed, detail, manual_check}; passed None = không chấm được. Hỗ trợ thêm require_citation / forbid_contains."""
     base = _grade_core(q, text, stop_reason, truth_rows)
     extra = []
     for kind in q.get("require_citation", []):

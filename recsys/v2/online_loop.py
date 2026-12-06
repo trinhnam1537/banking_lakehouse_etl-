@@ -1,22 +1,4 @@
-"""Đánh giá ONLINE trên VÒNG PHẢN HỒI KHÉP KÍN (docs/KE-HOACH-HOAN-THIEN.md P1-6).
-
-    python -m recsys.v2.online_loop [--window 2]     # -> reports/corebank/online_loop.{md,json}
-
-Khác recsys/v2/online.py (khách ảo trả lời theo nhãn lịch sử): ở đây lượt mua là sự kiện NGHIỆP VỤ do simulator core
-banking sinh (xu hướng ẩn + hiệu ứng khi được chào, simulators/corebank/purchase.py), đi qua đúng đường dữ liệu thật:
-Postgres -> sourcing CDC -> silver -> gold corebank_product_event. Hệ gợi ý không biết mô hình ẩn.
-
-Đầu vào:
-  - danh sách chào đã xuất (track-a/gold/_exports/reco_offers/corebank/history/*.json): mỗi gợi ý có nhóm A/B; khách
-    holdout (10%, băm ổn định) được chấm nhưng KHÔNG được chào;
-  - lượt mua: track_a_gold.corebank_product_event, tháng mua trong [tháng chấm, tháng chấm + window).
-
-Ba phép đo:
-  1. A/B chính sách   khách được chào mua sản phẩm được chào: treatment (v2, giá trị kỳ vọng) vs control (độ phổ biến).
-  2. Gia tăng         cùng loại cặp (khách, sản phẩm được gợi ý): tỉ lệ mua khi ĐƯỢC chào / khi holdout (không chào).
-                      Simulator dùng hệ số thật 1 + UPLIFT × vị trí: phép đo kiểm chứng được.
-  3. Dự đoán          trên holdout (không can thiệp): gợi ý hạng 1 trúng sản phẩm khách tự mua bao nhiêu.
-"""
+"""Đánh giá online trên vòng phản hồi khép kín: lượt mua do simulator sinh qua đường dữ liệu thật; đo A/B, gia tăng, dự đoán."""
 
 from __future__ import annotations
 
@@ -119,10 +101,7 @@ def evaluate(doc: dict, buys: pd.DataFrame, n_boot: int = 1000, seed: int = 0) -
 
 
 def pooled(docs: List[dict], buys: pd.DataFrame, first_only: bool = False) -> Tuple[dict, pd.DataFrame]:
-    """Gộp NHIỀU lần chào (một lần mỗi tháng, recsys/v2/cycle.py) thành một phép đo: mỗi lời chào chỉ tính lượt mua
-    trong [tháng chấm, tháng chấm kế tiếp), vì simulator luôn dùng danh sách chào mới nhất. Đơn vị = (khách, tháng):
-    khách được gắn hậu tố '@YYYY-MM' để A/B và bootstrap không trộn hai tháng của cùng khách vào một cặp.
-    Cùng tháng chấm nhiều lần thì lấy lần xuất sau cùng (đó là bản simulator đã đọc)."""
+    """Gộp nhiều lần chào hằng tháng thành một phép đo; đơn vị (khách, tháng), cùng tháng thì lấy lần xuất sau cùng."""
     by: Dict[str, dict] = {}
     for d in docs:
         by[str(d["scored_month"])[:10]] = d

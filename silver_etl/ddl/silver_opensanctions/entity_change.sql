@@ -1,6 +1,5 @@
--- silver_opensanctions.entity_change — su kien ADD/MOD/DEL theo phien ban delta (6 gio/lan).
--- Sinh tu entry `opensanctions_entity_change` (simple append), SUA TAY: PARTITIONED BY (ds_partition_date)
---   = ngay phat hanh phien ban. Khoa: (delta_version, entity_id).
+-- silver_opensanctions.entity_change — su kien ADD/MOD/DEL theo phien ban delta (simple append), SUA TAY partition theo ngay phat hanh.
+-- Khoa: (delta_version, entity_id).
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_opensanctions.entity_change (
     `delta_version` string COMMENT 'Phien ban delta, vd 20261008075007-crk (thu tu thoi gian)',
     `op` string COMMENT 'ADD | MOD | DEL',

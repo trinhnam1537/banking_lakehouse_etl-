@@ -1,11 +1,4 @@
-"""Benchmark mô hình gợi ý MBD-mini: cùng split, cùng metric với recsys.mbd để so trực tiếp.
-
-    python -m recsys.bench.run [--quick] [--skip gru,cat]
-
-Đọc bảng đặc trưng gốc từ cache của recsys (recsys/.cache, sinh bởi `python -m recsys.mbd`), thêm đặc trưng v2,
-huấn luyện từng họ mô hình, trộn (ensemble) chọn trên VALID, báo cáo trên TEST, kèm khoảng tin cậy bootstrap
-95% cho chênh lệch Hit@1 / MAP@3 so với LightGBM gốc. Ghi recsys/bench/reports/bench.md + bench.json.
-"""
+"""Benchmark mô hình gợi ý MBD-mini (cùng split/metric với recsys.mbd), ghi recsys/bench/reports/bench.{md,json}."""
 
 from __future__ import annotations
 

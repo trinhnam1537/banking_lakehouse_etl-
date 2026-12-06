@@ -1,8 +1,4 @@
-"""job_log của silver trên DynamoDB (moto) — bắt lỗi chỉ lộ ra khi ghi thật.
-
-moto kiểm UpdateExpression như DynamoDB thật: dùng tên thuộc tính trùng từ khoá
-dành riêng (status, metrics...) mà không đặt bí danh là ValidationException.
-"""
+"""job_log silver trên DynamoDB (moto): bắt lỗi chỉ lộ khi ghi thật (vd từ khoá dành riêng không bí danh)."""
 
 from __future__ import annotations
 

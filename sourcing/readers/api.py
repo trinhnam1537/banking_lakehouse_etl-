@@ -1,8 +1,4 @@
-"""Reader cho REST API.
-
-Xử lý ba việc mà mọi API đều bắt bạn tự làm: phân trang, giới hạn tốc độ,
-và lấy khoá bí mật ra khỏi file cấu hình.
-"""
+"""Reader cho REST API: phân trang, giới hạn tốc độ và nạp khoá bí mật từ Secrets Manager."""
 
 from __future__ import annotations
 
@@ -36,13 +32,7 @@ MAX_RETRY_AFTER = 60.0
 
 
 def _retry_after(err: urllib.error.HTTPError, backoff: float) -> float:
-    """Thời gian chờ trước lần thử lại.
-
-    Tôn trọng `Retry-After` (giây) khi nguồn gửi — đó là con số nguồn muốn,
-    đoán bằng backoff thì hoặc thử quá sớm (lại 429) hoặc chờ thừa. Không có
-    header thì backoff cấp số nhân + jitter, để nhiều job cùng bị chặn không
-    thử lại đúng cùng một khoảnh khắc (thundering herd).
-    """
+    """Thời gian chờ trước lần thử lại: theo `Retry-After` nếu có, không thì backoff cấp số nhân + jitter."""
     header = err.headers.get("Retry-After") if err.headers else None
     if header:
         try:
@@ -74,17 +64,7 @@ class ApiReader(Reader):
     # ---------- bí mật ----------
 
     def _load_secret(self) -> None:
-        """Nạp khoá từ Secrets Manager vào header hoặc query.
-
-        YAML chỉ khai *tên* secret và *chỗ* cần chèn:
-
-            secret_name: fingraph/finnhub
-            secret_inject:
-              token: query.token          # secret["token"] -> ?token=...
-              api_key: header.X-Api-Key   # secret["api_key"] -> header
-
-        Khoá thật không bao giờ nằm trong repo, và đổi khoá không cần sửa YAML.
-        """
+        """Nạp khoá từ Secrets Manager vào header/query theo secret_inject (vd `token: query.token`); khoá thật không nằm trong repo."""
         if not self.api.secret_name or not self.api.secret_inject:
             return
 
@@ -112,11 +92,7 @@ class ApiReader(Reader):
     # ---------- gọi HTTP ----------
 
     def _throttle(self) -> None:
-        """Giãn cách giữa hai lần gọi.
-
-        Nhiều API công khai giới hạn theo giây và trả 429 khi vượt. Tự giới hạn
-        ở phía mình rẻ hơn nhiều so với bị chặn IP rồi phải chờ gỡ.
-        """
+        """Giãn cách giữa hai lần gọi theo rate_limit_per_sec để tránh 429/bị chặn IP."""
         if self.api.rate_limit_per_sec <= 0:
             return
         min_gap = 1.0 / self.api.rate_limit_per_sec
@@ -182,13 +158,7 @@ class ApiReader(Reader):
         return [r for r in node if isinstance(r, dict)]
 
     def _raw_response(self, payload: Any, query: Dict[str, Any], page: int) -> Dict[str, Any]:
-        """Một dòng raw = một HTTP response nguyên văn.
-
-        `_request` giúp silver biết response này trả lời câu hỏi nào (mã nào,
-        trang nào) — cần khi cùng dataset gọi nhiều tham số. CHỈ gồm query
-        khai trong YAML và tham số phân trang, KHÔNG gồm `_query_extra`: đó là
-        chỗ chứa khoá bí mật từ Secrets Manager, không được rơi xuống S3.
-        """
+        """Một dòng raw = một HTTP response nguyên văn; `_request` KHÔNG gồm `_query_extra` (chứa khoá bí mật)."""
         static = {k: v for k, v in self.api.query.items() if v != SINCE}
         return self.stamp({
             "_request": {
@@ -213,12 +183,7 @@ class ApiReader(Reader):
     # ---------- vòng lặp chính ----------
 
     def _read_windows(self, checkpoint: Optional[Checkpoint]) -> Iterator[Batch]:
-        """Một request cho mỗi ngày, từ ngày sau mốc tới (hôm nay - end_offset_days).
-
-        Cùng ý tưởng với DatetimeBasedCursor của Airbyte low-code: mốc là cửa sổ
-        đã gọi xong, không phụ thuộc nội dung response. Ngày nguồn trả rỗng (cuối
-        tuần, nghỉ lễ) vẫn tiến mốc — gọi lại cũng chỉ nhận rỗng.
-        """
+        """Một request mỗi ngày từ sau mốc tới (hôm nay - end_offset_days); ngày rỗng vẫn tiến mốc."""
         w = self.api.date_window
         saved = checkpoint.get() if checkpoint is not None else None
         if saved:
@@ -254,9 +219,7 @@ class ApiReader(Reader):
         since = self.effective_since(checkpoint)
         base_query: Dict[str, Any] = {}
 
-        # CDC1: chèn mốc vào query. Tên tham số lọc khai trong api.query bằng
-        # placeholder "{since}" — mỗi API đặt tên một kiểu (from, since,
-        # updated_after...), nên để YAML quyết định thay vì đoán.
+        # CDC1: chèn mốc vào query qua placeholder "{since}" do YAML khai (mỗi API đặt tên tham số lọc một kiểu).
         if since is not None:
             base_query = {k: since for k, v in self.api.query.items() if v == SINCE}
 
@@ -281,9 +244,7 @@ class ApiReader(Reader):
             pages += 1
 
             if not records:
-                # Trang dau rong van ghi o che do response: API tra 200 kem
-                # {"error": ...} thi raw phai giu lai bang chung. Trang rong o
-                # cuoi phan trang thi bo — chi la tin hieu "het du lieu".
+                # Trang dau rong van ghi o che do response (giu bang chung loi 200 kem {"error"}); trang rong cuoi thi bo.
                 if self.api.raw_mode == "response" and pages == 1 and payload not in (None, [], {}):
                     yield Batch(records=[self._raw_response(payload, q, pages)],
                                 watermark=max_wm, meta={"page": pages, "records": 0})
@@ -318,8 +279,6 @@ class ApiReader(Reader):
                 page += 1
 
         if pages >= self.api.max_pages:
-            # Không ném lỗi: dữ liệu đã kéo được vẫn hợp lệ và checkpoint vẫn
-            # tiến. Nhưng phải để lại dấu vết, vì chạm trần thường có nghĩa là
-            # max_pages đặt quá thấp so với khối lượng thật.
+            # Không ném lỗi (dữ liệu vẫn hợp lệ, checkpoint vẫn tiến) nhưng cảnh báo: chạm trần thường do max_pages quá thấp.
             print(f"[{self.cfg.name}] CANH BAO: cham tran max_pages="
                   f"{self.api.max_pages}. Co the con du lieu chua keo.")

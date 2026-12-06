@@ -1,18 +1,4 @@
-"""Semantic catalog (bước O11): bản đồ nghĩa cho agent, SINH TỰ ĐỘNG từ TBox + mapping.
-
-    python -m agent.catalog          # ghi agent/catalog/catalog.json + catalog.md
-    python -m agent.catalog --check  # CI: lệch TBox/mapping thì exit 1
-
-Vì sao sinh tự động: catalog viết tay sẽ lệch khỏi ontology sau vài lần sửa TBox, và agent sẽ
-tự tin trả lời theo một bản đồ cũ. Sinh từ tbox.json + mappings.json thì sửa ontology là catalog
-đổi theo; test chặn bản commit bị cũ.
-
-Hai dạng:
-  - prompt_text(): bản RÚT GỌN cho system prompt (mỗi lớp/quan hệ một dòng). Ổn định từng byte
-    giữa các lần gọi để prompt caching hoạt động — không có ngày giờ, thứ tự cố định.
-  - describe(term): bản CHI TIẾT một khái niệm, phục vụ tool `describe`.
-Catalog không chứa dữ liệu khách nào (checklist O11).
-"""
+"""Semantic catalog cho agent, sinh tự động từ TBox + mapping để không lệch ontology (--check cho CI)."""
 
 from __future__ import annotations
 

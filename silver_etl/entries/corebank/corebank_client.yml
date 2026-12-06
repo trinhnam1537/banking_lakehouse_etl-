@@ -1,9 +1,5 @@
-# Silver core banking — tai lieu: docs/sourcing/corebank.md (muc 6. Silver)
-# Nguon: entry sourcing `corebank_client` -> landing/corebank/client/ (manifest -> Lambda trigger -> entry nay)
-#
-# SCD2: moi lan khach doi dien thoai/dia chi/trang thai la mot phien ban.
-# PII: full_name, national_id, birth_date, email, phone, address -> phan quyen o tang doc
-# (Lake Formation / view che), KHONG che o day: screening AML can ten that.
+# Silver core banking (docs/sourcing/corebank.md muc 6): SCD2, moi lan khach doi thong tin la mot phien ban.
+# PII phan quyen o tang doc, KHONG che o day vi screening AML can ten that.
 
 name: corebank_client
 description: Khach hang ca nhan (PII) - lich su thay doi SCD2

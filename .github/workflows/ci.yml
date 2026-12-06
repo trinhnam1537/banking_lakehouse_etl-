@@ -1,20 +1,7 @@
 name: CI
 
-# PR        -> test (Python 3.9 Glue + 3.12 Lambda). Không đụng AWS.
-# push main -> test -> deploy dev bằng `python -m deploy.deploy`:
-#                upload etl.zip + bootstrap, cập nhật code Lambda, ghi con trỏ
-#                release (SSM), đồng bộ entry YAML vào bảng job_config.
-#
-# KHÔNG chạy Terraform. Glue job, bảng, Lambda, IAM đều do repo hạ tầng tạo
-# sẵn và công bố tên ở SSM /fingraph/<env>/platform/*. Repo này chỉ đổ CODE
-# và CẤU HÌNH vào khuôn đó.
-#
-# Quyền AWS: OIDC role fingraph-etl-deployer (repo hạ tầng, terraform/bootstrap),
-# chỉ tin repo này ở nhánh main, quyền hẹp: S3 _ops/etl/* + _ops/silver/ddl/*,
-# ghi bảng *-job-config, update-function-code đúng các Lambda nền tảng, SSM
-# /fingraph/<env>/etl/*. Không có quyền IAM, không tạo/xoá resource.
-#
-# Cần repository VARIABLE (không phải secret): AWS_DEPLOY_ROLE_ARN.
+# PR -> test (3.9 Glue + 3.12 Lambda); push main -> test -> deploy dev bằng `python -m deploy.deploy` (KHÔNG chạy Terraform).
+# Quyền AWS qua OIDC role fingraph-etl-deployer (quyền hẹp); cần repository VARIABLE AWS_DEPLOY_ROLE_ARN.
 on:
   pull_request:
   push:
@@ -41,9 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Cung mot package chay o hai noi, hai phien ban:
-        #   3.9  — Glue Python Shell
-        #   3.12 — Lambda (orchestrator trigger, schedule-sync, silver router)
+        # Cung mot package chay o hai noi: 3.9 — Glue Python Shell, 3.12 — Lambda.
         python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4

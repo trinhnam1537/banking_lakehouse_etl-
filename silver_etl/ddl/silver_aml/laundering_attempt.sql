@@ -1,6 +1,5 @@
--- silver_aml.laundering_attempt — giao dich thuoc tung vu rua tien + kieu hinh (ground truth do thi).
--- Sinh tu entry `aml_laundering_attempt` (simple append). Nho (vai chuc nghin dong), khong partition.
--- Khoa: (attempt_id, txn_id). source_ts la thoi gian GOC (09/2022), chua doi truc.
+-- silver_aml.laundering_attempt — giao dich thuoc tung vu rua tien + kieu hinh; entry `aml_laundering_attempt` (simple append).
+-- Khoa: (attempt_id, txn_id); source_ts la thoi gian GOC (09/2022), chua doi truc.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_aml.laundering_attempt (
     `attempt_id` string COMMENT 'Ma vu, vd HI-Medium-00042',
     `typology` string COMMENT 'FAN-OUT | FAN-IN | CYCLE | SCATTER-GATHER | GATHER-SCATTER | BIPARTITE | STACK | RANDOM',

@@ -1,34 +1,5 @@
-"""GOLD — đánh giá rule gian lận thẻ realtime bằng nhãn chargeback (precision / recall).
-
-Vì sao làm trên Gold chứ không trên ClickHouse: nhãn đến trễ 20 ngày (silver_cards.chargeback), còn ClickHouse chỉ
-giữ giao dịch 14 ngày và cảnh báo 30 ngày. Lake giữ đủ cả giao dịch lẫn nhãn, nên đánh giá bằng cách CHẠY LẠI
-(backtest) đúng ba rule của ClickHouse (repo hạ tầng modules/kafka/realtime/clickhouse/sql/30_rules.sql) trên lịch sử
-silver_cards.card_authorization, rồi so với nhãn.
-
-Baseline ĐÚNG THỜI ĐIỂM, không rò dữ liệu tương lai: lưới ngày chụp s = EVAL_FROM + k * REFRESH_DAYS. Giao dịch ngày d
-dùng bản chụp s gần nhất <= d, tính trên giao dịch ngày [s - BASELINE_DAYS, s - 1]: đúng như gold.card_baseline chạy
-vào ngày s (as_of = s - 1). Realtime nạp baseline mỗi giờ; REFRESH_DAYS = 7 là xấp xỉ rẻ (đặt 1 để khớp hằng ngày).
-
-Khác realtime (ghi vào luận văn): VELOCITY_2H ở đây xét MỌI giao dịch, còn realtime chỉ xét 3 giờ gần nhất (tồn đọng cũ
-hơn không được chấm). Backtest vì vậy đo LOGIC rule, không đo sự cố vận hành của luồng realtime.
-
-Ba bảng, ghi đè mỗi lần:
-  card_rule_eval_txn      (trans_num)                 từng giao dịch đã có nhãn: cờ từng rule, ngưỡng, nhãn
-  card_rule_eval_summary  (level, rule, severity)     TP/FP/FN/TN, precision, recall, F1, tỉ lệ cảnh báo
-  card_rule_eval_daily    (txn_date, rule)            như trên theo ngày (dashboard)
-level = txn (mỗi giao dịch) | card_day (thẻ x ngày: dương nếu có giao dịch gian lận, bắt được nếu có cảnh báo).
-
-UNIVERSE (mặc định labeled): tập giao dịch dùng cho baseline, velocity và đánh giá.
-  labeled  chỉ giao dịch CÓ dòng nhãn. Trên dev, landing chứa nhiều lần chạy producer độc lập chồng lên cùng 919 thẻ
-           core banking; chỉ một lần chạy có file nhãn (LabelSink giữ nhãn trong bộ nhớ, producer khởi động lại là
-           mất). Giao dịch của lần chạy khác không nhãn mà vẫn có gian lận, trộn vào thì velocity / baseline của thẻ
-           bị nhiễu bởi gian lận không ai chấm được. Đo 11-18: 150.340 giao dịch có nhãn, 600.960 không nhãn.
-           Lọc theo SỰ CÓ MẶT của dòng nhãn (thuộc luồng nào), không theo giá trị nhãn: không rò nhãn vào rule.
-  all      mọi giao dịch (đúng hành vi production, khi mọi giao dịch rồi sẽ có nhãn).
-
-Tham số (--KHOA): UNIVERSE, CARDS_DB (silver_cards), GOLD_DB (track_a_gold), BASELINE_DAYS (90), REFRESH_DAYS (7),
-WARMUP_DAYS (30: EVAL_FROM mặc định = ngày giao dịch đầu tiên + WARMUP_DAYS), EVAL_FROM, EVAL_TO (YYYY-MM-DD, tuỳ chọn).
-"""
+"""GOLD backtest ba rule gian lận ClickHouse trên lịch sử silver_cards, so nhãn chargeback (precision/recall), baseline đúng thời điểm.
+UNIVERSE=labeled (mặc định) chỉ dùng giao dịch có dòng nhãn để tránh nhiễu từ lần chạy producer không nhãn; all = mọi giao dịch."""
 
 from __future__ import annotations
 

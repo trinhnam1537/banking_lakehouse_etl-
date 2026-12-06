@@ -1,8 +1,5 @@
-# Silver Berka — tai lieu: docs/sourcing/berka.md (muc "Silver")
-# Nguon: entry sourcing `berka_disp` -> landing/berka/disp/ (manifest -> Lambda trigger -> entry nay)
-#
-# CDC5, nguon tinh -> simple overwrite_table. Canh cua do thi so huu
-# client -OWNER/DISPONENT-> account cho tang ontology. Moi tai khoan dung MOT OWNER.
+# Silver Berka (docs/sourcing/berka.md): entry sourcing `berka_disp`, CDC5 nguon tinh -> simple overwrite_table.
+# Canh so huu client -OWNER/DISPONENT-> account cho ontology; moi tai khoan dung MOT OWNER.
 
 name: berka_disp
 description: Quyen cua khach tren tai khoan (OWNER/DISPONENT) - Berka goc

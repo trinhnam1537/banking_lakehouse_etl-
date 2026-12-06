@@ -1,14 +1,4 @@
-"""Nạp dữ liệu cho hệ gợi ý v2: cùng một hợp đồng cho mọi miền.
-
-Mỗi miền trả về `Dataset`: DataFrame một dòng (khách, tháng) gồm
-  - cột nhãn  `domain.labels`      (mua sản phẩm trong cửa sổ sau tháng chụp; đã chống rò rỉ ở SQL/transform)
-  - cột đủ điều kiện `elig_<code>` (True = sản phẩm còn được gợi ý: khách chưa giữ)
-  - cột đặc trưng `features`, cột `split` (train/valid/test theo THỜI GIAN), cột tháng `month`
-  - `own`: với mỗi sản phẩm, tên đặc trưng lịch sử của CHÍNH sản phẩm đó (cho mô hình multi-task dạng dài)
-  - `segments`: cột phân khúc để đánh giá công bằng / ổn định
-
-Dữ liệu đọc qua Athena DƯỚI PERSONA (recsys.data.athena_df, có cache theo băm câu SQL), không đọc thẳng S3.
-"""
+"""Nạp dữ liệu hệ gợi ý v2: mọi miền trả cùng hợp đồng `Dataset` (nhãn, elig_*, đặc trưng, split), đọc qua Athena dưới persona."""
 
 from __future__ import annotations
 
@@ -60,9 +50,7 @@ def load_mbd(use_cache: bool = True) -> Dataset:
 
 
 def region_codes(region: pd.Series, categories=None) -> np.ndarray:
-    """Mã vùng cho đặc trưng `region_code`. Mặc định = thứ tự chữ cái của các vùng có mặt (giống
-    astype('category').cat.codes trước đây). Khi PHỤC VỤ phải truyền `categories` đã lưu lúc huấn luyện (model card
-    `region_categories`): tập vùng ở tháng chấm khác đi thì mã không được lệch."""
+    """Mã vùng cho `region_code`; khi phục vụ phải truyền `categories` đã lưu lúc huấn luyện để mã không lệch."""
     cats = list(categories) if categories is not None else sorted(region.dropna().astype(str).unique())
     return pd.Categorical(region.astype(str), categories=cats).codes
 

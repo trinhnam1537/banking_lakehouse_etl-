@@ -1,22 +1,4 @@
-"""Đặc trưng ĐỒ THỊ cho hệ gợi ý Berka (O10, docs/ONTOLOGY-BUILD.md; docs/RECSYS-V2.md mục 3.4).
-
-Đọc thẳng từ knowledge graph (`track_a_onto.entity`, `triple`, `product_transition`) dưới persona data engineer,
-không đọc lại silver: thí nghiệm đo giá trị của ĐỒ THỊ, nên đặc trưng phải đi qua đồ thị.
-
-Đặc trưng tại (khách i, tháng t), chỉ dùng cạnh có `valid_from` < đầu tháng t+1 (chống rò rỉ thời gian):
-
-  theo sản phẩm c (đưa vào mô hình multi-task dạng dài như `own_*`)
-    own_g_district   tỉ lệ khách CÙNG QUẬN (Customer -locatedIn-> District) đang giữ c, bỏ chính i (leave-one-out)
-    own_g_region     như trên ở mức VÙNG (District -partOf-> Region, bao đóng)
-    own_g_cohold     1 nếu có người cùng tài khoản (holdsAccount / isAuthorizedOn) đang giữ c; NaN nếu không có ai
-    own_g_partner    tỉ lệ "hàng xóm chuyển tiền" đang giữ c: khách khác chuyển tới CÙNG tài khoản đối tác
-                     (Account -transfersTo-> Account, hai bước); đối tác quá đông (> HUB khách) bị bỏ vì không
-                     mang thông tin cá nhân (vd. công ty điện nước)
-    own_g_trans      max P(mua c trong 3 tháng | đang giữ A) từ `product_transition` (chỉ khoảng TRAIN)
-  không theo sản phẩm
-    g_cohold_deg     số người cùng tài khoản
-    g_partner_deg    số hàng xóm chuyển tiền
-"""
+"""Đặc trưng đồ thị cho gợi ý Berka (O10), đọc thẳng từ knowledge graph, chỉ dùng cạnh trước tháng t+1 để chống rò rỉ."""
 
 from __future__ import annotations
 
@@ -114,11 +96,7 @@ def _pairs(links: pd.DataFrame, key: str, hub: int = 0) -> pd.DataFrame:
 
 def build(df: pd.DataFrame, g: Dict[str, pd.DataFrame], codes, id_col: str = "client_id",
           month_col: str = "month", relative: bool = True) -> Tuple[pd.DataFrame, Dict[str, Dict[str, str]]]:
-    """Thêm cột đặc trưng đồ thị vào `df` (khách × tháng). Trả (df mới, own mapping {code: {own_g_*: cột}}).
-
-    relative=True: tỉ lệ nhóm (quận, vùng, hàng xóm) CHIA cho tỉ lệ toàn ngân hàng cùng tháng (= lift của nhóm).
-    Tỉ lệ thô là đại lượng cộng dồn tăng theo thời gian: ở tháng test nó nằm ngoài khoảng đã thấy khi train, mô
-    hình học "thời gian" thay vì "nhóm" (đo 11-22: tỉ lệ thô làm MAP@3 GIẢM, xem reports/berka/graph_ablation.md)."""
+    """Thêm đặc trưng đồ thị vào `df`; relative=True chia tỉ lệ nhóm cho tỉ lệ toàn ngân hàng (tỉ lệ thô làm MAP@3 giảm)."""
     df = df.copy()
     month = pd.to_datetime(df[month_col])
     ends = np.sort(month.unique())

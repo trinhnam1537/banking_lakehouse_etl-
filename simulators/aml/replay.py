@@ -1,33 +1,5 @@
 """IBM AML (NeurIPS 2023) -> Kafka (giao dịch) + inbox S3 (tài khoản, mẫu rửa tiền, nhãn trễ).
-
-    # 0. (không có bộ Kaggle) sinh bộ tổng hợp CÙNG ĐỊNH DẠNG file Kaggle
-    python -m simulators.aml.replay synth --transactions 200000
-
-    # 1. dữ liệu tĩnh: danh sách tài khoản + file mẫu rửa tiền -> landing/_inbox/aml/
-    python -m simulators.aml.replay static --dataset HI-Small
-
-    # 1b. bộ LỚN (HI-Medium ~32 triệu): lịch sử đi đường FILE, chia 1 triệu dòng/file
-    python -m simulators.aml.replay history --dataset HI-Medium --days 14
-    python -m simulators.aml.replay stream  --dataset HI-Medium --start-day 14 --speed 600
-
-    # 2. phát lại giao dịch vào topic aml.interbank.transfers
-    python -m simulators.aml.replay stream --dataset HI-Small --speed 600   # 1 giây thật = 10 phút
-    python -m simulators.aml.replay stream --dataset SYN --speed 0          # nhanh nhất có thể
-
-Bộ Kaggle: kaggle datasets download -d ealtman2019/ibm-transactions-for-anti-money-laundering-aml
--p data/ibm-aml --unzip  (dùng HI-Small: ~5 triệu giao dịch, 10 ngày 09/2022).
-
-Những gì producer làm thay cho "hệ thống chuyển tiền liên ngân hàng":
-  * ĐỔI TÊN CỘT: file gốc có HAI cột "Account" (nguồn và đích) — đọc bằng tên cột thì
-    cột sau đè cột trước, mất tài khoản nguồn mà không báo lỗi.
-  * txn_id tất định = hash(nội dung giao dịch, lần xuất hiện thứ n): file gốc không có mã
-    giao dịch; mã này để silver khử trùng và để nối với nhãn + file mẫu.
-  * Dời thời gian về SIM_EPOCH (giữ nguyên khoảng cách giữa các giao dịch).
-  * TÁCH NHÃN: "Is Laundering" không đi vào Kafka. Nhãn được ghi thành file
-    landing/_inbox/aml/labels/dt=<ngày>/ sau --label-delay-days ngày nghiệp vụ.
-  * Key Kafka = tài khoản nguồn: mọi giao dịch của một tài khoản vào cùng partition,
-    giữ thứ tự theo tài khoản.
-"""
+Đọc cột theo vị trí (file có hai cột "Account"), txn_id tất định, dời thời gian về SIM_EPOCH, tách nhãn khỏi Kafka."""
 
 from __future__ import annotations
 
@@ -63,13 +35,7 @@ def content_key(row: List[str]) -> str:
 
 
 def iter_trans(path) -> Iterator[Tuple[Dict, str]]:
-    """(bản ghi đã đổi tên cột, txn_id). Đọc theo VỊ TRÍ cột, không theo tên.
-
-    Bộ đếm "lần xuất hiện thứ n" chia theo phút (cột đầu của nội dung) và bỏ các phút
-    cũ hơn 1 ngày so với phút lớn nhất đã gặp: HI-Medium ~32 triệu dòng mà giữ một
-    Counter cho cả file thì tốn vài GB RAM. Kết quả trùng với Counter toàn file khi
-    file gần như sắp theo thời gian (bộ IBM AML là vậy).
-    """
+    """(bản ghi đã đổi tên cột, txn_id), đọc theo vị trí cột; bộ đếm lần xuất hiện chia theo phút để tiết kiệm RAM."""
     seen: Dict[str, Counter] = {}
     newest = None
     swept = None
@@ -156,18 +122,7 @@ class _GzCsvPart:
 
 
 def cmd_history(args) -> None:
-    """Lịch sử chuyển tiền dạng file lô (đối tác gửi file cuối ngày) cho bộ LỚN.
-
-    Phát 32 triệu giao dịch HI-Medium qua Kafka mất ~2 tháng ở tốc độ thật. Phần lịch
-    sử vì vậy đi đường file: `_inbox/aml/transfers/dt=<ngày>/<bộ>_part-NNNNN.csv.gz`,
-    mỗi file tối đa --rows-per-file dòng. File gzip không chia được nên CHIA NHIỀU FILE
-    là cách để Spark (entry aml_transfers_history) đọc song song: 32 file = 32 task.
-    Phần "đang diễn ra" sau đó dùng `stream --start-day N` (N = --days của lệnh này).
-
-    Nhãn: lịch sử đã qua hạn trễ 14 ngày, nên mỗi part giao dịch có một part nhãn đi
-    kèm (`_inbox/aml/labels/dt=<ngày>/labels_<bộ>_part-NNNNN.csv.gz`). Không gom cả
-    ngày như LabelSink: 32 triệu nhãn trong RAM là vài GB.
-    """
+    """Lịch sử chuyển tiền dạng file lô cho bộ lớn, chia nhiều file gzip để Spark đọc song song, kèm part nhãn tương ứng."""
     trans_path, _, _ = paths(args.dataset)
     open_parts: Dict[dt.date, Tuple[_GzCsvPart, _GzCsvPart]] = {}
     part_no: Counter = Counter()

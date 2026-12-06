@@ -1,28 +1,5 @@
-"""GOLD — baseline chi tiêu từng thẻ, cho rule gian lận realtime (ClickHouse).
-
-Hai bảng, tính lại toàn bộ từ silver_cards mỗi lần (createOrReplace):
-
-  card_spend_baseline     (card_token) — thói quen của TỪNG thẻ trong BASELINE_DAYS ngày
-      số giao dịch, trung bình/độ lệch, phân vị số tiền, tỷ lệ giao dịch đêm/online,
-      khoảng cách nhà -> merchant.
-  card_category_baseline  (category)   — phân vị số tiền theo nhóm merchant. Dùng khi
-      thẻ mới, chưa đủ lịch sử để so với chính nó.
-
-Rule "số tiền bất thường" ở ClickHouse so với p90 của thẻ, KHÔNG so với p99 hay
-trung bình + k độ lệch: nhãn gian lận đến trễ 20 ngày nên baseline lẫn cả giao dịch
-gian lận cũ. Một đợt 3-8 giao dịch gian lận trong ~200 giao dịch của thẻ đẩy p99 và
-độ lệch chuẩn lên mức của chính gian lận, còn p90 chỉ lệch khi > 10% là gian lận.
-
-Giờ "đêm" (0-4h) tính trên trans_ts, đúng như simulator sinh (giờ UTC không múi).
-
-SERVING_EXPORT (vd s3://bucket/serving/realtime): ghi thêm bản Parquet một file của
-hai bảng ra <export>/card_baseline/ và <export>/category_baseline/. ClickHouse trên
-máy nguồn đọc bản này mỗi giờ (repo hạ tầng modules/kafka/realtime) — nó không đọc
-được Iceberg qua Glue Catalog + Lake Formation, và không cần: chỉ cần ảnh chụp mới nhất.
-
-Tham số (--KHOA): CARDS_DB (silver_cards), GOLD_DB (track_a_gold), BASELINE_DAYS (90),
-SERVING_EXPORT (rỗng = không xuất).
-"""
+"""GOLD baseline chi tiêu theo thẻ / nhóm merchant cho rule gian lận ClickHouse (so p90 vì nhãn trễ làm lệch p99).
+SERVING_EXPORT: xuất thêm Parquet một file cho ClickHouse đọc mỗi giờ (nó không đọc được Iceberg)."""
 
 from __future__ import annotations
 

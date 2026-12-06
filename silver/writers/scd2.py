@@ -1,37 +1,5 @@
-"""SCD2 — mỗi thay đổi một phiên bản, khoảng hiệu lực [ds_valid_from, ds_valid_to).
-
-Cột riêng:  ds_valid_from DATE, ds_valid_to DATE (9999-12-31 = hiện hành),
-            ds_is_current BOOLEAN.
-Ngày hiệu lực = ds_partition_date của lô (ngày dữ liệu, không phải giờ chạy).
-
-Phân loại mỗi key (lô đã khử trùng lặp, so với phiên bản HIỆN HÀNH):
-
-  mới                    -> chèn, status I
-  đang ở trạng thái D    -> đóng bản D, chèn bản mới status I (tái xuất hiện)
-  ds_hash khác           -> đóng bản cũ, chèn status U
-  giống hệt              -> bỏ qua (không sinh phiên bản rác)
-  nguồn báo xoá          -> đóng bản cũ, chèn bản "bia mộ" status D
-  vắng mặt + snapshot    -> như nguồn báo xoá (chỉ khi writer.snapshot = true)
-
-Tất cả gói trong MỘT câu MERGE (một commit Iceberg): người đọc không bao giờ
-thấy trạng thái nửa vời "đã đóng bản cũ nhưng chưa có bản mới".
-
-Mẹo MERGE kinh điển: mỗi thay đổi cần HAI hành động (UPDATE đóng bản cũ +
-INSERT bản mới) mà một dòng nguồn chỉ khớp được một nhánh. Nên nhân đôi dòng:
-một bản có `_merge_key = ds_key` (khớp -> đóng), một bản `_merge_key = NULL`
-(không bao giờ khớp -> chèn).
-
-CHẠY LẠI / THỨ TỰ:
-  - Nguồn ẢNH CHỤP (snapshot: true): lô có ngày <= ngày đã có trong bảng ->
-    HOÀN TÁC các phiên bản từ ngày đó trở đi rồi áp lại -> chạy lại ngày D cho
-    cùng kết quả.
-  - Nguồn DELTA (snapshot: false, CDC1): nhiều manifest trong một ngày chồng lên
-    nhau; chỉ hoàn tác phiên bản của CHÍNH manifest đang chạy lại (ds_source).
-    Đổi nhiều lần trong một ngày -> phiên bản [D, D) độ dài 0 cho các lần giữa.
-  - Lô có ngày < ngày lớn nhất của bảng mà KHÔNG phải chạy lại (dữ liệu đến
-    trễ sau khi ngày mới hơn đã ghi): TỪ CHỐI. Áp nó sẽ viết lại lịch sử mà
-    các phiên bản sau đã dựa vào; phải backfill có chủ đích (--REBUILD_FROM).
-"""
+"""SCD2 [ds_valid_from, ds_valid_to): một MERGE (nhân đôi dòng _merge_key) đóng bản cũ + chèn I/U/D, giống hệt thì bỏ qua.
+Chạy lại hoàn tác theo ngày (snapshot) hoặc theo ds_source (delta); lô trễ không phải chạy lại thì TỪ CHỐI (--REBUILD_FROM)."""
 
 from __future__ import annotations
 
@@ -47,11 +15,7 @@ class OutOfOrderError(RuntimeError):
 
 class Scd2Writer(Writer):
     def _rollback_from(self, d) -> int:
-        """Xoá mọi phiên bản bắt đầu từ ngày d, mở lại bản bị chúng đóng.
-
-        Hai commit, không nguyên tử — nhưng idempotent: chết giữa chừng thì
-        lần chạy sau làm lại đúng hai bước này.
-        """
+        """Xoá phiên bản từ ngày d, mở lại bản bị chúng đóng (hai commit, không nguyên tử nhưng idempotent)."""
         n = self.sql(f"SELECT count(*) FROM {self.table} WHERE ds_valid_from >= DATE'{d}'").collect()[0][0]
         if n:
             self.sql(f"DELETE FROM {self.table} WHERE ds_valid_from >= DATE'{d}'")
@@ -63,16 +27,7 @@ class Scd2Writer(Writer):
         return n
 
     def _rollback_source(self, lo) -> int:
-        """Hoàn tác các phiên bản do CHÍNH manifest này ghi (nguồn delta).
-
-        Hoàn tác theo NGÀY như nguồn ảnh chụp là sai với delta: lô thứ hai trong
-        ngày chỉ chứa những key vừa đổi, nên xoá cả ngày rồi áp lại sẽ làm mất
-        thay đổi của lô thứ nhất. Ở đây chỉ xoá dòng có ds_source = manifest này,
-        rồi mở lại phiên bản liền trước của đúng các key đó.
-
-        Chỉ an toàn khi manifest này là lô CUỐI CÙNG đụng tới các key đó; có lô
-        khác ghi sau thì từ chối, phải dựng lại có chủ đích (--REBUILD_FROM).
-        """
+        """Hoàn tác phiên bản do CHÍNH manifest này ghi (delta), chỉ khi nó là lô cuối đụng các key đó; ngược lại từ chối."""
         t, lbl = self.table, self._lit(self.source_label)
         mine = self.sql(f"""SELECT ds_key, min(ds_etl_timestamp) AS ts FROM {t}
                             WHERE ds_source = {lbl} GROUP BY ds_key""").localCheckpoint(eager=True)
@@ -172,10 +127,7 @@ class Scd2Writer(Writer):
                 return F.lit(self.source_label).alias(c)
             return F.when(from_cur, F.col(f"c.{c}")).otherwise(F.col(f"i.{c}")).alias(c)
 
-        # localCheckpoint (EAGER) chu khong cache (lazy): `changes` doc chinh
-        # bang dich. Neu de lazy, moi lan dung lai SAU MERGE no se tinh lai tren
-        # bang DA doi -> dong vua chen bi xep thanh "same", so lieu ra 0.
-        # (Bug nay test da bat duoc: inserted=0 o lan nap dau.)
+        # localCheckpoint EAGER (khong cache lazy): lazy thi sau MERGE tinh lai tren bang da doi -> so lieu ra 0.
         changes = (j.where(~F.col("_kind").isin("same", "skip"))
                    .select(*[pick(c) for c in cols],
                            (F.col("_kind") != "new").alias("_close"))

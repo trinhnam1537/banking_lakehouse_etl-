@@ -1,17 +1,4 @@
-"""Reader cho Kafka / Redpanda, đọc theo lô.
-
-Khác biệt cơ bản so với API và JDBC: mốc ở đây là **offset từng partition**,
-không phải một cột dữ liệu. Một topic 12 partition sinh ra 12 dòng checkpoint
-độc lập, nên tiến độ mỗi partition không chặn nhau.
-
-Vì sao đọc theo lô chứ không streaming: Glue Streaming tính tối thiểu 2 DPU
-chạy liên tục, khoảng 20 USD/ngày. Job Python Shell chạy 5 phút một lần tốn
-gần như bằng không, đổi lại độ trễ vài phút. Với tầng raw thì đánh đổi đó là
-đúng — xem bảng 2.2 tài liệu thiết kế.
-
-CDC5 không có nghĩa với Kafka (không thể "snapshot toàn bộ" một topic có
-retention), nên reader này luôn chạy như CDC1.
-"""
+"""Reader Kafka / Redpanda theo lô (rẻ hơn Glue Streaming): mốc là offset từng partition, luôn chạy như CDC1."""
 
 from __future__ import annotations
 
@@ -25,11 +12,7 @@ BATCH_SIZE = 10_000
 
 
 def sasl_conf(username: str, password: str, mechanism: str = "SCRAM-SHA-512") -> Dict[str, str]:
-    """Cấu hình librdkafka cho SASL/SCRAM. User rỗng hoặc còn nguyên `${BIEN}` -> {} (PLAINTEXT).
-
-    `${BIEN}` còn nguyên nghĩa là máy chạy không đặt biến: chạy local với Redpanda không
-    xác thực. Gặp broker có SASL thì broker từ chối kết nối, lỗi hiện ngay ở lần đầu.
-    """
+    """Cấu hình librdkafka cho SASL/SCRAM; user rỗng hoặc còn nguyên `${BIEN}` -> {} (PLAINTEXT, Redpanda local)."""
     if not username or username.startswith("${"):
         return {}
     if not password or password.startswith("${"):
@@ -60,9 +43,7 @@ class KafkaReader(Reader):
             "bootstrap.servers": self.k.bootstrap_servers,
             "group.id": self.k.group_id,
             "auto.offset.reset": self.k.auto_offset_reset,
-            # TẮT auto-commit. Offset chỉ được ghi sau khi dữ liệu đã nằm trên
-            # S3 — commit tự động theo thời gian sẽ báo "đã xử lý" cho những
-            # bản tin còn nằm trong bộ nhớ lúc job chết.
+            # TẮT auto-commit: offset chỉ ghi sau khi dữ liệu đã nằm trên S3.
             "enable.auto.commit": False,
             "socket.timeout.ms": 20_000,
             **sasl_conf(self.k.sasl_username, self.k.sasl_password, self.k.sasl_mechanism),
@@ -73,9 +54,7 @@ class KafkaReader(Reader):
 
         self._consumer = self._build()
 
-        # Lấy danh sách partition rồi tua tới offset đã lưu. Không dùng
-        # subscribe(): consumer group tự cân bằng sẽ giành quyền quyết định
-        # offset, còn ở đây mình muốn kiểm soát hoàn toàn từ DynamoDB.
+        # assign() + tua tới offset đã lưu thay vì subscribe(): offset do DynamoDB kiểm soát, không để consumer group quyết định.
         md = self._consumer.list_topics(self.k.topic, timeout=20)
         if self.k.topic not in md.topics or md.topics[self.k.topic].error:
             raise RuntimeError(
@@ -85,10 +64,7 @@ class KafkaReader(Reader):
         part_ids = sorted(md.topics[self.k.topic].partitions.keys())
 
         assignments: List[TopicPartition] = []
-        # Moc dung cua lan chay: high-watermark tung partition CHUP LUC BAT DAU. Producer chay
-        # lien tuc (simulators.cards.stream) thi `consume` khong bao gio tra rong -> khong co
-        # moc nay, mot "micro-batch" doc toi max_records_per_run (500k tin ~ 70 gio o 2 tin/s,
-        # su co 10-31). Tin den sau moc thuoc lan chay sau.
+        # Moc dung = high-watermark tung partition CHUP LUC BAT DAU (producer chay lien tuc thi consume khong bao gio rong).
         end: Dict[int, int] = {}
         start_at: Dict[int, int] = {}
         for pid in part_ids:
@@ -156,9 +132,7 @@ class KafkaReader(Reader):
                 last_offset[pid] = m.offset()
                 total += 1
 
-            # Mỗi partition yield riêng một Batch, kèm offset của chính nó.
-            # Runner ghi checkpoint theo từng partition nên job chết giữa
-            # chừng chỉ mất tiến độ của partition chưa kịp ghi.
+            # Mỗi partition yield riêng một Batch kèm offset của nó (job chết chỉ mất tiến độ partition chưa ghi).
             for pid, buf in buffers.items():
                 if len(buf) >= BATCH_SIZE:
                     yield Batch(records=buf, watermark=str(last_offset[pid]),

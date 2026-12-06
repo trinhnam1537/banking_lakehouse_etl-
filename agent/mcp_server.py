@@ -1,19 +1,4 @@
-"""MCP server (stdio) bọc tool của agent: hỏi FinGraph trực tiếp từ Claude Desktop / Claude Code khi demo
-(bước A8 giai đoạn 2, docs/AI-AGENT.md mục 10).
-
-    python -m agent.mcp_server --workgroup fingraph-dev-analyst [--neptune fingraph-dev-neptune-ops]
-
-Khác với agent/loop.py: ở đây VÒNG LẶP do ứng dụng host (Claude Desktop / Claude Code) chạy, nên kiểm
-grounding không chen vào được giữa các bước. Bù lại:
-  - `instructions` của server = đúng quy tắc + catalog của agent (RULES, catalog rút gọn);
-  - thêm tool `check_citations(answer)`: host gọi trước khi trả lời, đối chiếu id với kết quả tool của phiên
-    (cùng hàm grounding.check). Đây là kiểm tự nguyện, KHÔNG thay được kiểm bắt buộc của loop.py; vì vậy
-    bộ đánh giá (agent/eval/run.py) luôn chạy qua loop.py.
-Mọi tool, kiểm tham số, quyền persona (Athena workgroup, Lake Formation) giữ nguyên như loop.py.
-
-Cấu hình Claude Code (một lần):
-    claude mcp add fingraph -- <đường dẫn>\\.venv\\Scripts\\python.exe -m agent.mcp_server --workgroup fingraph-dev-analyst
-"""
+"""MCP server (stdio) bọc tool của agent cho demo; kiểm grounding chỉ tự nguyện (check_citations), nên đánh giá luôn qua loop.py."""
 
 from __future__ import annotations
 

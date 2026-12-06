@@ -1,7 +1,5 @@
-# Silver the: nhan gian lan qua chargeback, den tre 20 ngay (landing/cards/chargebacks/). Mot dong = mot giao dich.
-# CHI dung de danh gia / huan luyen, KHONG la dac trung cho rule hay mo hinh thoi gian thuc.
+# Silver the: nhan gian lan chargeback den tre 20 ngay (labels_YYYYMMDD = nhan giao dich ngay do); CHI de danh gia / huan luyen.
 # Noi: silver_cards.card_authorization.trans_num = chargeback.trans_num.
-# File nhan labels_YYYYMMDD.csv.gz chua nhan cua giao dich NGAY YYYYMMDD, ghi ra sau 20 ngay (simulators/common.py LabelSink).
 
 name: cards_chargeback
 description: The - nhan gian lan tung giao dich qua chargeback (den tre 20 ngay)

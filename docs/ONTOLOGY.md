@@ -666,3 +666,22 @@ nếu cần gọi ngoài). Không cần graph database trả phí.
   https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build-graphs-build.html
 - Amazon Neptune: https://aws.amazon.com/neptune/ · Amazon Bedrock: https://aws.amazon.com/bedrock/
 - Nguồn dữ liệu: `docs/sourcing/berka.md`, `docs/sourcing/uc2-datasets.md`; tầng gold/pre-train: `docs/TRANSFORMS.md`.
+
+## Luật đủ điều kiện bằng SHACL, sinh từ ontology (12-07)
+
+**Vai trò mới của ontology.** Ontology không chỉ mô tả luật mà trực tiếp quyết định.
+- `transforms/onto/eligibility_shacl.py` đọc các cá thể `fin:EligibilityRule` (appliesTo, onFeature, minValue,
+  maxValue) và sinh `ontology/shapes/eligibility.shacl.ttl`. Mỗi luật thành một property shape
+  `sh:minInclusive` / `sh:maxInclusive`; đích là `fin:OfferCandidate` của đúng sản phẩm (SPARQL target, SHACL-AF).
+- Mỗi kết quả vi phạm của pySHACL là một câu "vì sao không". Thông điệp lấy từ `skos:definition` của luật.
+
+**Đo trên tháng 2023-10** (`recsys/v2/reports/corebank/shacl.md`):
+- 18.643 cặp ứng viên (khách × sản phẩm chưa giữ), 5.594 vi phạm.
+- **Khớp 100%** với luật Python của hệ gợi ý (`serve.rule_mask`) và với các dòng `rule_block` đã publish trên gold.
+
+**Hệ quả.**
+- Đổi ngưỡng (ví dụ số dư thẻ vàng) chỉ cần sửa TTL rồi chạy lại: shape, hệ gợi ý, agent và portal cùng đổi.
+- Test `tests/ontology/test_eligibility_shacl.py` canh để file shape luôn khớp TTL.
+
+**Giới hạn.** Ontology vẫn là "lightweight ontology" (RDFS + SKOS + SHACL, căn chỉnh FIBO). Phần suy diễn là bao đóng
+tính bằng SQL, không dùng bộ suy diễn OWL đầy đủ.

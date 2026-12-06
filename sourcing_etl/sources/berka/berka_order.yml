@@ -1,13 +1,4 @@
-# Berka (PKDD'99): du lieu THAT da an danh cua mot ngan hang Sec, 1993-1998.
-# Nguon: MariaDB cong khai cua CTU, relational.fel.cvut.cz:3306, database `financial`
-# (BAN GOC, khong phai Financial_std). Phan tich nguon: docs/sourcing/berka.md.
-#
-# Lenh chuyen tien dinh ky (standing order). `order` la TU KHOA SQL — reader boc
-# bang backtick theo driver mysql. k_symbol: SIPO (ho gia dinh) | UVER (tra no vay)
-# | POJISTNE (bao hiem) | LEASING | '' (1.379 dong de trong). amount decimal(6,1).
-# bank_to + account_to: tai khoan NGOAI ngan hang nhan tien.
-# 6.471 dong, khoa chinh order_id. Nguon TINH (khong co updated_at) va nho ->
-# CDC5: moi lan chay keo lai toan bo, ghi de partition hom nay.
+# Berka (CTU MariaDB `financial`, docs/sourcing/berka.md) — lenh chuyen tien dinh ky (`order` la tu khoa SQL), 6.471 dong; CDC5.
 
 name: berka_order
 source_type: jdbc

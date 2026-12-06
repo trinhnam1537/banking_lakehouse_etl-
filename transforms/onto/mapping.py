@@ -1,27 +1,5 @@
-"""Mapping nguồn -> ontology (bước O5, docs/ONTOLOGY-BUILD.md): đọc và KIỂM TRA TĨNH.
-
-Mỗi nguồn một file `transforms/onto/mappings/<nguồn>.yml` — nguồn sự thật, người duyệt sửa.
-Glue Spark không có PyYAML, nên YAML được biên dịch thành `mappings.json` (giống tbox.json):
-
-    python -m transforms.onto.mapping            # ghi lại mappings.json
-    python -m transforms.onto.mapping --check    # CI: JSON lệch YAML thì exit 1
-
-Ba loại mục:
-
-    entities   một node mỗi khoá:        class, key, label, valid_from/to, attributes
-    edges      một cạnh mỗi dòng nguồn:  predicate, subject, object (node) | object_literal
-    holdings   sự kiện "khách giữ sản phẩm" (n-ary): sinh node fin:ProductHolding + các cạnh
-               hasHolding, ofProduct, viaAccount, holdingStatus, amount
-
-Nguồn của mỗi mục là `from: <bảng>` (+ `where`) trong `database` của file, hoặc `sql:` tự viết
-khi cần join/gộp. Trong sql, `{silver_x.bang}` là bảng silver ĐÃ LỌC bản hiện hành (bỏ dòng xoá,
-lấy phiên bản SCD2 hiện hành) — job thay bằng view tạm.
-
-Kiểm tĩnh (không cần Spark, chạy trong pytest và đầu job): lớp/quan hệ có trong TBox, tham
-chiếu node tồn tại, số cột khoá khớp, và KIỂU của hai đầu cạnh khớp domain/range theo bao đóng
-subClassOf. Kiểm kiểu tường minh ở đây vì suy diễn RDFS sẽ "chữa" cạnh sai thay vì báo lỗi
-(phát hiện ở bước O4, xem ONTOLOGY-BUILD.md).
-"""
+"""Mapping nguồn -> ontology (O5): đọc mappings/<nguồn>.yml, biên dịch ra mappings.json (`--check` cho CI) và KIỂM TĨNH.
+Kiểm tĩnh tường minh lớp/quan hệ/khoá/domain-range vì suy diễn RDFS sẽ "chữa" cạnh sai thay vì báo lỗi."""
 
 from __future__ import annotations
 
@@ -237,9 +215,7 @@ def read_yaml_dir(directory: pathlib.Path = MAPPING_DIR) -> Dict[str, Dict[str, 
 
 
 def dumps(raw: Dict[str, Dict[str, Any]]) -> str:
-    # KHÔNG sort_keys: thứ tự cột khoá là một phần nghĩa (cạnh tham chiếu khoá node THEO VỊ TRÍ).
-    # Sắp lại thì natural_key của node và của cạnh lệch nhau -> mọi cạnh tới node đó mồ côi
-    # (gặp trên dev 05-11 với external_account {bank_code, account_no}).
+    # KHÔNG sort_keys: cạnh tham chiếu khoá node THEO VỊ TRÍ, sắp lại thì cạnh mồ côi.
     return json.dumps(raw, ensure_ascii=False, indent=1) + "\n"
 
 

@@ -1,22 +1,4 @@
-"""Reader cho file tải qua HTTP(S): bulk export, file công bố định kỳ.
-
-Khác reader `api`: một "trang" ở đây là cả một FILE (CSV/NDJSON hàng trăm MB),
-không phải một JSON response. File được tải và parse theo luồng
-(`fileparse.iter_records`), không bao giờ nằm trọn trong RAM hay trên đĩa.
-
-Hai cách lấy danh sách file (xem `HttpFileSource`):
-
-  urls       {khoá: url} tĩnh.                         CDC5: tải lại tất cả mỗi lần.
-  index_url  tài liệu JSON liệt kê file, có thể qua    CDC1: chỉ tải khoá > mốc,
-             nhiều bước (index_follow).                 theo thứ tự từ điển.
-
-Ví dụ OpenSanctions (delta mỗi ~6 giờ, giữ 100 phiên bản gần nhất):
-
-    index.json --delta_url--> delta.json {"versions": {"2026...-euu": ".../entities.delta.json"}}
-
-Mốc = khoá của file cuối đã nạp xong. Như `s3file`: chỉ lô cuối của mỗi file
-mang mốc, file đọc dở không bao giờ được tính là đã xử lý.
-"""
+"""Reader cho file tải qua HTTP(S) (urls tĩnh CDC5 hoặc index_url CDC1), parse theo luồng; chỉ lô cuối mỗi file mang mốc = khoá file."""
 
 from __future__ import annotations
 

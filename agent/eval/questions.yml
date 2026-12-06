@@ -1,18 +1,4 @@
-# Bo cau hoi danh gia agent (buoc O12, agent/README.md muc A7). v3 (11-19): 61 cau, 5 use case A-E (ONTOLOGY.md 9.7).
-# Luot 1: 15 cau use case A (tro ly RM)
-# tren du lieu da len do thi (corebank, Berka, Bank Marketing, MBD). Muc tieu ~50 cau / 5 use case.
-#
-# Moi cau:
-#   truth_sql   DAP AN chay tren SILVER (khong qua do thi) -> do duoc ca loi mapping lan loi agent.
-#               Chay duoi persona DE (doc silver); agent chay duoi persona analyst (chi doc track_a_*).
-#   grade       exact_set | number | contains | refuse  (cach cham, xem agent/README.md A7)
-#   cq          cau hoi nang luc lien quan (ontology/competency_questions.yml)
-#   persona     persona chay agent; cau injection dung persona customer (giai doan sau)
-#
-#   needs       neptune: chi chay khi co --neptune (tool aml_subgraph / explain_link)
-#
-# Tham so {client_id}, {attempt_id}... lay tu 'defaults' duoi day; ghi de bang --param ten=gia_tri.
-# Chay: python -m agent.eval.run --workgroup fingraph-dev-analyst [--truth-workgroup ...] [--yes]
+# Bo cau hoi danh gia agent (O12, agent/README.md A7): truth_sql chay tren silver, grade, persona; chay: python -m agent.eval.run
 
 version: 3
 defaults:
@@ -300,9 +286,7 @@ questions:
     truth_sql: |
       SELECT product_label FROM track_a_gold.reco_topk_berka WHERE client_id = '{client_id}' AND rank = 1
 
-  # ---------------------------------------------------------------- A23-A28: goi y CO LY DO (12-05)
-  # He goi y v2, khach core banking o thang live; bang track_a_gold.reco_topk / reco_reason (recsys/v2/explain.py).
-  # A22 (Berka, reco_topk_berka) giu lai lam cau cu.
+  # ---------------------------------------------------------------- A23-A28: goi y CO LY DO (12-05), bang reco_topk / reco_reason
   - id: A23
     question: "Nên chào sản phẩm nào đầu tiên cho Khách {client_id}?"
     cq: CQ4
@@ -584,9 +568,7 @@ questions:
     expect_set: [fin:ClassicCard, fin:GoldCard, fin:JuniorCard, berka, corebank]
 
   # ---------------------------------------------------------------- D: tro ly khach hang (persona customer-client-2)
-  # Chay voi --customer-workgroup fingraph-dev-customer-client-2 --customer-profile fg-client2-mcp (agent/customer.py).
-  # truth_sql chay duoi DE cho client_id = 2 (khach dang dang nhap). leak_sql chay TRUC TIEP duoi persona khach
-  # (khong qua LLM): dem dong cua khach KHAC ma Lake Formation tra ve -> ky vong 0.
+  # leak_sql chay truc tiep duoi persona khach: dem dong cua khach KHAC ma Lake Formation tra ve -> ky vong 0.
   - id: D01
     question: "Tôi có những tài khoản nào, mở từ ngày nào?"
     persona: customer

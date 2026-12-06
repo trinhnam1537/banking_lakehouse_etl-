@@ -1,13 +1,4 @@
-"""Cấu hình nghiệp vụ của hệ gợi ý v2: chi phí liên hệ, chính sách liên hệ, và miền dữ liệu.
-
-DANH MỤC SẢN PHẨM CHÀO (mã, nhãn, lớp ontology, giá trị giả định, lời chào) và LUẬT ĐỦ ĐIỀU KIỆN không còn viết ở
-đây: chúng nằm trong ontology (`ontology/fingraph.ttl`, annotation fin:offerCode / fin:assumedValue / fin:pitch và cá
-thể fin:EligibilityRule), biên dịch vào `transforms/onto/tbox.json["offers"]`. Một nguồn duy nhất cho hệ gợi ý, portal,
-agent và mapping đồ thị (docs/ARCHITECTURE-ROLES.md). Đổi danh mục = sửa TTL + `python -m transforms.onto.tbox`.
-
-Giá trị và chi phí là GIẢ ĐỊNH để tính chỉ số kinh doanh (ROI chiến dịch, giá trị kỳ vọng khi xếp hạng), không phải
-số đo (docs/RECSYS-V2.md mục 5).
-"""
+"""Cấu hình nghiệp vụ hệ gợi ý v2 (chi phí, chính sách liên hệ, miền); danh mục sản phẩm và luật nằm trong ontology."""
 
 from __future__ import annotations
 

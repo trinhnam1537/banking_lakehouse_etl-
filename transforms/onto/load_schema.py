@@ -1,17 +1,4 @@
-"""onto.load_schema — TBox (tbox.json) -> bảng track_a_onto (bước O3/O7, docs/ONTOLOGY-BUILD.md).
-
-    aws glue start-job-run --job-name fingraph-dev-onto-spark --arguments '{"--TRANSFORM":"onto.load_schema"}'
-
-Ba bảng để SQL (Athena), pre-train và tool agent join được với đồ thị:
-
-    class     một dòng một lớp: nhãn vi/en, định nghĩa, cha trực tiếp, mã nguồn (skos:notation)
-    property  một dòng một quan hệ: loại, domain, range, bắc cầu / đối xứng
-    subclass  BAO ĐÓNG subClassOf* (lớp, tổ tiên, độ sâu) — tính sẵn vì Athena không đệ
-              quy tin cậy: "khách giữ sản phẩm tín dụng" = JOIN subclass ON ancestor = fin:CreditProduct
-    concept   khái niệm SKOS (8 kiểu hình rửa tiền)
-
-Ghi đè toàn bộ (createOrReplace) như gold: idempotent, snapshot Iceberg cũ còn để so phiên bản TBox.
-"""
+"""onto.load_schema — TBox (tbox.json) -> bảng track_a_onto class/property/subclass (bao đóng)/concept, ghi đè toàn bộ."""
 
 from __future__ import annotations
 

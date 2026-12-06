@@ -1,23 +1,5 @@
-"""onto.export_neptune — track_a_onto -> CSV bulk load openCypher của Neptune (docs/NEPTUNE.md mục 4–5).
-
-    aws glue start-job-run --job-name fingraph-dev-onto-spark --arguments '{"--TRANSFORM":"onto.export_neptune",
-        "--EXPORT_PATH":"s3://<bucket>/_ops/neptune", "--AS_OF":"1997-01-01"}'
-
-Neptune là BẢN CHIẾU dựng lại được từ Iceberg: đỉnh ~id = uid, cạnh ~id = triple_id, nên trích dẫn
-của agent trên Neptune tra ngược được về track_a_onto và dòng silver gốc.
-
-Quy tắc chiếu:
-  - Nhãn đỉnh = lớp + also_types + MỌI lớp tổ tiên (bảng subclass): MATCH (p:CreditProduct) trả cả
-    GoldCard mà Neptune không cần suy luận OWL.
-  - Cạnh literal (occupation, holdingStatus, amount) -> thuộc tính của đỉnh chủ thể (giá trị mới nhất).
-  - KHÔNG xuất natural_key: Neptune chỉ phân quyền mức cụm, không che cột được như Lake Formation.
-  - --AS_OF (tuỳ chọn): chỉ cạnh/đỉnh có valid_from < AS_OF — bản point-in-time cho Neptune Analytics
-    tính đặc trưng model mà không rò tương lai (quy tắc O9).
-  - --SCOPE aml_investigation: AML chỉ xuất VÙNG ĐIỀU TRA (docs/NEPTUNE.md mục 3.1) thay vì 2,1 triệu tài
-    khoản / 3 triệu cặp chuyển tiền: hạt giống = tài khoản tham gia một vụ rửa tiền; mở một bước theo
-    transfersTo (hai chiều) và theo chủ sở hữu chung (isHeldBy); cạnh AML chỉ giữ khi CẢ HAI đầu trong
-    vùng. Nguồn khác (corebank, Berka, UC2) giữ nguyên. Đồ thị đầy đủ vẫn ở Iceberg.
-"""
+"""onto.export_neptune — track_a_onto -> CSV bulk load openCypher Neptune (bản chiếu dựng lại được, không xuất natural_key).
+--AS_OF lọc point-in-time; --SCOPE aml_investigation chỉ xuất vùng điều tra AML thay vì toàn bộ."""
 
 from __future__ import annotations
 

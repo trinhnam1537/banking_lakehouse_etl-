@@ -1,11 +1,4 @@
-"""
-Phương án A1: gộp file do Kafka Connect S3 Sink ghi ra thành bảng Iceberg bronze.
-
-Chạy 5 phút một lần qua EventBridge Scheduler -> Step Functions -> Glue job.
-Độ trễ đầu-cuối 2-7 phút, chi phí gần như bằng không khi không chạy.
-
-Terraform quản lý file này: sửa xong `terraform apply` là job chạy bản mới.
-"""
+"""Phương án A1: gộp file Kafka Connect S3 Sink thành bảng Iceberg bronze, chạy 5 phút/lần (Terraform quản lý)."""
 
 import sys
 

@@ -1,16 +1,5 @@
-"""Định danh node và cạnh của đồ thị (bước O6, docs/ONTOLOGY-BUILD.md).
-
-    uid       = sha256(class_iri | source_system | natural_key)[:32]
-    triple_id = sha256(subject_uid | predicate_iri | object | valid_from | source_dataset)[:32]
-
-Hai quy tắc này KHÔNG được đổi sau khi đã có người dùng: trích dẫn của agent, embedding
-đã train, Recommendation đã ghi đều trỏ vào uid/triple_id. Bản Python (test, agent) và bản
-cột Spark (job) phải cho cùng kết quả — test_ids kiểm điều đó.
-
-natural_key có dạng "ten1=gia_tri1|ten2=gia_tri2" theo thứ tự khai báo trong mapping, ví dụ
-"client_id=2". NULL viết là chuỗi rỗng để hai khoá (NULL, 'x') và ('', 'x') vẫn khác nhau
-về tên cột nhưng không làm hỏng cả chuỗi như concat của SQL.
-"""
+"""Định danh đồ thị (O6): uid = sha256(class|source|natural_key)[:32], triple_id tương tự — KHÔNG được đổi khi đã có người dùng.
+Bản Python và bản cột Spark phải cho cùng kết quả (test_ids kiểm)."""
 
 from __future__ import annotations
 

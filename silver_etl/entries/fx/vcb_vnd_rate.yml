@@ -1,8 +1,5 @@
-# Silver ty gia Vietcombank — docs/sourcing/fx-rates.md
-# Nguon: entry sourcing `vcb_exchange_rates` (api, raw_mode response, CDC1 theo ngay) -> landing/fx/vcb_rates/
-# Moi dong raw = mot response (mot ngay), ban ghi trong `_response.Data` (~20 dong tien).
-# Bang dang DAI: (ngay, dong tien). Append theo manifest; khoa (rate_date, currency_code).
-# Quy doi moi nguon ve VND (UC chung cua lakehouse). VCB khong niem yet MXN, BRL, ILS, BTC.
+# Silver ty gia Vietcombank (docs/sourcing/fx-rates.md): boc `_response.Data`, dang DAI (rate_date, currency_code), append theo manifest.
+# Quy doi moi nguon ve VND; VCB khong niem yet MXN, BRL, ILS, BTC.
 
 name: vcb_vnd_rate
 description: Ty gia Vietcombank - VND cho 1 don vi ngoai te (mua tien mat, mua chuyen khoan, ban)

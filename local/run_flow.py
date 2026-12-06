@@ -1,23 +1,4 @@
-"""Chạy THÔNG LUỒNG nguồn -> landing -> silver trên máy, đúng phép nối của orchestrator.
-
-    python -m local.run_flow corebank                    # mọi entry corebank_*: sourcing rồi silver
-    python -m local.run_flow corebank_trans              # một entry
-    python -m local.run_flow corebank --silver-only      # bỏ sourcing, xử lý manifest mới nhất hôm nay
-    python -m local.run_flow corebank --sql "SELECT count(*) FROM glue_catalog.silver_corebank.trans"
-
-Trên AWS:  Glue sourcing ghi manifest -> SFN bắn "Job Run Succeeded" -> Lambda trigger tìm
-           entry silver có source.dataset = dataset của manifest -> Glue slv-spark.
-Ở đây:     SourceRunner (moto S3) -> cùng phép tìm entry silver -> SilverRunner (Spark local).
-
-Khác Glue ở ba chỗ, đều là hạ tầng chứ không phải logic:
-  * file raw và manifest được TẢI từ moto về data/local_lake/ (Spark local không đọc s3://
-    nếu không có hadoop-aws), manifest viết lại thành đường file:///
-  * catalog Iceberg kiểu hadoop trên đĩa (data/local_warehouse/), vẫn đặt tên glue_catalog
-    -> SQL của writer y hệt
-  * cần Java 17/21 + pyspark 3.5 (+ winutils trên Windows); lần đầu tải iceberg-spark-runtime
-
-    $env:JAVA_HOME = "C:\\Program Files\\Java\\jdk-21"
-"""
+"""Chạy THÔNG LUỒNG nguồn -> landing -> silver trên máy, đúng phép nối của orchestrator (cần Java 17/21 + pyspark 3.5)."""
 
 from __future__ import annotations
 
@@ -106,10 +87,7 @@ def latest_manifest(dataset: str) -> Optional[str]:
 
 
 def materialize(manifest_key: str) -> str:
-    """Tải manifest + file raw từ moto về đĩa, viết lại manifest với đường file:///.
-
-    Giữ nguyên cấu trúc `.../ingest_date=YYYY-MM-DD/...`: silver lấy ngày ingest từ ĐƯỜNG DẪN.
-    """
+    """Tải manifest + file raw từ moto về đĩa, viết lại manifest với đường file:/// (giữ ingest_date=... trong đường dẫn)."""
     s3, bucket = boto3.client("s3"), os.environ["RAW_BUCKET"]
     m = json.loads(s3.get_object(Bucket=bucket, Key=manifest_key)["Body"].read())
     local_files = []

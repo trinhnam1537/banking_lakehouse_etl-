@@ -1,12 +1,5 @@
-# Mapping Berka (silver_berka) -> FinGraph. Buoc O5, docs/ONTOLOGY-BUILD.md; thiet ke: docs/ONTOLOGY.md muc 5.1.
-#
-# Quy tac bat buoc (O5):
-#   - Nhan (label) KHONG chua PII: nhan di vao prompt agent. "Khach 2", khong ho ten.
-#   - Dinh nghia san pham TRUNG track_a_gold.berka_product_event (transforms/gold/berka_uc2.py):
-#     vay qua chu tai khoan, the qua disp, bao hiem / ho gia dinh = giao dich k_symbol dau tien.
-#   - {silver_berka.x} = ban hien hanh cua bang (job loc san).
-#
-# Truc thoi gian: Berka goc 1993-1998 (corebank.yml dung truc da doi +24 nam cua simulator).
+# Mapping Berka (silver_berka) -> FinGraph (O5, ONTOLOGY.md 5.1): nhan KHONG chua PII, san pham TRUNG berka_product_event.
+# Truc thoi gian goc 1993-1998; {silver_berka.x} = ban hien hanh.
 
 source_system: berka
 database: silver_berka
@@ -82,9 +75,7 @@ entities:
     attributes:
       external: "'true'"
 
-  # O10: goi y cua he goi y v2 ghi nguoc vao do thi (docs/ONTOLOGY.md muc 8.4, RECSYS-V2.md muc 3.5).
-  # Nguon = bang PHUC VU track_a_gold.reco_topk_berka (python -m recsys.v2.run publish --domain berka): agent va
-  # kiem toan doc duoc "ai duoc goi y gi, khi nao, boi model nao". Moi lan cham la mot snapshot Iceberg.
+  # O10: goi y v2 ghi nguoc vao do thi tu bang phuc vu track_a_gold.reco_topk_berka, de agent/kiem toan doc lai.
   - id: recommendation
     class: fin:Recommendation
     from: track_a_gold.reco_topk_berka

@@ -1,12 +1,4 @@
-"""Đường dẫn manifest mà sourcing ghi sau mỗi lần chạy (sourcing/writer.py).
-
-    landing/_manifests/<dataset>/ingest_date=YYYY-MM-DD/<run_id>.json
-
-Orchestrator dùng để biết manifest thuộc dataset nào (tìm entry silver đọc
-dataset đó) và ngày dữ liệu. Trước nằm trong silver/lambda_router.py — Lambda
-router và chuỗi S3 -> SQS -> Pipes đã gỡ, việc nối sourcing -> silver giờ do
-event "Job Run Succeeded" + Lambda trigger lo.
-"""
+"""Phân tích đường dẫn manifest sourcing `landing/_manifests/<dataset>/ingest_date=YYYY-MM-DD/<run_id>.json`."""
 
 from __future__ import annotations
 

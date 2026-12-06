@@ -1,11 +1,4 @@
-# Berka (PKDD'99): du lieu THAT da an danh cua mot ngan hang Sec, 1993-1998.
-# Nguon: MariaDB cong khai cua CTU, relational.fel.cvut.cz:3306, database `financial`
-# (BAN GOC, khong phai Financial_std). Phan tich nguon: docs/sourcing/berka.md.
-#
-# The: type = classic (659) | junior (145) | gold (88). issued = ngay phat hanh.
-# Gan voi DISP chu khong gan voi account: the thuoc ve mot quyen tren tai khoan.
-# 892 dong, khoa chinh card_id. Nguon TINH (khong co updated_at) va nho ->
-# CDC5: moi lan chay keo lai toan bo, ghi de partition hom nay.
+# Berka (CTU MariaDB `financial`, docs/sourcing/berka.md) — the (gan voi DISP), 892 dong, khoa card_id; nguon tinh, nho -> CDC5.
 
 name: berka_card
 source_type: jdbc

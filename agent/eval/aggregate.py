@@ -1,16 +1,4 @@
-"""Gộp nhiều lượt đánh giá agent -> độ chính xác trung bình, khoảng tin cậy, so sánh ghép cặp hai agent.
-
-    python -m agent.eval.aggregate --ontology 20261119-221605 [20261120-...] --baseline 20261119-221605-baseline [...]
-
-Vì sao cần: một lượt chạy cho một con số, không biết dao động bao nhiêu (LLM không tất định: cùng câu, lượt này đạt
-lượt khác trượt, vd A11 lần 1 đạt lần 2 vượt số lượt). Ở đây:
-  - Mỗi lượt: độ chính xác trên câu chấm được. Nhiều lượt: trung bình ± CI 95% (t-Student theo số lượt).
-  - Mỗi câu: tỉ lệ đạt qua các lượt -> câu "không ổn định" (0 < tỉ lệ < 1).
-  - So sánh hai agent trên CÙNG tập câu: bootstrap theo CÂU (lấy mẫu lại câu, giữ nguyên các lượt của câu) cho
-    chênh lệch độ chính xác; McNemar trên kết quả đa số của từng câu.
-  - Theo use case (A-E) và theo nhóm câu (tra cứu / thống kê / phải từ chối).
-Lượt có lỗi gọi model (stop_reason = error) bị bỏ câu đó, ghi số câu bị bỏ.
-"""
+"""Gộp nhiều lượt đánh giá agent: độ chính xác trung bình + CI 95%, câu không ổn định, so sánh ghép cặp hai agent."""
 
 from __future__ import annotations
 

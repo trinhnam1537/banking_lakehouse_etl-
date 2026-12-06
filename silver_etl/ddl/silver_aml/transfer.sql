@@ -1,10 +1,5 @@
--- silver_aml.transfer — giao dich chuyen tien lien ngan hang IBM AML (HI-Medium ~32 trieu dong).
--- Sinh tu entry `aml_transfer` (writer: simple append), SUA TAY:
---   PARTITIONED BY (ds_partition_date): ds_partition_date = ngay nghiep vu (event_date).
---   ~16 ngay x ~2 trieu dong: partition theo ngay vua co, loc theo ngay cat tia duoc.
--- Khoa: txn_id. Noi: label.txn_id, laundering_attempt.txn_id,
---   account (bank_id, account_number) = (from_bank, from_account) | (to_bank, to_account).
--- runner van tu them cot moi cua entry (ALTER TABLE ADD COLUMNS).
+-- silver_aml.transfer — chuyen tien lien ngan hang IBM AML (~32 trieu dong); entry `aml_transfer` (simple append), SUA TAY partition theo event_date.
+-- Khoa: txn_id (noi label, laundering_attempt, account); runner van tu ADD COLUMNS cot moi.
 CREATE TABLE IF NOT EXISTS glue_catalog.silver_aml.transfer (
     `txn_id` string COMMENT 'Ma giao dich tat dinh (sha1 noi dung + lan xuat hien), noi voi label/pattern',
     `event_ts` timestamp COMMENT 'Thoi diem giao dich da doi ve truc chung (SIM_EPOCH), UTC, do phan giai phut',

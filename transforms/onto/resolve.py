@@ -1,17 +1,4 @@
-"""Hợp nhất thực thể (bước O8, docs/ONTOLOGY-BUILD.md; thiết kế ONTOLOGY.md mục 4.4).
-
-KHÔNG gộp cứng hai node: gộp sai hai người khác nhau thì không gỡ được và sinh kết luận AML sai.
-Mỗi cặp trùng = một cạnh fin:sameAs (đối xứng trong TBox, lưu MỘT chiều uid_a < uid_b) kèm
-`confidence` và luật sinh ra nó; cùng dữ liệu ghi bảng track_a_onto.same_as để truy vấn / duyệt.
-
-Luật (RULES) khai báo ở đây, mỗi luật PHẢI có lý do. Không có luật nào giữa hai "vũ trụ" không có
-khoá chung (IBM AML, PaySim, Bank Marketing, MBD với corebank): ONTOLOGY-BUILD.md O0, O8.
-
-| Luật                   | Cặp                          | Khớp                  | confidence |
-|------------------------|------------------------------|-----------------------|------------|
-| corebank_berka_client  | khách corebank ↔ khách Berka | cùng natural_key      | 1.0        |
-| (lượt sau) sanctions   | khách ↔ OpenSanctions        | tên + ngày sinh + nước| 0.6–0.95, người duyệt khi < 0.9 |
-"""
+"""Hợp nhất thực thể (O8): không gộp cứng, mỗi cặp trùng là cạnh fin:sameAs kèm confidence + luật (RULES phải có lý do)."""
 
 from __future__ import annotations
 
@@ -91,11 +78,7 @@ def _norm_udf():
 
 
 def sanctions_links(spark, entity, catalog: str = "glue_catalog"):
-    """Ứng viên (khách corebank, người bị cấm vận) theo tên + năm sinh + nước.
-
-    Đọc full_name (PII) của silver_corebank.client CHỈ trong job; đầu ra không chứa tên —
-    evidence là cờ (name=exact|fuzzy:0.91; birth=full|year|no; country=yes|no).
-    Trả None khi thiếu một trong hai nguồn trên đồ thị."""
+    """Ứng viên (khách corebank, người bị cấm vận) theo tên + năm sinh + nước; đầu ra không chứa tên (PII), thiếu nguồn trả None."""
     from pyspark.sql import functions as F
 
     from . import ids

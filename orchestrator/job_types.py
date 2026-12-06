@@ -1,17 +1,4 @@
-"""Mỗi luồng là một JobType.
-
-Lambda trigger không biết gì về sourcing hay silver. Nó chỉ hỏi JobType bốn
-câu:
-
-    get_item(name)                  job này có trong bảng config không
-    prepare(name, item, req, run)   kiểm tra + dựng tên Glue job và tham số
-    claim(name, req, run)           giành quyền chạy (chống trùng), nếu cần
-    consumers_of(detail)            lần chạy vừa xong của luồng TRƯỚC thì
-                                    luồng NÀY cần chạy những job nào
-
-Thêm luồng gold sau này = thêm một lớp ở đây + một dòng trong biến môi
-trường JOB_TYPES. Lambda trigger và Step Functions không phải sửa.
-"""
+"""Mỗi luồng là một JobType (get_item/prepare/claim/consumers_of); thêm luồng mới chỉ cần thêm lớp + khai trong JOB_TYPES."""
 
 from __future__ import annotations
 
@@ -76,9 +63,7 @@ class JobType:
         self.config_table = config_table
         self.log_table = log_table
         self.glue_prefix = glue_prefix
-        # profile -> ten Glue job dung chung, vd {"src-shell": "fingraph-dev-src-shell"}.
-        # Repo ha tang khai trong JOB_TYPES. Profile chua co o day thi roi ve job
-        # rieng theo entry (glue_prefix + ten) — giu chay duoc trong luc chuyen doi.
+        # profile -> ten Glue job dung chung (JOB_TYPES); profile chua khai thi roi ve job rieng theo entry.
         self.profile_jobs = dict(profile_jobs or {})
         self.configs = JobConfigStore(config_table, client=dynamodb)
         self.log = JobLogStore(log_table, client=dynamodb)
@@ -116,8 +101,7 @@ class JobType:
         return {}
 
     # ---------- ORCH#<run_id>: góc nhìn điều phối của một lần chạy ----------
-    # Lambda tạo lúc kích, Glue job ghi run_status + manifest, Step Functions
-    # ghi kết quả cuối. Cùng một item, ba bên, khoá biết trước.
+    # Cùng một item do Lambda tạo, Glue ghi run_status + manifest, Step Functions ghi kết quả cuối.
 
     def _orch_key(self, name: str, run_id: str) -> Dict[str, str]:
         return {"job_name": name, "run_key": f"ORCH#{run_id}"}
@@ -161,9 +145,7 @@ class JobType:
         return None
 
 
-# ============================================================
-# SOURCING — nguồn -> landing/
-# ============================================================
+# ===================== SOURCING — nguồn -> landing/ =====================
 
 
 class SourcingType(JobType):
@@ -199,9 +181,7 @@ class SourcingType(JobType):
         # tinh la override cho hai hang rao duoi (checkpoint, chain).
         data_overrides = {k: v for k, v in (req.overrides or {}).items() if k not in CAPACITY_OVERRIDES}
 
-        # Test voi override tren job CDC1 ma khong dry-run se TIEN CHECKPOINT
-        # THAT bang du lieu cua lan chay "khac thuong" do (vd max_pages=1) —
-        # lan chay theo lich sau do bo sot phan con lai ma khong bao loi gi.
+        # Override tren job CDC1 ma khong dry-run se TIEN CHECKPOINT THAT -> lich sau bo sot du lieu ma khong bao loi.
         if (data_overrides and cfg.cdc.mode is CdcMode.CDC1 and not req.dry_run
                 and not req.allow_checkpoint_advance):
             raise TriggerError(
@@ -246,9 +226,7 @@ class SourcingType(JobType):
                                "source_status": ck.source_status} if not ck.is_empty else None}
 
 
-# ============================================================
-# SILVER — landing/ -> Iceberg
-# ============================================================
+# ===================== SILVER — landing/ -> Iceberg =====================
 
 
 class SilverType(JobType):
@@ -314,9 +292,7 @@ class SilverType(JobType):
         )
 
     def claim(self, name, req, run_id):
-        # Cung mot manifest co the den tu hai duong (event cua orchestrator va
-        # rule S3 cu cua module silver) -> TRIG# co dieu kien chan lan thu hai.
-        # force=true: chay lai manifest da xu ly (test, sua loi).
+        # Manifest co the den tu hai duong -> TRIG# co dieu kien chan lan thu hai; force=true de chay lai.
         if not req.manifest or req.force:
             return True
         return self.silver_log.claim_trigger(name, req.manifest, run_id)

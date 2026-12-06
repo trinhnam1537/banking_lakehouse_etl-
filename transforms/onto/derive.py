@@ -1,23 +1,5 @@
-"""onto.derive — suy diễn tính sẵn trên đồ thị (bước O9, docs/ONTOLOGY-BUILD.md; ONTOLOGY.md mục 6).
-
-    aws glue start-job-run --job-name fingraph-dev-onto-spark --arguments '{"--TRANSFORM":"onto.derive"}'
-    # mốc cắt train riêng một nguồn: "--CUTOFF_BERKA":"1997-07-01"
-
-Vì sao tính sẵn: Athena không đệ quy tin cậy, LLM suy luận bắc cầu sai, model cần đặc trưng dạng bảng.
-Mọi suy diễn thành bảng Iceberg; tool agent và pre-train chỉ đọc.
-
-  closure             bao đóng bắc cầu partOf* (quận -> vùng -> nước), độ sâu tới MAX_DEPTH.
-                      Cùng hàm dùng cho isDirectlyOwnedBy* khi OpenSanctions lên đồ thị.
-  product_transition  P(mua B trong H tháng | đã có A) và lift, theo lớp sản phẩm của taxonomy
-                      (dùng chung cho mọi nguồn có trục thời gian).
-
-CHỐNG RÒ RỈ (bắt buộc, O9): product_transition chỉ dùng sự kiện TRƯỚC mốc cắt train của từng nguồn.
-Các nguồn nằm trên trục thời gian khác nhau (Berka 1993–1998, corebank dời +24 năm, MBD 2022), nên
-mốc cắt tính RIÊNG mỗi nguồn: mặc định phân vị 80% của ngày mua (`--CUTOFF_<NGUON>` để ghi đè).
-Thêm chống CENSORING: sản phẩm A chỉ được đếm nếu mua sớm ít nhất H tháng trước mốc cắt — nếu không,
-khách chưa kịp "có cơ hội" mua B và xác suất bị kéo thấp.
-Bank Marketing không có ngày (valid_from NULL) nên tự động không tham gia.
-"""
+"""onto.derive — suy diễn tính sẵn (O9): closure bắc cầu và product_transition P(mua B | có A), lift.
+Chống rò rỉ: chỉ dùng sự kiện trước mốc cắt train riêng mỗi nguồn (`--CUTOFF_<NGUON>`), kèm chống censoring H tháng."""
 
 from __future__ import annotations
 
@@ -30,9 +12,7 @@ HORIZONS = (3, 6, 12)
 MAX_DEPTH = 6
 TRANSITIVE = ("fin:partOf", "fin:isDirectlyOwnedBy")  # vi tri; chuoi so huu (OpenSanctions)
 CUTOFF_QUANTILE = 0.8
-# Khach trung giua nguon (fin:sameAs, O8): chi giu ban cua nguon dung TRUOC trong danh sach. Khong bo
-# thi lich su mua cua cung mot nguoi (Berka va corebank nap tu Berka) bi dem HAI lan: p khong doi nhung
-# n gap doi -> do tin cay gia tao (gap tren dev 11-07: n = 7.234 thay vi ~3.600).
+# Khach trung nguon (fin:sameAs): chi giu ban cua nguon dung TRUOC, neu khong n bi dem gap doi -> do tin cay gia tao.
 SOURCE_PRIORITY = ("corebank", "berka")
 
 

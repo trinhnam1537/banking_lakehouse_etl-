@@ -1,22 +1,4 @@
-"""Thí nghiệm CÔNG BẰNG (docs/KE-HOACH-HOAN-THIEN.md P0-2): mô hình có cần thuộc tính được bảo vệ không?
-
-    python -m recsys.v2.fairness            # corebank, ~3 phút -> reports/corebank/fairness.{md,json}
-
-Ẩn tuổi / giới / vùng khỏi LÝ DO (explain.py) chưa đủ: mô hình vẫn dùng chúng để chấm điểm (31% tỉ trọng SHAP ở gợi
-ý hạng 1). Thí nghiệm so ba bản, cùng tập test thời gian, cùng tham số, 3 seed:
-
-  full            mọi đặc trưng (champion hiện tại)
-  no_protected    bỏ thuộc tính được bảo vệ: giới tính (is_male), tuổi (age), vùng (region_code)
-  no_proxies      bỏ thêm đặc trưng đại diện vị trí: 5 đặc trưng quận (district_*)
-
-Đo:
-  - độ chính xác: Hit@1, MAP@3, PR-AUC theo sản phẩm;
-  - CHẤT LƯỢNG theo nhóm: MAP@3 theo giới / nhóm tuổi / vùng, tỉ số nhóm xấu nhất / tốt nhất;
-  - CƠ HỘI được chào: tỉ lệ khách được chào từng sản phẩm ở hạng 1, theo nhóm. Chênh lệch giữa hai nhóm (demographic
-    parity gap) và tỉ số (disparate impact; < 0,8 là dấu hiệu bất lợi theo "quy tắc 4/5").
-Thẻ junior có LUẬT tuổi (25-60) trong ontology: chênh lệch theo tuổi của sản phẩm này là chính sách, không phải
-thiên lệch của mô hình; báo cáo tách riêng.
-"""
+"""Thí nghiệm công bằng: so mô hình full / bỏ thuộc tính bảo vệ / bỏ proxy vị trí về độ chính xác và chênh lệch theo nhóm."""
 
 from __future__ import annotations
 

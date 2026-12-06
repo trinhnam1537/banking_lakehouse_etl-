@@ -1,19 +1,4 @@
-"""Huấn luyện lại có kiểm soát (R2): challenger học thêm các tháng live, chỉ thay champion khi thắng có ý nghĩa.
-
-Vì sao cần: báo cáo trôi tháng 2023-04 cho PSI điểm vay 0,84 (> 0,25). Champion học lịch sử Berka dời thời gian (tới
-2022-12); khách live (simulator) có hành vi khác.
-
-Thiết kế chống thiên lệch phản hồi (feedback loop):
-  - Từ 2023-02 lượt mua chịu ảnh hưởng của CHÍNH lời chào (simulator: hệ số 1 + 1,5 × vị trí). Học / đánh giá trên các
-    cặp đã được chào sẽ thưởng cho mô hình "đoán lại điều mình đã chào".
-  - Vì vậy bỏ mọi cặp (khách, tháng chụp m, sản phẩm p) mà p được CHÀO cho khách trong cửa sổ nhãn (m, m + H] (lịch
-    sử danh sách chào trên S3, recsys/v2/serve.export_offers). Nhóm holdout và khách không được chào giữ nguyên:
-    đó là hành vi tự nhiên, không bị can thiệp.
-  - Cùng tập test live đã lọc cho cả hai mô hình; bootstrap theo dòng. Thăng hạng khi cận dưới CI 95% của chênh lệch
-    MAP@3 > 0; không thì giữ champion và ghi lý do.
-
-    python -m recsys.v2.retrain [--label-end 2023-09-01] [--no-glue] [--promote-if-better]
-"""
+"""Huấn luyện lại có kiểm soát: challenger học tháng live (bỏ cặp đã được chào), chỉ thay champion khi CI 95% MAP@3 > 0."""
 
 from __future__ import annotations
 

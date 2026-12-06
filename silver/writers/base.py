@@ -1,13 +1,4 @@
-"""Giao diện chung của writer.
-
-Mọi writer tuân hai luật:
-
-  1. IDEMPOTENT: chạy lại cùng một đầu vào (cùng manifest / cùng ngày) cho ra
-     cùng trạng thái bảng. SFN retry, SQS giao lại, người bấm chạy lại — cả
-     ba đều xảy ra thật, và không cái nào được phép nhân đôi dữ liệu.
-  2. Trả số liệu (inserted/updated/deleted/...) để ghi vào job_log — "chạy
-     xong" mà không biết đã đổi bao nhiêu dòng thì không điều tra được gì.
-"""
+"""Giao diện writer: phải IDEMPOTENT (chạy lại không nhân đôi dữ liệu) và trả số liệu inserted/updated/deleted cho job_log."""
 
 from __future__ import annotations
 

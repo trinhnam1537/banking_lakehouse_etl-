@@ -1,15 +1,4 @@
-"""Framework kéo dữ liệu từ nguồn xuống tầng raw.
-
-Đây là phần CODE. Phần CẤU HÌNH nằm ở `sourcing_etl/sources/*.yml` —
-thêm một file YAML ở đó là có một job Glue mới, không sửa gì ở đây.
-
-    sourcing/          <- framework (thu muc nay)
-    sourcing_etl/      <- entries sinh ra job
-
-Import ở đây là **lazy**: chỉ `config` được nạp ngay, phần còn lại nạp khi
-được dùng tới. Lý do: kiểm tra cú pháp entry YAML (trong CI, hoặc trên máy
-bạn) chỉ cần PyYAML — không nên bắt cài cả boto3 chỉ để chạy `load_all()`.
-"""
+"""Framework kéo dữ liệu từ nguồn xuống raw (cấu hình ở sourcing_etl/sources/*.yml); import lazy để kiểm YAML chỉ cần PyYAML."""
 
 from __future__ import annotations
 

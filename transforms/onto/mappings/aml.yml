@@ -1,23 +1,5 @@
-# Mapping IBM AML HI-Medium (silver_aml) -> FinGraph. Buoc O5 luot 2; thiet ke: docs/ONTOLOGY.md muc 5.5,
-# use case B (dieu tra AML) cua agent, ung dung chinh cua Neptune (docs/NEPTUNE.md muc 3.1).
-#
-# Vu tru rieng: KHONG noi thuc the voi corebank/Berka (khong co khoa chung). Chung TBox thoi.
-#
-# Quy mo: 31,9 trieu giao dich, ~2,09 trieu tai khoan, 2.756 vu rua tien co nhan.
-# transfersTo GOP THEO CAP tai khoan tren CA KY (du lieu ~16 ngay): weight = so giao dich,
-# valid_from / valid_to = ngay dau / cuoi. Tung giao dich o lai silver_aml.transfer (do thi giu cau truc).
-# Bo tu chuyen (is_self_transfer, thuong la Reinvestment): self-loop vo nghia tren do thi.
-#
-# KHOA NGAN HANG KHONG KHOP GIUA CAC FILE (phat hien khi dung do thi 11-07): file giao dich ghi ma ngan hang
-# CO so 0 dau ('020', '0111632'), file tai khoan KHONG ('20', '53267'), va ngay trong file giao dich cung lan
-# ca hai dang. Khong chuan hoa -> 4,16 trieu tai khoan / 244 nghin ngan hang (gap doi). Moi cot ma ngan hang
-# di qua regexp_replace(x, '^0+(?=.)', '') truoc khi thanh khoa. Viec nen lam tiep: chuan hoa ngay o silver.
-#
-# Thoi gian: event_date (truc chung SIM_EPOCH). laundering_attempt.source_ts la gio GOC 09/2022 nen
-# KHONG dung; ngay cua vu lay tu giao dich (join transfer).
-#
-# Nhan rua tien tung giao dich (silver_aml.label) den tre 14 ngay -> KHONG dua vao do thi lam thuoc tinh
-# (ro ri nhan cho model). Vu rua tien (LaunderingAttempt) la ground truth cho agent / danh gia.
+# Mapping IBM AML (silver_aml) -> FinGraph (O5, ONTOLOGY.md 5.5): vu tru rieng, transfersTo gop theo cap tai khoan, nhan den tre KHONG len do thi.
+# Ma ngan hang lech so 0 dau giua cac file -> moi cot ma ngan hang qua regexp_replace(x, '^0+(?=.)', '') truoc khi thanh khoa.
 
 source_system: aml
 database: silver_aml

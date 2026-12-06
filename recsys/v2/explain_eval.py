@@ -1,17 +1,4 @@
-"""Đánh giá CHẤT LƯỢNG LÝ DO gợi ý (docs/RECSYS-V2.md mục 4 bổ sung; docs/ARCHITECTURE-ROLES.md mục 4).
-
-    python -m recsys.v2.explain_eval            # corebank, tháng live -> reports/corebank/explain_eval.{md,json}
-
-Một lý do "đẹp" chưa chắc đúng. Bộ đo này trả lời năm câu:
-  1. Độ phủ          % gợi ý có >= 1 / >= 2 lý do (không tính dòng luật); % khách có "vì sao không" cho mọi sản phẩm
-                     không được chào.
-  2. Trung thực      dấu: lý do hành vi có SHAP > 0 cho ĐÚNG sản phẩm (phải 100%); giá trị: con số trong lý do bằng giá
-                     trị trong dòng đặc trưng (phải 100%).
-  3. Công bằng       số lý do dùng đặc trưng nhạy cảm (phải 0); tỉ trọng SHAP của đặc trưng nhạy cảm (báo cáo, không giấu).
-  4. Thử xoá         thay các đặc trưng được nêu làm lý do bằng trung vị tổng thể -> xác suất của sản phẩm giảm bao nhiêu,
-                     so với thay CÙNG SỐ đặc trưng hành vi ngẫu nhiên khác. Lý do có ý nghĩa thì giảm nhiều hơn.
-  5. Ổn định         cùng khách, cùng sản phẩm hạng 1 ở tháng trước và tháng live: độ trùng (Jaccard) tập đặc trưng lý do.
-"""
+"""Đánh giá chất lượng lý do gợi ý: độ phủ, trung thực, công bằng, thử xoá, ổn định (-> reports/corebank/explain_eval)."""
 
 from __future__ import annotations
 

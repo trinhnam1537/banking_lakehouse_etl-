@@ -1,15 +1,4 @@
-"""Simple writer — không lịch sử phiên bản, ba chế độ.
-
-  append               thêm dòng. Idempotent theo ds_source: trước khi thêm,
-                       xoá dòng của CHÍNH manifest này (nếu lần trước đã ghi dở
-                       hay SFN retry). Hợp cho bảng sự kiện: lệnh khớp, tin tức.
-  overwrite_partition  ghi đè đúng các partition có trong lô (dynamic
-                       overwrite của Iceberg). Hợp cho snapshot theo ngày khi
-                       không cần trạng thái I/U/D — ticker 24h, frames SEC.
-  overwrite_table      thay cả bảng. Hợp cho bảng tham chiếu nhỏ: mã quốc gia,
-                       loại hình pháp lý. Lô RỖNG bị từ chối — một API trả
-                       mảng rỗng không được phép xoá sạch bảng tham chiếu.
-"""
+"""Simple writer không lịch sử: append (idempotent theo ds_source) | overwrite_partition | overwrite_table (từ chối lô rỗng)."""
 
 from __future__ import annotations
 

@@ -1,12 +1,5 @@
-"""Luồng source → raw (sourcing/runner.py).
-
-Reader thật được thay bằng `FakeReader` để điều khiển chính xác lô nào đến,
-lô nào kèm mốc gì, và job chết ở đâu. S3 và DynamoDB là moto.
-
-Trọng tâm là hai bất biến ghi ở đầu runner.py:
-  1. ghi dữ liệu trước, tiến mốc sau
-  2. mốc chỉ tiến với PARTIAL/SUCCESS — lần chạy FAILED không đẩy mốc
-"""
+"""Luồng source → raw (runner.py) với FakeReader + moto: ghi dữ liệu trước rồi mới tiến mốc,
+mốc chỉ tiến với PARTIAL/SUCCESS (FAILED không đẩy mốc)."""
 
 from __future__ import annotations
 

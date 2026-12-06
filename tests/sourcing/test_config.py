@@ -222,8 +222,7 @@ def test_load_all_chan_trung_ten_file_o_hai_thu_muc(tmp_path):
 
 
 # ---------- entry THẬT trong repo ----------
-# Chạy trong CI: một entry sai sẽ làm đỏ PR trước khi Terraform kịp seed nó
-# vào DynamoDB và Glue job chết lúc 2 giờ sáng.
+# Chạy trong CI: entry sai làm đỏ PR trước khi Terraform seed vào DynamoDB.
 
 
 @pytest.fixture(scope="module")

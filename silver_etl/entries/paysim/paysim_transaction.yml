@@ -1,11 +1,5 @@
-# Silver PaySim — tai lieu: docs/sourcing/paysim.md
-# Nguon: entry sourcing `paysim_eod` -> landing/paysim/eod/ (file doi soat cuoi ngay cua doi tac vi dien tu)
-# 6,36 trieu giao dich / 31 ngay -> partition theo NGAY nghiep vu (~205 nghin dong/ngay).
-# KHONG co nhan (xem silver_paysim.fraud_label, den tre 30 ngay).
-#
-# Chat luong nguon da biet cua PaySim (giu nguyen, chi gan co):
-#   - so du ben nhan (dest) cua merchant (M...) luon 0 -> khong dung duoc
-#   - nhieu dong old - amount <> new o ben gui -> co balance_mismatch_orig
+# Silver PaySim (docs/sourcing/paysim.md): file doi soat cuoi ngay, partition theo NGAY nghiep vu; KHONG co nhan (xem fraud_label).
+# Loi chat luong da biet cua nguon giu nguyen, chi gan co (vd balance_mismatch_orig).
 
 name: paysim_transaction
 description: PaySim - giao dich vi dien tu tu file doi soat cuoi ngay (khong nhan)

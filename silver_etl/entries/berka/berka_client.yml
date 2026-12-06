@@ -1,8 +1,5 @@
-# Silver Berka — tai lieu: docs/sourcing/berka.md (muc "Silver")
-# Nguon: entry sourcing `berka_client` -> landing/berka/client/ (manifest -> Lambda trigger -> entry nay)
-#
-# CDC5, nguon tinh -> simple overwrite_table. Ban CTU da giai ma birth_number goc thanh
-# gender + birth_date. PII (da an danh o nguon, van coi la PII).
+# Silver Berka (docs/sourcing/berka.md): entry sourcing `berka_client`, CDC5 nguon tinh -> simple overwrite_table.
+# birth_number goc da giai ma thanh gender + birth_date; PII (da an danh o nguon, van coi la PII).
 
 name: berka_client
 description: Khach hang ca nhan (Berka goc) - gioi tinh, ngay sinh, quan/huyen

@@ -12,14 +12,8 @@ def table(spark, db: str, name: str):
 
 
 def current(df, key: str):
-    """Bản ghi hiện hành của bảng silver (simple, scd2, scd4a): chỉ giữ phiên bản hiện hành
-    (ds_is_current, SCD2), bỏ dòng xoá (ds_record_status = 'D'), và nếu một khoá xuất hiện
-    nhiều lần (writer append, nguồn bị kéo chồng) thì lấy bản mới nhất theo ds_etl_timestamp.
-    Bảng không có cột ds_* thì trả nguyên.
-
-    THỨ TỰ quan trọng (lỗi tới 12-2026): lọc ds_is_current TRƯỚC. Nếu chỉ bỏ dòng 'D' rồi lấy
-    bản mới nhất, một khoá SCD2 đã bị xoá "sống lại" bằng phiên bản ngay trước khi xoá.
-    Cùng logic với transforms.onto.build_graph.current_view."""
+    """Bản hiện hành của bảng silver: lọc ds_is_current, bỏ 'D', rồi lấy bản mới nhất theo ds_etl_timestamp.
+    Phải lọc ds_is_current TRƯỚC khi dedup, nếu không khoá SCD2 đã xoá "sống lại" (giống build_graph.current_view)."""
     from pyspark.sql import Window
     from pyspark.sql import functions as F
 
@@ -36,11 +30,7 @@ def current(df, key: str):
 
 def write_table(df, db: str, name: str, partition_by: Optional[Iterable] = None,
                 comment: str = "") -> int:
-    """Ghi đè TOÀN BỘ bảng Iceberg (createOrReplace): tầng gold/pre-train tính lại từ
-    silver mỗi lần, idempotent — chạy lại bao nhiêu lần cũng ra cùng kết quả, và Iceberg
-    giữ snapshot cũ để time travel / so sánh hai phiên bản bộ dữ liệu.
-
-    partition_by: tên cột, hoặc Column biến đổi phân vùng Iceberg (vd F.bucket(16, col))."""
+    """Ghi đè toàn bộ bảng Iceberg (createOrReplace, idempotent); partition_by là tên cột hoặc transform Iceberg."""
     from pyspark.sql import functions as F
 
     full = f"{CATALOG}.{db}.{name}"
