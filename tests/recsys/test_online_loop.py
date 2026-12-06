@@ -95,7 +95,7 @@ def test_nhat_ky_su_kien_qua_api_gui_dung_hop_dong(monkeypatch):
                            model_version="v", surface="portal_rm"), rec_uid="a" * 32)
     assert sent == [{"client_id": "874", "event": "accept", "product": "card_classic", "rec_uid": "a" * 32,
                      "ts": sent[0]["ts"], "idempotency_key": sent[0]["idempotency_key"], "channel": "rm_portal"}]
-    assert "silver_corebank.reco_event" in log.sql() and "event AS event_type" in log.sql()
+    assert "silver_corebank.reco_event" in log.sql() and "AS event_type" in log.sql() and "GROUP BY event_id" in log.sql()
 
 
 def test_gop_nhieu_lan_chao_tinh_dung_cua_so():

@@ -77,9 +77,13 @@ class ApiEventLog:
                                              "channel": SURFACE_CHANNEL.get(ev.surface, "api")}.items() if v}])
 
     def sql(self) -> str:
-        return (f"SELECT event_id, client_id, product, event AS event_type, channel, rec_uid, "
-                f"CAST(coalesce(event_ts, received_at) AS varchar) AS ts FROM {SILVER_EVENTS} "
-                f"WHERE event_date >= date_add('day', -{self.lookback}, current_date)")
+        # Khử trùng theo event_id: cùng idempotency_key gửi lại ở hai lô sourcing khác nhau vẫn append hai dòng
+        # (writer silver append chỉ cảnh báo trùng khoá); đọc lấy bản nhận sớm nhất.
+        return (f"SELECT event_id, min_by(client_id, received_at) AS client_id, min_by(product, received_at) AS product, "
+                f"min_by(event, received_at) AS event_type, min_by(channel, received_at) AS channel, "
+                f"min_by(rec_uid, received_at) AS rec_uid, "
+                f"CAST(min_by(coalesce(event_ts, received_at), received_at) AS varchar) AS ts FROM {SILVER_EVENTS} "
+                f"WHERE event_date >= date_add('day', -{self.lookback}, current_date) GROUP BY event_id")
 
     def read(self) -> List[Dict]:
         from recsys.data import athena_df
