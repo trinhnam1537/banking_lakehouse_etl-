@@ -51,7 +51,7 @@ jobs:
         run: pip install -r recsys/requirements.txt
 
       - name: pytest
-        run: python -m pytest -q
+        run: python -m pytest -q -m "not live_dev"
 
   deploy-dev:
     name: Deploy dev

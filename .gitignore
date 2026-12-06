@@ -40,3 +40,6 @@ benchmark-report/
 
 # ---- CatBoost ghi log huan luyen ra thu muc lam viec ----
 catboost_info/
+
+# ---- Agent workflow (.claude/skills/feature): file trao tay giua planner/dev/reviewer/tester ----
+.agent-work/
