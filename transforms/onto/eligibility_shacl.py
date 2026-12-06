@@ -1,7 +1,7 @@
-"""Luật đủ điều kiện chạy bằng SHACL, sinh từ ontology (D2, review 12-06; hướng O-A trong KE-HOACH-HOAN-THIEN.md).
+"""Luật đủ điều kiện kiểm bằng SHACL, sinh từ ontology (D2, review 12-06; hướng O-A trong KE-HOACH-HOAN-THIEN.md).
 
-Trước đây ontology chỉ MÔ TẢ luật (cá thể fin:EligibilityRule: appliesTo, onFeature, minValue, maxValue) còn hệ gợi ý
-tự kiểm bằng Python (recsys/v2/serve.rule_mask). Ở đây chính ontology QUYẾT ĐỊNH:
+Một đặc tả (cá thể fin:EligibilityRule trong TTL: appliesTo, onFeature, minValue, maxValue), hai cài đặt tương đương:
+Python (recsys/v2/serve.rule_mask) để PHỤC VỤ, SHACL ở đây để KIỂM và GIẢI THÍCH (chậm hơn, không đặt trên đường phục vụ):
   1. shapes_graph(): mỗi luật -> một property shape (sh:minInclusive / sh:maxInclusive) trong node shape của sản phẩm,
      đích là các ứng viên chào sản phẩm đó (SPARQL target, SHACL-AF). Shape sinh tự động từ tbox.offers, không viết tay.
   2. candidates_graph(): mỗi cặp (khách, sản phẩm khách chưa giữ) -> nút fin:OfferCandidate kèm giá trị đặc trưng.
@@ -135,6 +135,34 @@ def compare(rows: List[Dict[str, Any]], python_mask, codes: List[str], violation
             "agree": shacl == py}
 
 
+def to_md(res: Dict[str, Any]) -> str:
+    cmp_py = res["vs_python"]
+    L = [f"# Luật đủ điều kiện: một đặc tả trong ontology, kiểm bằng SHACL (corebank, {time.strftime('%Y-%m-%d')})", "",
+         f"Shape `ontology/shapes/eligibility.shacl.ttl` sinh tự động từ {res.get('rules', '?')} cá thể `fin:EligibilityRule` "
+         "trong `ontology/fingraph.ttl`. Sinh bởi `python -m transforms.onto.eligibility_shacl`.", "",
+         f"Tháng {res['month']}: {res['clients']:,} khách, {res['candidates']:,} cặp ứng viên (khách × sản phẩm chưa giữ), "
+         f"{res['violations']:,} vi phạm; pySHACL {res['seconds']} s.", "",
+         "| So khớp | Kết quả |", "|---|---|",
+         f"| SHACL so với luật Python (`serve.rule_mask`) | {'**khớp 100%**' if cmp_py['agree'] else 'LỆCH'}: "
+         f"{cmp_py['both']:,} / SHACL {cmp_py['shacl_blocked']:,} / Python {cmp_py['python_blocked']:,} |"]
+    if "vs_gold_rule_block" in res:
+        v = res["vs_gold_rule_block"]
+        L.append(f"| SHACL so với dòng `rule_block` của gold `reco_reason` | gold {v['gold']:,}, trùng {v['both']:,}; "
+                 f"SHACL thêm {v['only_shacl_n']:,} |")
+    L += ["", "| Luật | Số vi phạm |", "|---|---:|"] + [f"| `{k}` | {n:,} |" for k, n in res["by_rule"].items()]
+    L += ["", "**Đọc kết quả.**",
+          "- **Một đặc tả trong ontology, hai cài đặt tương đương.** Luật đủ điều kiện chỉ khai báo một lần trong TTL "
+          "(`fin:EligibilityRule`). Python (`serve.rule_mask`) dùng đặc tả đó để **phục vụ**; SHACL dùng nó để **kiểm và "
+          "giải thích**: mỗi vi phạm là một câu \"vì sao không\", thông điệp lấy từ `skos:definition` của luật.",
+          "- **Hai cài đặt cho cùng kết quả** trên mọi cặp ứng viên, và khớp dòng `rule_block` đã publish trên gold "
+          "(khi cùng tháng chấm).",
+          "- **SHACL không đặt trên đường phục vụ.** pySHACL mất khoảng 14–54 s cho 5,8 nghìn khách (tuỳ máy đang bận); "
+          "Python vector hoá chỉ mất vài mili-giây. Vai trò của SHACL là kiểm định kỳ và tài liệu hoá luật.",
+          "- **Đổi ngưỡng chỉ sửa TTL** (ví dụ số dư thẻ vàng): shape sinh lại; hệ gợi ý, agent và portal đọc cùng đặc tả.",
+          "- Mỗi sản phẩm hiện có một luật, nên một cặp có tối đa một vi phạm.", ""]
+    return "\n".join(L)
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     import pandas as pd
@@ -168,29 +196,11 @@ def main(argv=None) -> int:
     out = REPORTS / "corebank"
     import json
 
+    res["rules"] = sum(len(o["rules"]) for o in __import__("transforms.onto.tbox", fromlist=["x"]).offers())
     (out / "shacl.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    L = [f"# Luật đủ điều kiện bằng SHACL, sinh từ ontology (corebank, {time.strftime('%Y-%m-%d')})", "",
-         f"Shape: `ontology/shapes/eligibility.shacl.ttl`, sinh từ {sum(len(o['rules']) for o in __import__('transforms.onto.tbox', fromlist=['x']).offers())} "
-         "cá thể `fin:EligibilityRule` trong `ontology/fingraph.ttl`. Sinh bởi `python -m transforms.onto.eligibility_shacl`.", "",
-         f"Tháng {res['month']}: {res['clients']:,} khách, {res['candidates']:,} cặp ứng viên (khách × sản phẩm chưa giữ), "
-         f"{res['violations']:,} vi phạm; pySHACL {res['seconds']} s.", "",
-         "| So khớp | Kết quả |", "|---|---|",
-         f"| SHACL so với luật Python (`serve.rule_mask`) | {'**khớp 100%**' if cmp_py['agree'] else 'LỆCH'}: "
-         f"{cmp_py['both']:,} / SHACL {cmp_py['shacl_blocked']:,} / Python {cmp_py['python_blocked']:,} |"]
-    if "vs_gold_rule_block" in res:
-        v = res["vs_gold_rule_block"]
-        L.append(f"| SHACL so với dòng `rule_block` của gold `reco_reason` | gold {v['gold']:,}, trùng {v['both']:,}; "
-                 f"SHACL thêm {v['only_shacl_n']:,} |")
-    L += ["", "| Luật | Số vi phạm |", "|---|---:|"] + [f"| `{k}` | {n:,} |" for k, n in res["by_rule"].items()]
-    L += ["", "**Đọc kết quả.**",
-          "- **Ontology không chỉ mô tả mà ra quyết định.** Luật đủ điều kiện sống trong TTL; shape SHACL sinh tự động; "
-          "kết quả vi phạm chính là câu \"vì sao không\" (thông điệp lấy từ `skos:definition` của luật).",
-          "- **Cùng kết quả với cài đặt Python** trên mọi cặp ứng viên, nên hai cách là một đặc tả.",
-          "- **Đổi luật chỉ cần sửa TTL** (ví dụ ngưỡng thẻ vàng): shape, hệ gợi ý, agent và portal cùng đổi.",
-          "- **Khớp cả dòng `rule_block` đã publish trên gold** (khi cùng tháng chấm): câu \"vì sao không\" mà RM, khách và "
-          "agent thấy đúng là kết quả kiểm SHACL. Mỗi sản phẩm hiện chỉ có một luật, nên một cặp có tối đa một vi phạm.", ""]
-    (out / "shacl.md").write_text("\n".join(L), encoding="utf-8")
-    print("\n".join(L))
+    md = to_md(res)
+    (out / "shacl.md").write_text(md, encoding="utf-8")
+    print(md)
     return 0
 
 

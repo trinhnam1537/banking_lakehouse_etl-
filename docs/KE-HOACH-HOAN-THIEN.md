@@ -73,7 +73,7 @@ Ontology hiện đang làm 6 việc; việc nào cũng có bằng chứng:
 
 | Hướng | Nội dung | Vì sao có giá trị nghiên cứu |
 |---|---|---|
-| O-A. Luật đủ điều kiện bằng SHACL | Viết luật thành SHACL shape, chạy pySHACL trên đồ thị con của khách. Kết quả vi phạm chính là "vì sao không", sinh từ ontology thay vì code | Ontology ra quyết định, không chỉ mô tả |
+| O-A. Luật đủ điều kiện bằng SHACL | Viết luật thành SHACL shape, chạy pySHACL trên đồ thị con của khách. Kết quả vi phạm chính là "vì sao không", sinh từ ontology thay vì code | Một đặc tả trong ontology, hai cài đặt tương đương (Python phục vụ, SHACL kiểm và giải thích) |
 | O-B. Suy diễn OWL / RDFS phục vụ gợi ý | Gợi ý theo LỚP (khách giữ `CreditCard` → chào `Loan`); `count_holders` theo bao đóng lớp; đo khi nào suy diễn đổi kết quả | Chứng minh giá trị của taxonomy |
 | O-C. KG embedding có ngữ nghĩa ontology | Embedding (P1-5) có thêm cạnh `subClassOf` của taxonomy; so có / không có tầng ontology | Đo trực tiếp "ontology giúp mô hình" |
 | O-D. Đo độ phủ câu hỏi năng lực | Tự động chạy CQ1–CQ20 trên đồ thị, báo bao nhiêu câu trả lời được | Đánh giá ontology theo phương pháp chuẩn |

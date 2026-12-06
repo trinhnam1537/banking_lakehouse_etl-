@@ -192,6 +192,29 @@ thức:
 
 ---
 
+## 3b. Mức tin cậy của bằng chứng (đọc trước mục 4–6)
+
+Mỗi con số trong mục 4–6 (và RECSYS-V2 mục 8–14) gắn một mã E1–E8. Đọc con số theo cột "được phép kết luận" của dòng
+tương ứng; cột cuối là điều **không** được suy ra từ nó.
+
+| Mã | Nguồn bằng chứng | Bản chất | Được phép kết luận | KHÔNG được kết luận |
+|---|---|---|---|---|
+| **E1** | MBD-mini (Sber), 100 nghìn khách, 4 sản phẩm | Dữ liệu thật; 1,07% khách-tháng có mua | Mô hình hành vi có lift **nhỏ nhưng thật** so với luật "mua lại": MAP@3 0,697 so với 0,650 (CI chênh với bản v1 [+0,012; +0,036]) | Mức lift này đúng cho ngân hàng khác |
+| **E2** | Berka 1999, khách ổn định | Dữ liệu thật; nhãn household / insurance **suy ra** từ khoản chi định kỳ, 71% ca "mua household" rơi vào giai đoạn mở tài khoản | Pipeline đặc trưng và mô hình chạy đúng; card_classic (lift 6,9) là chỉ số đáng tin nhất | MAP@3 0,870–0,885 là hiệu năng thật (bị artefact thổi phồng) |
+| **E3** | Corebank lịch sử (Berka dời +24 năm, test 2022) | Cùng dữ liệu gốc với E2 | Kiểm tra **nhất quán** sau khi đổi nguồn; so sánh tương đối giữa các mô hình trên cùng tập (công bằng, KGE, họ thuật toán) | Bằng chứng mới, độc lập với E2 |
+| **E4** | Corebank live (simulator từ 2023-02) | Hành vi mua do **hàm ẩn** của simulator sinh; hiệu ứng chào do tác giả cài (1 + 1,5 × vị trí) | **Phương pháp đo** đúng: A/B, tác động gia tăng có holdout (CI chứa hệ số thật), cổng thăng hạng khi huấn luyện lại, đo trôi | Tác động thật của mô hình lên khách; mô hình tốt lên sau huấn luyện lại; trôi là do thị trường |
+| **E5** | Rule gian lận thẻ trên giao dịch simulator | Gian lận sinh đúng theo 3 kiểu mà rule nhắm tới | Khung backtest đúng thời điểm (nhãn đến trễ 20 ngày) và độ trễ realtime | Precision / recall 0,97 / 1,00 là chất lượng rule (lập luận vòng tròn) |
+| **E6** | Bộ câu hỏi agent (tác giả viết, có "tool kỳ vọng") | Đối chứng khác agent ontology ở **4 chỗ cùng lúc**: tri thức, tool, persona, kiểm grounding | So sánh có kiểm soát giữa hai cấu hình trên **cùng bộ câu** | Độ chính xác ngoài bộ câu; phần cải thiện là của riêng ontology (chờ thí nghiệm tách biến A5) |
+| **E7** | KG và nghiệm thu đồ thị | 84,8% node đến từ IBM AML **tổng hợp** | Tính đúng của pipeline KG: uid tất định, gold khớp KG 100%, bất biến O1–O10 | Kết luận về mạng giao dịch thật |
+| **E8** | Chất lượng lý do (`explain_eval`) | Đo **trung thực với mô hình** (dấu SHAP, giá trị, rò đặc trưng nhạy cảm) | Lý do nói đúng điều mô hình đã dùng | Lý do giúp người dùng ra quyết định (chưa có nghiên cứu người dùng) |
+
+**Tóm tắt.**
+- Bằng chứng trên **tín hiệu thật** của hệ gợi ý chỉ có E1 (MBD).
+- E2–E3 dùng để kiểm tra nhất quán.
+- E4–E5 kiểm chứng **phương pháp** trong thế giới có đáp án.
+- E6 so sánh có kiểm soát nhưng chưa tách biến.
+- E7–E8 là kiểm tra kỹ thuật.
+
 ## 4. Đánh giá AI agent
 
 ### 4.1 Thiết kế bộ câu hỏi
@@ -263,7 +286,7 @@ Các chỉ số được báo cáo:
 | Persona agent đối chứng | data-engineer |
 | Persona tính đáp án | data-engineer |
 
-### 4.4 Kết quả
+### 4.4 Kết quả (bằng chứng E6)
 
 So trên **21 câu chung**, bỏ B03 và B05 vì cần Neptune mà agent đối chứng không có:
 
@@ -339,7 +362,7 @@ trong lake (`gold.card_fraud_eval`), rồi so với nhãn `silver_cards.chargeba
   động baseline). Tổng 102.630 giao dịch, trong đó 444 là gian lận (0,43%).
 - **Hai cấp đo:** từng giao dịch, và (thẻ × ngày), là đơn vị mà bộ phận xử lý cảnh báo thực sự làm việc.
 
-### 5.3 Kết quả
+### 5.3 Kết quả (bằng chứng E5: kiểm khung backtest, không phải chất lượng rule)
 
 | Rule | P (giao dịch) | R (giao dịch) | P (thẻ × ngày) | R (thẻ × ngày) |
 |---|---:|---:|---:|---:|
@@ -443,7 +466,7 @@ Những phát hiện chính của phân tích thăm dò:
 | Dạng | Rộng: một dòng có 4 nhãn | Dài chuyển sang rộng, cột `elig_<p>` đánh dấu sản phẩm còn được gợi ý |
 | Quy mô | 902 nghìn / 100 nghìn / 200 nghìn dòng | 94 nghìn / 25 nghìn / 40 nghìn dòng |
 
-### 6.4 Kết quả (tập test)
+### 6.4 Kết quả (tập test; MBD = E1, Berka = E2)
 
 | Bộ | popularity MAP@3 | Luật đơn giản MAP@3 | **LightGBM MAP@3** | LightGBM Hit@1 |
 |---|---:|---:|---:|---:|

@@ -363,7 +363,22 @@ Một vòng đời:
 
 ---
 
-## 8. Kết quả (19-11-2026)
+## 7b. Mức tin cậy của bằng chứng
+
+Bảng đầy đủ: [BAO-CAO-KY-THUAT.md](BAO-CAO-KY-THUAT.md) mục 3b. Mỗi kết quả trong mục 8–14 ghi mã E tương ứng.
+
+| Mã | Nguồn bằng chứng | Bản chất | Được phép kết luận | KHÔNG được kết luận |
+|---|---|---|---|---|
+| **E1** | MBD-mini (Sber), 100 nghìn khách, 4 sản phẩm | Dữ liệu thật; 1,07% khách-tháng có mua | Mô hình hành vi có lift **nhỏ nhưng thật** so với luật "mua lại": MAP@3 0,697 so với 0,650 (CI chênh với bản v1 [+0,012; +0,036]) | Mức lift này đúng cho ngân hàng khác |
+| **E2** | Berka 1999, khách ổn định | Dữ liệu thật; nhãn household / insurance **suy ra** từ khoản chi định kỳ, 71% ca "mua household" rơi vào giai đoạn mở tài khoản | Pipeline đặc trưng và mô hình chạy đúng; card_classic (lift 6,9) là chỉ số đáng tin nhất | MAP@3 0,870–0,885 là hiệu năng thật (bị artefact thổi phồng) |
+| **E3** | Corebank lịch sử (Berka dời +24 năm, test 2022) | Cùng dữ liệu gốc với E2 | Kiểm tra **nhất quán** sau khi đổi nguồn; so sánh tương đối giữa các mô hình trên cùng tập (công bằng, KGE, họ thuật toán) | Bằng chứng mới, độc lập với E2 |
+| **E4** | Corebank live (simulator từ 2023-02) | Hành vi mua do **hàm ẩn** của simulator sinh; hiệu ứng chào do tác giả cài (1 + 1,5 × vị trí) | **Phương pháp đo** đúng: A/B, tác động gia tăng có holdout (CI chứa hệ số thật), cổng thăng hạng khi huấn luyện lại, đo trôi | Tác động thật của mô hình lên khách; mô hình tốt lên sau huấn luyện lại; trôi là do thị trường |
+| **E5** | Rule gian lận thẻ trên giao dịch simulator | Gian lận sinh đúng theo 3 kiểu mà rule nhắm tới | Khung backtest đúng thời điểm (nhãn đến trễ 20 ngày) và độ trễ realtime | Precision / recall 0,97 / 1,00 là chất lượng rule (lập luận vòng tròn) |
+| **E6** | Bộ câu hỏi agent (tác giả viết, có "tool kỳ vọng") | Đối chứng khác agent ontology ở **4 chỗ cùng lúc**: tri thức, tool, persona, kiểm grounding | So sánh có kiểm soát giữa hai cấu hình trên **cùng bộ câu** | Độ chính xác ngoài bộ câu; phần cải thiện là của riêng ontology (chờ thí nghiệm tách biến A5) |
+| **E7** | KG và nghiệm thu đồ thị | 84,8% node đến từ IBM AML **tổng hợp** | Tính đúng của pipeline KG: uid tất định, gold khớp KG 100%, bất biến O1–O10 | Kết luận về mạng giao dịch thật |
+| **E8** | Chất lượng lý do (`explain_eval`) | Đo **trung thực với mô hình** (dấu SHAP, giá trị, rò đặc trưng nhạy cảm) | Lý do nói đúng điều mô hình đã dùng | Lý do giúp người dùng ra quyết định (chưa có nghiên cứu người dùng) |
+
+## 8. Kết quả (19-11-2026; MBD = E1, Berka = E2)
 
 Báo cáo đầy đủ: `recsys/v2/reports/{mbd,berka}/offline.md` và `online_sim.md`. Model card:
 `recsys/v2/registry/<miền>/<phiên bản>/model_card.json`.
@@ -564,7 +579,7 @@ Nguyên tắc (có test):
 - **Trung thực với mô hình.** Lý do hành vi có SHAP dương cho đúng sản phẩm, và con số hiển thị bằng giá trị trong dòng đặc trưng.
 - **uid tất định trùng KG.** Cùng `ids.make_uid` với cùng khoá tự nhiên (test Spark so khớp).
 
-### 12.3 Kết quả (05-12-2026)
+### 12.3 Kết quả (05-12-2026; offline = E3, lý do = E8)
 
 **Offline, corebank** (test 2022-01..09; `reports/corebank/offline.md`, mô hình `v2-20261205-1600`):
 
@@ -576,7 +591,7 @@ Nguyên tắc (có test):
 
 Kết quả gần Berka (0,885), đúng như kỳ vọng vì cùng dữ liệu gốc dời thời gian. Đây là kiểm tra nhất quán, không phải bằng chứng mới. PSI điểm train → test < 0,08.
 
-**Chất lượng lý do** (`reports/corebank/explain_eval.md`, tháng live 2023-01, 4.534 khách, 4.168 gợi ý):
+**Chất lượng lý do** (bằng chứng E8; `reports/corebank/explain_eval.md`, tháng live 2023-01, 4.534 khách, 4.168 gợi ý):
 
 | Chỉ số | Kết quả |
 |---|---:|
@@ -613,7 +628,7 @@ Trước khi có ngưỡng SHAP, 50% "lý do số 1" trên dữ liệu thử là
 
 Kế hoạch: `docs/KE-HOACH-HOAN-THIEN.md`. Mọi số dưới đây sinh bằng lệnh trong mục "Chạy lại" và lưu ở `recsys/v2/reports/corebank/`.
 
-### 13.1 Công bằng (`fairness.md`, 3 seed)
+### 13.1 Công bằng (`fairness.md`, 3 seed; bằng chứng E3)
 
 | Biến thể | MAP@3 | PR-AUC thẻ junior |
 |---|---:|---:|
@@ -625,7 +640,7 @@ Kế hoạch: `docs/KE-HOACH-HOAN-THIEN.md`. Mọi số dưới đây sinh bằn
 ontology. Thuộc tính bảo vệ được giữ lại trong mô hình nhưng không bao giờ được nêu làm lý do (0 dòng rò; xem 12.3).
 Cách làm này tách bạch hai câu hỏi: dự đoán dùng gì, và nói với khách điều gì.
 
-### 13.2 KG embedding theo lát thời gian (`kge.md`)
+### 13.2 KG embedding theo lát thời gian (`kge.md`, `kge_ablation.md`; bằng chứng E3)
 
 TransE 32 chiều huấn luyện trên KG corebank gồm 9.924 cạnh giữ sản phẩm, 5.403 cạnh vị trí, 5.403 cạnh tài khoản và
 34 cạnh `subClassOf` của ontology. Mô hình được huấn luyện lại mỗi 6 tháng và chỉ thấy cạnh trước mốc, nên không rò
@@ -654,7 +669,7 @@ Bảng trên đã sửa ngày 12-06. Bản đầu ghi "có taxonomy 0,544 / bỏ
 - **Chưa tách được đóng góp riêng của taxonomy ontology.** Bỏ taxonomy, hay bỏ vị trí và tài khoản, đều làm TransE dao
   động mạnh; cần nhiều seed hơn mới kết luận được.
 
-### 13.3 Vòng phản hồi khép kín (`online_loop.md`)
+### 13.3 Vòng phản hồi khép kín (`online_loop.md`; bằng chứng E4: kiểm phương pháp đo)
 
 Luồng: hệ gợi ý chấm tháng 2023-02 → xuất 4.056 lời chào lên S3, giữ 445 gợi ý làm holdout không chào → simulator core
 banking (module mua, hiệu ứng chào đã biết trước) sinh 50 ngày nghiệp vụ → sourcing → silver → gold → đo.
@@ -675,7 +690,7 @@ Có 702 lượt mua trong cửa sổ 2 tháng.
 **Trôi tháng 2023-04** (`drift.md`): PSI điểm vay 0,84, thẻ classic 0,40; `tenure_months` 1,34; `avg_balance_3m` 0,53.
 Mức này vượt ngưỡng 0,25, đủ căn cứ để kích hoạt huấn luyện lại (`refresh --retrain`).
 
-### 13.4 Agent trên câu hỏi gợi ý (`agent/eval/results/aggregate-reco-1206.md`)
+### 13.4 Agent trên câu hỏi gợi ý (`agent/eval/results/aggregate-reco-1206.md`; bằng chứng E6)
 
 Cấu hình: Opus 4.6 qua Bedrock, chạy tuần tự, 3 lượt, khách mẫu 874, câu A23–A28.
 Rubric chấm:
@@ -720,7 +735,7 @@ $env:AWS_PROFILE="fingraph-mcp"   # client Bedrock dùng chuỗi credential mặ
 
 Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
 
-### 14.1 So sánh với các họ thuật toán gợi ý chuẩn (`reports/corebank/compare.md`)
+### 14.1 So sánh với các họ thuật toán gợi ý chuẩn (`reports/corebank/compare.md`; bằng chứng E3)
 
 **Thiết lập so sánh.**
 - Cùng tập test thời gian (2022-01 .. 2022-09, 1.369 dòng có lượt mua), cùng cách đo.
@@ -761,7 +776,7 @@ Sản phẩm cuối và các endpoint: `docs/SAN-PHAM-CUOI.md`.
   silver `silver_corebank.reco_event`.
   - Portal (`FINGRAPH_RECO_API_URL`) và bước chấm (cool-down) đọc sự kiện từ bảng này, thay cho file JSONL cục bộ.
 
-### 14.3 Vòng hằng tháng và huấn luyện lại có kiểm soát
+### 14.3 Vòng hằng tháng và huấn luyện lại có kiểm soát (bằng chứng E4)
 
 **Vòng hằng tháng** (`recsys/v2/cycle.py`). Mỗi vòng gồm:
 - sourcing → gold;

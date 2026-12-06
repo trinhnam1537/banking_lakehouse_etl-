@@ -587,7 +587,7 @@ Test Spark dùng Spark 3.5.4 + Iceberg 1.7.1, catalog Hadoop trên đĩa nhưng 
 |---|---|---|---|
 | 1 | `terraform plan`/`apply` dev, chạy `slv-ddl-apply`, rồi event 05 (src chain → silver) và 06 | Kiểm IAM, catalog, Iceberg thật | **tiếp theo** |
 | 2 | Xoá `hs_err_pid27404.log` khỏi repo, thêm `hs_err_pid*.log` vào `.gitignore` | Log JVM crash lỡ commit | ngay |
-| 3 | Job bảo trì Iceberg hằng đêm: `rewrite_data_files`, `rewrite_position_delete_files`, `expire_snapshots`, `remove_orphan_files` | Merge-on-read cần compaction | trước khi bật lịch |
+| 3 | ~~Job bảo trì Iceberg~~ **Đã làm 12-07**: `transforms/ops/iceberg_maintenance.py`, lịch CN 19:00 UTC (`docs/iceberg-maintenance.md`) | Merge-on-read cần compaction | xong |
 | 4 | Gỡ luồng phụ S3 event (rule, 2 SQS, router, Pipes, `slv-runner`) sau khi luồng chính chạy ổn; nếu cần file bên ngoài thì cho rule S3 gọi thẳng Lambda trigger | Một đường kích duy nhất | sau 1 |
 | 5 | TRIG# `QUEUED` quá N giờ được giành lại; SFN RecordFailure đặt TRIG# = FAILED | Không để manifest kẹt | cải tiến |
 | 6 | Tuần tự chặt cho SCD2: Lambda trigger chỉ kích manifest kế tiếp khi TRIG# trước của cùng bảng đã xong, hoặc lease theo bảng trong DynamoDB | Loại bỏ `OutOfOrderError` do retry | nếu nguồn hay lệch thứ tự |
@@ -619,3 +619,17 @@ Test Spark dùng Spark 3.5.4 + Iceberg 1.7.1, catalog Hadoop trên đĩa nhưng 
 | Merge-on-read mặc định | Ghi nhỏ nhanh | Cần compaction |
 | Ghim UTC ở cả `--conf` lẫn code | Kết quả không phụ thuộc máy chạy | |
 | Dùng lại `sourcing.state` | Một thiết kế bảng log cho mọi tầng | Zip silver phải kèm `sourcing/` |
+
+## 16. Giới hạn time travel sau khi bật bảo trì Iceberg (12-07)
+
+Job bảo trì hằng tuần chạy `expire_snapshots` với **giữ 7 ngày, tối thiểu 5 snapshot**, rồi `remove_orphan_files` (file
+cũ hơn 3 ngày).
+- **Chỉ time travel được trong khoảng đó.** `FOR TIMESTAMP AS OF` / `FOR VERSION AS OF` một snapshot đã hết hạn sẽ lỗi.
+- **`ds_etl_job_id` vẫn truy được lần chạy đã ghi từng dòng**, vì nó nằm trong dữ liệu, không phụ thuộc snapshot.
+- **Muốn giữ một phiên bản lâu** (bản dữ liệu dùng để huấn luyện mô hình champion, bản nộp luận văn): gắn **Iceberg tag**.
+  Snapshot có tag không bị `expire_snapshots` xoá.
+  ```sql
+  ALTER TABLE glue_catalog.track_a_pretrain.uc2_next_product_corebank CREATE TAG `champion-v2-20261205` RETAIN 365 DAYS;
+  ```
+- **Đổi mức giữ:** tham số `RETAIN_DAYS` / `RETAIN_LAST` của job (`transforms/ops/iceberg_maintenance.py`).
+
