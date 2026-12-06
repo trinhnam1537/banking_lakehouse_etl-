@@ -156,6 +156,24 @@ def entity_index(g, products: List[str]) -> Dict[str, int]:
     return {n: i for i, n in enumerate(dict.fromkeys(names))}
 
 
+def current_scores(client_ids, iris: List[str], dim: int = 32, seed: int = 0, use_cache: bool = False,
+                   log=print) -> np.ndarray:
+    """Điểm TransE HIỆN TẠI (KG đầy đủ: giữ SP, vị trí, tài khoản, taxonomy; mọi cạnh tới hôm nay) cho phương án dự
+    phòng khi mô hình không chào được gì (serve.fallback). Dòng NaN = khách chưa có trên KG.
+    Dùng KG đầy đủ vì ablation 12-06: chỉ biến thể này ổn định giữa các seed (Hit@1 0,549 ± 0,016)."""
+    g = fetch(use_cache=use_cache)
+    ent = entity_index(g, iris)
+    tri = snapshot_triples(g, pd.Timestamp("2262-01-01"), ent, True)
+    E, R = train_transe(tri, len(ent), len(REL), dim=dim, seed=seed)
+    log(f"  KG hien tai: {len(tri):,} bo ba, {len(ent):,} thuc the")
+    out = np.full((len(client_ids), len(iris)), np.nan)
+    for i, c in enumerate(client_ids):
+        k = ent.get(f"c:{c}")
+        if k is not None:
+            out[i] = [-np.linalg.norm(E[k] + R[REL["holds"]] - E[ent[iri]]) for iri in iris]
+    return out
+
+
 def kge_scores(ds, g, with_onto: bool = True, step_months: int = 6, dim: int = 32, seed: int = 0, log=print, **parts):
     """Điểm TransE (khách giữ sản phẩm) cho mọi dòng ds.df, theo embedding của mốc gần nhất <= tháng của dòng."""
     iris = [p.iri for p in ds.domain.products]

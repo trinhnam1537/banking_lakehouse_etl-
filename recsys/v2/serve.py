@@ -315,7 +315,8 @@ def _reason(r) -> Dict:
             "evidence_kind": _str(r.get("evidence_kind"))}
 
 
-def serving_docs(topk: pd.DataFrame, reasons: pd.DataFrame, catalog: List[Dict]) -> Dict[str, Dict]:
+def serving_docs(topk: pd.DataFrame, reasons: pd.DataFrame, catalog: List[Dict],
+                 fb: Optional[pd.DataFrame] = None) -> Dict[str, Dict]:
     """client_id -> tài liệu phục vụ (cùng nội dung bảng gold reco_topk / reco_reason, gom theo khách). Kèm
     '__meta__' (phiên bản) và '__catalog__' (danh mục sản phẩm từ ontology: một nguồn duy nhất)."""
     if not len(topk):
@@ -334,19 +335,26 @@ def serving_docs(topk: pd.DataFrame, reasons: pd.DataFrame, catalog: List[Dict])
                      "variant": str(g["variant"].iat[0]), "holdout": in_holdout(cid),
                      "items": [{"rank": int(r["rank"]), "product": r["product"], "label": r["product_label"],
                                 "p": _num(r["p_calibrated"]), "expected_value": _num(r["expected_value"]),
-                                "headline": r["headline_vi"], "pitch": r["pitch"], "rec_uid": r["rec_uid"],
+                                "headline": r["headline_vi"], "pitch": r["pitch"], "rec_uid": r["rec_uid"], "source": "model",
                                 "reasons": shown.get((r["client_id"], r["product"]), [])} for r in g.to_dict("records")],
                      "why_not": why.get(cid, {})}
     for cid, w in why.items():                        # khách không có gợi ý nào vẫn có "vì sao không"
         docs.setdefault(cid, {"client_id": cid, "scored_month": month, "model_version": version, "variant": None,
                               "holdout": in_holdout(cid), "items": [], "why_not": w})
+    for r in (fb.to_dict("records") if fb is not None and len(fb) else []):
+        cid = str(r["client_id"])
+        doc = docs.setdefault(cid, {"client_id": cid, "scored_month": month, "model_version": version, "variant": None,
+                                    "holdout": in_holdout(cid), "items": [], "why_not": {}})
+        if not doc["items"] and not doc["holdout"]:
+            doc["fallback"] = {"product": r["product"], "label": r["product_label"], "source": r["source"],
+                               "text": r["text_vi"], "fallback_uid": r["fallback_uid"]}
     docs["__meta__"] = {"scored_month": month, "model_version": version, "clients": len(docs),
                         "recommendations": int(len(topk)), "published_at": dt.datetime.now().isoformat(timespec="seconds")}
     docs["__catalog__"] = {"offers": catalog, "scored_month": month}
     return docs
 
 
-def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, profile: str = "fg-de-mcp",
+def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, fb: Optional[pd.DataFrame] = None, profile: str = "fg-de-mcp",
                  table: str = SERVING_TABLE, region: str = "ap-southeast-1", log=print) -> int:
     """Ghi bảng phục vụ DynamoDB cho Reco API (persona data engineer). Xoá khách không còn trong lần chấm này để API
     không trả gợi ý cũ."""
@@ -354,7 +362,7 @@ def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, profile: str = "fg-d
 
     from transforms.onto import tbox as TB
 
-    docs = serving_docs(topk, reasons, TB.offers())
+    docs = serving_docs(topk, reasons, TB.offers(), fb)
     t = boto3.Session(profile_name=profile, region_name=region).resource("dynamodb").Table(table)
     old = set()
     kw: Dict = {"ProjectionExpression": "client_id"}
@@ -373,3 +381,45 @@ def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, profile: str = "fg-d
             b.delete_item(Key={"client_id": cid})
     log(f"  phuc vu {table}: {len(docs) - 2:,} khach, xoa {len(stale):,} khach cu")
     return len(docs) - 2
+
+
+# ------------------------------------------------------------------ phương án dự phòng (A6, review 12-06)
+FALLBACK_SOURCES = ("kg", "popularity")
+
+
+def fallback(ds: Dataset, d: pd.DataFrame, topk: pd.DataFrame, pop: np.ndarray, kg: Optional[np.ndarray] = None,
+             model_version: str = "", events: Iterable[Dict] = (), today: Optional[dt.date] = None) -> pd.DataFrame:
+    """Khách KHÔNG có gợi ý nào của mô hình (xác suất dưới min_p_show, không phải holdout) vẫn nhận MỘT gợi ý tham khảo,
+    ghi rõ nguồn: điểm TransE trên KG (khách đã có trên đồ thị), không thì độ phổ biến. Chỉ chọn trong sản phẩm khách
+    chưa giữ, qua luật đủ điều kiện của ontology và không trong cool-down. Không ghi vào reco_topk: không phải lời chào
+    của chính sách, kênh tự quyết có hiển thị không (Reco API trả ở trường `fallback`)."""
+    dom = ds.domain
+    ids = d[ds.id_col].astype(str).to_numpy()
+    have = set(topk["client_id"].astype(str)) if len(topk) else set()
+    sup = suppression(events, dom, today)
+    ok = d[[f"elig_{c}" for c in dom.codes]].astype(bool).to_numpy() & rule_mask(ds, d)
+    month = str(d[ds.month_col].max())[:10]
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    rows = []
+    for i, cid in enumerate(ids):
+        if cid in have or in_holdout(cid):
+            continue
+        cand = ok[i] & np.array([(cid, c) not in sup for c in dom.codes])
+        if not cand.any():
+            continue
+        use_kg = kg is not None and not np.isnan(kg[i]).any()
+        score = (kg[i] if use_kg else pop) + pop * 1e-6
+        j = int(np.argmax(np.where(cand, score, -np.inf)))
+        p = dom.products[j]
+        src = "kg" if use_kg else "popularity"
+        why = ("theo đồ thị tri thức (sản phẩm đang giữ, vị trí, tài khoản, phân loại sản phẩm trong ontology), đây là "
+               "sản phẩm gần nhất với hồ sơ của khách" if src == "kg" else
+               "đây là sản phẩm được nhiều khách chọn nhất trong các sản phẩm khách đủ điều kiện")
+        rows.append({"domain": dom.name, "client_id": cid, "scored_month": month, "product": p.code,
+                     "product_label": p.label_vi, "product_iri": p.iri, "source": src,
+                     "score": float(score[j]), "text_vi": f"Chưa có lời chào đủ tin cậy cho khách tháng này (mọi sản phẩm "
+                     f"dưới ngưỡng {dom.min_p_show:.1%}). Gợi ý tham khảo: {p.label_vi}; {why}.",
+                     "fallback_uid": _rec_uid(dom.name, cid, p.code, month, f"fallback-{src}"),
+                     "model_version": model_version, "created_at": now})
+    return pd.DataFrame(rows, columns=["domain", "client_id", "scored_month", "product", "product_label", "product_iri",
+                                       "source", "score", "text_vi", "fallback_uid", "model_version", "created_at"])

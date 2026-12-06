@@ -49,6 +49,15 @@ DRIFT_FEATURES = ("avg_balance_3m", "inflow_3m", "outflow_3m", "cash_wd_cnt_3m",
 OPS_PROFILE = os.environ.get("FINGRAPH_OPS_PROFILE", "fg-de-mcp")   # vận hành là việc của data engineer (12-06)
 
 
+def _fallback():
+    import pandas as pd
+
+    from .run import REPORTS
+
+    p = REPORTS / "corebank" / "reco_fallback.parquet"
+    return pd.read_parquet(p) if p.exists() else None
+
+
 def run_glue(transform: str, job: str, release: str = "", profile: str = "", log=print, extra=None) -> str:
     import boto3
 
@@ -238,7 +247,8 @@ def main(argv=None) -> int:
         from . import serve as SV
 
         SV.push_serving(pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet"),
-                        pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"))
+                        pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"),
+                        _fallback())
         return 0
     if a.pull_registry:
         pull_registry()
@@ -259,7 +269,8 @@ def main(argv=None) -> int:
         RUN.main(["publish", "--domain", "corebank"])
         topk = pd.read_parquet(REPORTS / "corebank" / "reco_topk.parquet")
         SV.export_offers(topk)
-        SV.push_serving(topk, pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"))
+        SV.push_serving(topk, pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"),
+                        _fallback())
     drift_report()
     if a.push_registry or a.retrain:
         push_registry()

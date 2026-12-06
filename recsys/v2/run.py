@@ -309,6 +309,17 @@ def cmd_score(ds: Dataset, m: Ranker, k: int = 3, log=print):
     else:
         SV.save_local(reasons, REPORTS / ds.domain.name / "reco_reason.parquet")
     path = SV.save_local(out, REPORTS / ds.domain.name / "reco_topk.parquet")
+    if ds.domain.name == "corebank":     # A6: khách không có gợi ý nào -> một gợi ý tham khảo từ KG / độ phổ biến
+        from . import kge as K
+
+        try:
+            kg = K.current_scores(d[ds.id_col].astype(str).tolist(), [p.iri for p in ds.domain.products], log=log)
+        except Exception as e:  # noqa: BLE001  (KG không đọc được: chỉ còn độ phổ biến)
+            log(f"  KG khong doc duoc ({str(e)[:120]}): du phong chi bang do pho bien")
+            kg = None
+        fb = SV.fallback(ds, d, out, pop, kg, str(m.meta.get("version", "")), events=ev)
+        SV.save_local(fb, REPORTS / ds.domain.name / "reco_fallback.parquet")
+        log(f"  du phong: {len(fb):,} khach ({fb.source.value_counts().to_dict() if len(fb) else {}})")
     full = SV.recommend(ds, d, m, k=len(ds.domain.codes), events=(), variant="all", explain=False)
     SV.save_local(full[["domain", "client_id", "scored_month", "product", "product_label", "p_calibrated",
                         "expected_value", "model_version"]], REPORTS / ds.domain.name / "reco_score.parquet")
@@ -321,7 +332,8 @@ LEGACY_TOPK_COLS = ["domain", "client_id", "scored_month", "rank", "product", "p
                     "p_calibrated", "expected_value", "reasons", "pitch", "variant", "model_version", "created_at"]
 # Bảng phục vụ CHUNG cho miền mới (cột `domain`); Berka giữ bảng riêng đã cấp quyền
 PUBLISH_TABLES = {"berka": {"reco_topk": "reco_topk_berka", "reco_score": "reco_score_berka"},
-                  "corebank": {"reco_topk": "reco_topk", "reco_reason": "reco_reason", "reco_score": "reco_score"}}
+                  "corebank": {"reco_topk": "reco_topk", "reco_reason": "reco_reason", "reco_score": "reco_score",
+                               "reco_fallback": "reco_fallback"}}
 
 
 def main(argv=None) -> int:
