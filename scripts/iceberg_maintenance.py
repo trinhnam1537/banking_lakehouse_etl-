@@ -26,13 +26,36 @@ JOBS = {
 }
 
 
-def run(layers, dry_run: bool, profile: str = "fg-de-mcp") -> dict:
+def _records(lines):
+    """Bản ghi '[maint] {...}' / '[maint] TONG {...}'. Dòng dài bị CloudWatch tách thành nhiều sự kiện, nên ghép
+    các sự kiện liên tiếp rồi giải mã từ mỗi dấu mốc; bản ghi hỏng thì bỏ qua (không làm hỏng cả báo cáo)."""
+    dec = json.JSONDecoder()
+    text = "".join(lines)
+    tables, total = [], []
+    i = 0
+    while True:
+        i = text.find("[maint] ", i)
+        if i < 0:
+            break
+        j = i + len("[maint] ")
+        is_total = text.startswith("TONG ", j)
+        j = text.find("{", j)
+        try:
+            obj, end = dec.raw_decode(text, j)
+            (total if is_total else tables).append(obj)
+            i = end
+        except ValueError:
+            i = j + 1
+    return tables, total
+
+
+def run(layers, dry_run: bool, profile: str = "fg-de-mcp", collect=None) -> dict:
     import boto3
 
     s = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
     glue, logs = s.client("glue"), s.client("logs")
-    runs = {}
-    for layer in layers:
+    runs = dict(collect or {})
+    for layer in ([] if collect else layers):
         job, args = JOBS[layer]
         args = {**args, **({"--DRY_RUN": "true"} if dry_run else {})}
         runs[layer] = (job, glue.start_job_run(JobName=job, Arguments=args, Timeout=120)["JobRunId"])
@@ -55,8 +78,7 @@ def run(layers, dry_run: bool, profile: str = "fg-de-mcp") -> dict:
             if "nextToken" not in page:
                 break
             kw["nextToken"] = page["nextToken"]
-        tables = [json.loads(x.split("[maint] ", 1)[1]) for x in lines if "[maint] {" in x]
-        total = [json.loads(x.split("[maint] TONG ", 1)[1]) for x in lines if "[maint] TONG" in x]
+        tables, total = _records(lines)
         out[layer] = {"job": job, "run": rid, "state": r["JobRunState"], "seconds": r.get("ExecutionTime"),
                       "dpu_hours": round(r.get("DPUSeconds", 0) / 3600, 3) if r.get("DPUSeconds") else None,
                       "summary": total[-1] if total else None, "tables": tables,
@@ -97,8 +119,10 @@ def main(argv=None) -> int:
     ap.add_argument("--layers", default="silver,gold,pretrain,onto")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--profile", default="fg-de-mcp")
+    ap.add_argument("--collect", default="", help="doc lai log lan chay da xong: silver=jr_..,gold=jr_..")
     a = ap.parse_args(argv)
-    res = run([x for x in a.layers.split(",") if x], a.dry_run, a.profile)
+    col = {k: (JOBS[k][0], v) for k, v in (x.split("=", 1) for x in a.collect.split(",") if x)}
+    res = run([x for x in a.layers.split(",") if x], a.dry_run, a.profile, collect=col)
     (ROOT / "docs" / "iceberg-maintenance.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
                                                             encoding="utf-8")
     (ROOT / "docs" / "iceberg-maintenance.md").write_text(to_md(res, a.dry_run), encoding="utf-8")
