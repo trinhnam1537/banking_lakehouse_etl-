@@ -1,0 +1,22 @@
+# Build context = goc repo (apps/portal/docker/Dockerfile): chi gui code can thiet
+.git
+.venv
+**/__pycache__
+**/*.pyc
+recsys/.cache
+recsys/v2/events
+**/*.parquet
+data
+local
+tests
+docs
+silver
+silver_etl
+sourcing
+sourcing_etl
+simulators
+jobs
+orchestrator
+deploy
+scripts
+**/*.lgb.txt
