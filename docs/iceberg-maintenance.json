@@ -1,3841 +1,4017 @@
 {
- "silver": {
-  "job": "fingraph-dev-slv-spark",
-  "run": "jr_6059ec8277bf73f629afdbb0f2f1f486a7e06539afa9180b4cf7f350a0d7fdb3",
-  "state": "SUCCEEDED",
-  "seconds": 407,
-  "dpu_hours": 0.226,
-  "summary": {
-   "tables": 34,
-   "maintained": 34,
-   "skipped": 0,
-   "failed_steps": 0,
-   "data_files": [
-    882,
-    671
-   ],
-   "delete_files": [
-    44,
-    0
-   ],
-   "snapshots": [
-    205,
-    163
-   ],
-   "data_mb": [
-    7756.4,
-    7742.0
-   ],
-   "seconds": 361.4,
-   "options": {
-    "retain_days": 7,
-    "retain_last": 5,
-    "orphan_days": 3,
-    "target_mb": 128,
-    "min_input_files": 5,
-    "dry_run": false
-   }
+ "athena_before": {
+  "card_authorization": {
+   "state": "SUCCEEDED",
+   "engine_ms": 1059,
+   "scanned_mb": 2.24
   },
-  "tables": [
-   {
-    "table": "silver_corebank.account",
-    "before": {
-     "data_files": 15,
-     "data_mb": 6.92,
-     "delete_files": 14,
-     "snapshots": 19,
-     "avg_file_mb": 0.461
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 15,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 7252348,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 2.8,
-     "delete_files": 0,
-     "snapshots": 14,
-     "avg_file_mb": 2.8
-    },
-    "seconds": 56.7
-   },
-   {
-    "table": "silver_corebank.card",
-    "before": {
-     "data_files": 14,
-     "data_mb": 0.46,
-     "delete_files": 9,
-     "snapshots": 19,
-     "avg_file_mb": 0.033
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 14,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 481608,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.36,
-     "delete_files": 0,
-     "snapshots": 14,
-     "avg_file_mb": 0.36
-    },
-    "seconds": 11.9
-   },
-   {
-    "table": "silver_corebank.client",
-    "before": {
-     "data_files": 15,
-     "data_mb": 1.15,
-     "delete_files": 13,
-     "snapshots": 19,
-     "avg_file_mb": 0.076
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 15,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 1202322,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.9,
-     "delete_files": 0,
-     "snapshots": 14,
-     "avg_file_mb": 0.904
-    },
-    "seconds": 11.2
-   },
-   {
-    "table": "silver_corebank.disp",
-    "before": {
-     "data_files": 15,
-     "data_mb": 0.63,
-     "delete_files": 0,
-     "snapshots": 19,
-     "avg_file_mb": 0.042
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 15,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 665769,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.55,
-     "delete_files": 0,
-     "snapshots": 14,
-     "avg_file_mb": 0.548
-    },
-    "seconds": 8.7
-   },
-   {
-    "table": "silver_corebank.district",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 6,
-     "avg_file_mb": 0.016
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 1,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 1,
-       "deleted_manifest_lists_count": 1,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 5,
-     "avg_file_mb": 0.016
-    },
-    "seconds": 4.7
-   },
-   {
-    "table": "silver_corebank.loan",
-    "before": {
-     "data_files": 10,
-     "data_mb": 0.38,
-     "delete_files": 8,
-     "snapshots": 19,
-     "avg_file_mb": 0.038
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 10,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 394172,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.2,
-     "delete_files": 0,
-     "snapshots": 14,
-     "avg_file_mb": 0.202
-    },
-    "seconds": 8.9
-   },
-   {
-    "table": "silver_corebank.reco_event",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.007
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.007
-    },
-    "seconds": 2.8
-   },
-   {
-    "table": "silver_corebank.standing_order",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.56,
-     "delete_files": 0,
-     "snapshots": 19,
-     "avg_file_mb": 0.563
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.56,
-     "delete_files": 0,
-     "snapshots": 13,
-     "avg_file_mb": 0.563
-    },
-    "seconds": 5.2
-   },
-   {
-    "table": "silver_corebank.trans",
-    "before": {
-     "data_files": 95,
-     "data_mb": 155.78,
-     "delete_files": 0,
-     "snapshots": 30,
-     "avg_file_mb": 1.64
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 7,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 4721688,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 12,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 89,
-     "data_mb": 155.74,
-     "delete_files": 0,
-     "snapshots": 19,
-     "avg_file_mb": 1.75
-    },
-    "seconds": 11.6
-   },
-   {
-    "table": "silver_cards.card_authorization",
-    "before": {
-     "data_files": 461,
-     "data_mb": 112.34,
-     "delete_files": 0,
-     "snapshots": 18,
-     "avg_file_mb": 0.244
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 173,
-       "added_data_files_count": 34,
-       "rewritten_bytes_count": 45211718,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 16,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 322,
-     "data_mb": 104.37,
-     "delete_files": 0,
-     "snapshots": 11,
-     "avg_file_mb": 0.324
-    },
-    "seconds": 16.7
-   },
-   {
-    "table": "silver_cards.chargeback",
-    "before": {
-     "data_files": 4,
-     "data_mb": 12.85,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 3.212
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 12.85,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 3.212
-    },
-    "seconds": 1.9
-   },
-   {
-    "table": "silver_berka.account",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.33,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.329
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.33,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.329
-    },
-    "seconds": 2.1
-   },
-   {
-    "table": "silver_berka.card",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.07,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.069
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.07,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.069
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_berka.client",
-    "before": {
-     "data_files": 2,
-     "data_mb": 0.4,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.198
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 0.4,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.198
-    },
-    "seconds": 1.9
-   },
-   {
-    "table": "silver_berka.disp",
-    "before": {
-     "data_files": 2,
-     "data_mb": 0.4,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.202
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 0.4,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.202
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_berka.district",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.016
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.016
-    },
-    "seconds": 2.2
-   },
-   {
-    "table": "silver_berka.loan",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.06,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.062
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.06,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.062
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_berka.standing_order",
-    "before": {
-     "data_files": 2,
-     "data_mb": 0.52,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.262
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 0.52,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.262
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_berka.trans",
-    "before": {
-     "data_files": 72,
-     "data_mb": 93.35,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 1.297
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 72,
-     "data_mb": 93.35,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 1.297
-    },
-    "seconds": 2.6
-   },
-   {
-    "table": "silver_aml.account",
-    "before": {
-     "data_files": 4,
-     "data_mb": 174.73,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 43.681
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 4,
-       "added_data_files_count": 2,
-       "rewritten_bytes_count": 183213099,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 173.96,
-     "delete_files": 0,
-     "snapshots": 3,
-     "avg_file_mb": 86.98
-    },
-    "seconds": 11.8
-   },
-   {
-    "table": "silver_aml.label",
-    "before": {
-     "data_files": 8,
-     "data_mb": 2483.17,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 310.396
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 4,
-       "added_data_files_count": 17,
-       "rewritten_bytes_count": 2136176257,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 21,
-     "data_mb": 2483.26,
-     "delete_files": 0,
-     "snapshots": 3,
-     "avg_file_mb": 118.25
-    },
-    "seconds": 64.7
-   },
-   {
-    "table": "silver_aml.laundering_attempt",
-    "before": {
-     "data_files": 4,
-     "data_mb": 2.56,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.639
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 2.56,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.639
-    },
-    "seconds": 2.1
-   },
-   {
-    "table": "silver_aml.transfer",
-    "before": {
-     "data_files": 52,
-     "data_mb": 3314.61,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 63.743
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 35,
-       "added_data_files_count": 22,
-       "rewritten_bytes_count": 2152623624,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 5,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 1,
-       "deleted_manifest_lists_count": 2,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 39,
-     "data_mb": 3313.65,
-     "delete_files": 0,
-     "snapshots": 8,
-     "avg_file_mb": 84.965
-    },
-    "seconds": 98.4
-   },
-   {
-    "table": "silver_paysim.fraud_label",
-    "before": {
-     "data_files": 4,
-     "data_mb": 457.4,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 114.351
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 457.4,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 114.351
-    },
-    "seconds": 1.9
-   },
-   {
-    "table": "silver_paysim.transaction",
-    "before": {
-     "data_files": 42,
-     "data_mb": 669.62,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 15.943
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 42,
-     "data_mb": 669.62,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 15.943
-    },
-    "seconds": 2.3
-   },
-   {
-    "table": "silver_bank_marketing.contact_additional",
-    "before": {
-     "data_files": 4,
-     "data_mb": 3.23,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.806
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 3.23,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.806
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_bank_marketing.contact_full",
-    "before": {
-     "data_files": 4,
-     "data_mb": 3.54,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.886
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 3.54,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.886
-    },
-    "seconds": 2.0
-   },
-   {
-    "table": "silver_mbd.client_split",
-    "before": {
-     "data_files": 4,
-     "data_mb": 10.14,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 2.535
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 10.14,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 2.535
-    },
-    "seconds": 1.9
-   },
-   {
-    "table": "silver_mbd.target_month",
-    "before": {
-     "data_files": 12,
-     "data_mb": 124.32,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.36
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 12,
-     "data_mb": 124.32,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.36
-    },
-    "seconds": 1.9
-   },
-   {
-    "table": "silver_fx.cnb_czk_rate",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.44,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.444
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.44,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.444
-    },
-    "seconds": 2.1
-   },
-   {
-    "table": "silver_fx.vcb_vnd_rate",
-    "before": {
-     "data_files": 2,
-     "data_mb": 0.69,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.343
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 0.69,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 0.343
-    },
-    "seconds": 2.4
-   },
-   {
-    "table": "silver_opensanctions.entity",
-    "before": {
-     "data_files": 1,
-     "data_mb": 80.25,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 80.253
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 80.25,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 80.253
-    },
-    "seconds": 1.7
-   },
-   {
-    "table": "silver_opensanctions.entity_change",
-    "before": {
-     "data_files": 25,
-     "data_mb": 27.2,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 1.088
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 25,
-     "data_mb": 27.2,
-     "delete_files": 0,
-     "snapshots": 2,
-     "avg_file_mb": 1.088
-    },
-    "seconds": 2.4
-   },
-   {
-    "table": "silver_opensanctions.target",
-    "before": {
-     "data_files": 1,
-     "data_mb": 18.23,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 18.226
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 18.23,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 18.226
-    },
-    "seconds": 1.6
-   }
-  ],
-  "error": ""
- },
- "gold": {
-  "job": "fingraph-dev-gold-spark",
-  "run": "jr_72a0bfdca0d9f0699308c46de07ca83d7a131f58a5972f81d3320770c09d1d56",
-  "state": "SUCCEEDED",
-  "seconds": 180,
-  "dpu_hours": 0.1,
-  "summary": {
-   "tables": 15,
-   "maintained": 15,
-   "skipped": 0,
-   "failed_steps": 0,
-   "data_files": [
-    59,
-    28
-   ],
-   "delete_files": [
-    31,
-    0
-   ],
-   "snapshots": [
-    111,
-    110
-   ],
-   "data_mb": [
-    39.1,
-    24.5
-   ],
-   "seconds": 129.9,
-   "options": {
-    "retain_days": 7,
-    "retain_last": 5,
-    "orphan_days": 3,
-    "target_mb": 128,
-    "min_input_files": 5,
-    "dry_run": false
-   }
+  "triple": {
+   "state": "FAILED",
+   "engine_ms": 387,
+   "scanned_mb": 0.0
   },
-  "tables": [
-   {
-    "table": "track_a_gold.berka_client_month",
-    "before": {
-     "data_files": 4,
-     "data_mb": 8.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 2.001
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 8.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 2.001
-    },
-    "seconds": 45.0
-   },
-   {
-    "table": "track_a_gold.berka_product_event",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.016
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.016
-    },
-    "seconds": 4.0
-   },
-   {
-    "table": "track_a_gold.card_category_baseline",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.004
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.004
-    },
-    "seconds": 3.5
-   },
-   {
-    "table": "track_a_gold.card_rule_eval_daily",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.011
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.011
-    },
-    "seconds": 3.2
-   },
-   {
-    "table": "track_a_gold.card_rule_eval_summary",
-    "before": {
-     "data_files": 2,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.005
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 2,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.005
-    },
-    "seconds": 3.2
-   },
-   {
-    "table": "track_a_gold.card_rule_eval_txn",
-    "before": {
-     "data_files": 4,
-     "data_mb": 3.41,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.853
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 3.41,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.853
-    },
-    "seconds": 3.0
-   },
-   {
-    "table": "track_a_gold.card_spend_baseline",
-    "before": {
-     "data_files": 4,
-     "data_mb": 0.09,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.023
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 0.09,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.023
-    },
-    "seconds": 2.9
-   },
-   {
-    "table": "track_a_gold.corebank_client_month",
-    "before": {
-     "data_files": 4,
-     "data_mb": 11.22,
-     "delete_files": 0,
-     "snapshots": 12,
-     "avg_file_mb": 2.805
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 11.22,
-     "delete_files": 0,
-     "snapshots": 12,
-     "avg_file_mb": 2.805
-    },
-    "seconds": 4.4
-   },
-   {
-    "table": "track_a_gold.corebank_product_event",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.04,
-     "delete_files": 0,
-     "snapshots": 12,
-     "avg_file_mb": 0.037
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.04,
-     "delete_files": 0,
-     "snapshots": 12,
-     "avg_file_mb": 0.037
-    },
-    "seconds": 4.4
-   },
-   {
-    "table": "track_a_gold.reco_fallback",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.05,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.048
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.05,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.048
-    },
-    "seconds": 2.5
-   },
-   {
-    "table": "track_a_gold.reco_reason",
-    "before": {
-     "data_files": 11,
-     "data_mb": 11.48,
-     "delete_files": 10,
-     "snapshots": 21,
-     "avg_file_mb": 1.044
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 11,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 12038138,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 1.13,
-     "delete_files": 0,
-     "snapshots": 22,
-     "avg_file_mb": 1.129
-    },
-    "seconds": 16.9
-   },
-   {
-    "table": "track_a_gold.reco_score",
-    "before": {
-     "data_files": 11,
-     "data_mb": 0.45,
-     "delete_files": 10,
-     "snapshots": 21,
-     "avg_file_mb": 0.041
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 11,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 469832,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.05,
-     "delete_files": 0,
-     "snapshots": 22,
-     "avg_file_mb": 0.052
-    },
-    "seconds": 10.2
-   },
-   {
-    "table": "track_a_gold.reco_score_berka",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 7,
-     "avg_file_mb": 0.023
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 1,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 2,
-       "deleted_manifest_lists_count": 2,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 5,
-     "avg_file_mb": 0.023
-    },
-    "seconds": 5.3
-   },
-   {
-    "table": "track_a_gold.reco_topk",
-    "before": {
-     "data_files": 12,
-     "data_mb": 4.29,
-     "delete_files": 11,
-     "snapshots": 23,
-     "avg_file_mb": 0.357
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 12,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 4496916,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.41,
-     "delete_files": 0,
-     "snapshots": 24,
-     "avg_file_mb": 0.411
-    },
-    "seconds": 10.7
-   },
-   {
-    "table": "track_a_gold.reco_topk_berka",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.03,
-     "delete_files": 0,
-     "snapshots": 7,
-     "avg_file_mb": 0.031
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 1,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 2,
-       "deleted_manifest_lists_count": 2,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.03,
-     "delete_files": 0,
-     "snapshots": 5,
-     "avg_file_mb": 0.031
-    },
-    "seconds": 4.3
-   }
-  ],
-  "error": ""
+  "reco_topk": {
+   "state": "SUCCEEDED",
+   "engine_ms": 750,
+   "scanned_mb": 0.01
+  }
  },
- "pretrain": {
-  "job": "fingraph-dev-pretrain-spark",
-  "run": "jr_d13e2c2cf4b24421563df43947c2b0dddaa0c7a996ff6bf368906532750af1c4",
-  "state": "SUCCEEDED",
-  "seconds": 126,
-  "dpu_hours": 0.07,
-  "summary": null,
-  "tables": [
-   {
-    "table": "track_a_pretrain.uc2_next_product",
-    "before": {
-     "data_files": 3,
-     "data_mb": 30.86,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.286
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
+ "layers": {
+  "silver": {
+   "job": "fingraph-dev-slv-spark",
+   "run": "jr_4ae8a400ec0766ec0c9a30282ce203640c57d11734df94eb69aa2967c4ba62c3",
+   "state": "SUCCEEDED",
+   "seconds": 241,
+   "summary": {
+    "tables": 34,
+    "maintained": 34,
+    "skipped": 0,
+    "failed_steps": 0,
+    "rows": [
+     84177483,
+     84177483
     ],
-    "after": {
-     "data_files": 3,
-     "data_mb": 30.86,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.286
-    },
-    "seconds": 34.2
+    "data_files": [
+     671,
+     671
+    ],
+    "delete_files": [
+     0,
+     0
+    ],
+    "snapshots": [
+     163,
+     166
+    ],
+    "data_mb": [
+     7742.0,
+     7742.0
+    ],
+    "rows_match": true
    },
-   {
-    "table": "track_a_pretrain.uc2_next_product_corebank",
-    "before": {
-     "data_files": 3,
-     "data_mb": 30.86,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.286
+   "tables": [
+    {
+     "table": "silver_corebank.account",
+     "before": {
+      "rows": 51650,
+      "data_files": 1,
+      "data_mb": 2.8,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 2.8
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 51650,
+      "data_files": 1,
+      "data_mb": 2.8,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 2.8
+     },
+     "seconds": 24.8
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "silver_corebank.card",
+     "before": {
+      "rows": 3374,
+      "data_files": 1,
+      "data_mb": 0.36,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.36
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 3374,
+      "data_files": 1,
+      "data_mb": 0.36,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.36
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 3,
-     "data_mb": 30.86,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 10.286
+     "seconds": 7.4
     },
-    "seconds": 3.1
-   },
-   {
-    "table": "track_a_pretrain.uc2_next_product_corebank_live",
-    "before": {
-     "data_files": 3,
-     "data_mb": 40.03,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 13.344
+    {
+     "table": "silver_corebank.client",
+     "before": {
+      "rows": 7754,
+      "data_files": 1,
+      "data_mb": 0.9,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.904
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 7754,
+      "data_files": 1,
+      "data_mb": 0.9,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.904
+     },
+     "seconds": 6.9
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "silver_corebank.disp",
+     "before": {
+      "rows": 6731,
+      "data_files": 1,
+      "data_mb": 0.55,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.548
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 6731,
+      "data_files": 1,
+      "data_mb": 0.55,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.548
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 3,
-     "data_mb": 40.03,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 13.344
+     "seconds": 5.8
     },
-    "seconds": 2.7
-   },
-   {
-    "table": "track_a_pretrain.uc2_next_product_corebank_live_stats",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+    {
+     "table": "silver_corebank.district",
+     "before": {
+      "rows": 77,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.016
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 77,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.016
+     },
+     "seconds": 4.3
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "silver_corebank.loan",
+     "before": {
+      "rows": 2531,
+      "data_files": 1,
+      "data_mb": 0.2,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.202
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 2531,
+      "data_files": 1,
+      "data_mb": 0.2,
+      "delete_files": 0,
+      "snapshots": 14,
+      "avg_file_mb": 0.202
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+     "seconds": 5.5
     },
-    "seconds": 4.3
-   },
-   {
-    "table": "track_a_pretrain.uc2_next_product_corebank_stats",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+    {
+     "table": "silver_corebank.reco_event",
+     "before": {
+      "rows": 6,
+      "data_files": 1,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.007
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6,
+      "data_files": 1,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.007
+     },
+     "seconds": 3.1
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "silver_corebank.standing_order",
+     "before": {
+      "rows": 6471,
+      "data_files": 1,
+      "data_mb": 0.56,
+      "delete_files": 0,
+      "snapshots": 13,
+      "avg_file_mb": 0.563
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 6471,
+      "data_files": 1,
+      "data_mb": 0.56,
+      "delete_files": 0,
+      "snapshots": 13,
+      "avg_file_mb": 0.563
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+     "seconds": 4.1
     },
-    "seconds": 3.2
-   },
-   {
-    "table": "track_a_pretrain.uc2_next_product_stats",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+    {
+     "table": "silver_corebank.trans",
+     "before": {
+      "rows": 1612206,
+      "data_files": 89,
+      "data_mb": 155.74,
+      "delete_files": 0,
+      "snapshots": 19,
+      "avg_file_mb": 1.75
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 1612206,
+      "data_files": 89,
+      "data_mb": 155.74,
+      "delete_files": 0,
+      "snapshots": 19,
+      "avg_file_mb": 1.75
+     },
+     "seconds": 7.4
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "silver_cards.card_authorization",
+     "before": {
+      "rows": 733744,
+      "data_files": 322,
+      "data_mb": 104.37,
+      "delete_files": 0,
+      "snapshots": 11,
+      "avg_file_mb": 0.324
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 733744,
+      "data_files": 322,
+      "data_mb": 104.37,
+      "delete_files": 0,
+      "snapshots": 11,
+      "avg_file_mb": 0.324
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.003
+     "seconds": 6.0
     },
-    "seconds": 3.2
-   }
-  ],
-  "error": ""
- },
- "onto": {
-  "job": "fingraph-dev-onto-spark",
-  "run": "jr_2997d1ec5f1709a22b39a04ae90a9169d3842315860827e065555e31224e0e34",
-  "state": "SUCCEEDED",
-  "seconds": 176,
-  "dpu_hours": 0.098,
-  "summary": {
-   "tables": 10,
-   "maintained": 10,
-   "skipped": 0,
-   "failed_steps": 0,
-   "data_files": [
-    474,
-    469
+    {
+     "table": "silver_cards.chargeback",
+     "before": {
+      "rows": 150340,
+      "data_files": 4,
+      "data_mb": 12.85,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 3.212
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 150340,
+      "data_files": 4,
+      "data_mb": 12.85,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 3.212
+     },
+     "seconds": 2.4
+    },
+    {
+     "table": "silver_berka.account",
+     "before": {
+      "rows": 4500,
+      "data_files": 1,
+      "data_mb": 0.33,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.329
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 4500,
+      "data_files": 1,
+      "data_mb": 0.33,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.329
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_berka.card",
+     "before": {
+      "rows": 892,
+      "data_files": 1,
+      "data_mb": 0.07,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.069
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 892,
+      "data_files": 1,
+      "data_mb": 0.07,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.069
+     },
+     "seconds": 2.7
+    },
+    {
+     "table": "silver_berka.client",
+     "before": {
+      "rows": 5369,
+      "data_files": 2,
+      "data_mb": 0.4,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.198
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 5369,
+      "data_files": 2,
+      "data_mb": 0.4,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.198
+     },
+     "seconds": 2.7
+    },
+    {
+     "table": "silver_berka.disp",
+     "before": {
+      "rows": 5369,
+      "data_files": 2,
+      "data_mb": 0.4,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.202
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 5369,
+      "data_files": 2,
+      "data_mb": 0.4,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.202
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_berka.district",
+     "before": {
+      "rows": 77,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.016
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 77,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.016
+     },
+     "seconds": 2.6
+    },
+    {
+     "table": "silver_berka.loan",
+     "before": {
+      "rows": 682,
+      "data_files": 1,
+      "data_mb": 0.06,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.062
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 682,
+      "data_files": 1,
+      "data_mb": 0.06,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.062
+     },
+     "seconds": 2.3
+    },
+    {
+     "table": "silver_berka.standing_order",
+     "before": {
+      "rows": 6471,
+      "data_files": 2,
+      "data_mb": 0.52,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.262
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6471,
+      "data_files": 2,
+      "data_mb": 0.52,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.262
+     },
+     "seconds": 2.2
+    },
+    {
+     "table": "silver_berka.trans",
+     "before": {
+      "rows": 1056320,
+      "data_files": 72,
+      "data_mb": 93.35,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 1.297
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 1056320,
+      "data_files": 72,
+      "data_mb": 93.35,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 1.297
+     },
+     "seconds": 2.9
+    },
+    {
+     "table": "silver_aml.account",
+     "before": {
+      "rows": 2087786,
+      "data_files": 2,
+      "data_mb": 173.96,
+      "delete_files": 0,
+      "snapshots": 3,
+      "avg_file_mb": 86.98
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 2,
+        "added_data_files_count": 2,
+        "rewritten_bytes_count": 182411194,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 2087786,
+      "data_files": 2,
+      "data_mb": 173.96,
+      "delete_files": 0,
+      "snapshots": 4,
+      "avg_file_mb": 86.98
+     },
+     "seconds": 17.7
+    },
+    {
+     "table": "silver_aml.label",
+     "before": {
+      "rows": 31891251,
+      "data_files": 21,
+      "data_mb": 2483.26,
+      "delete_files": 0,
+      "snapshots": 3,
+      "avg_file_mb": 118.25
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 31891251,
+      "data_files": 21,
+      "data_mb": 2483.26,
+      "delete_files": 0,
+      "snapshots": 3,
+      "avg_file_mb": 118.25
+     },
+     "seconds": 2.4
+    },
+    {
+     "table": "silver_aml.laundering_attempt",
+     "before": {
+      "rows": 22743,
+      "data_files": 4,
+      "data_mb": 2.56,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.639
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 22743,
+      "data_files": 4,
+      "data_mb": 2.56,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.639
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_aml.transfer",
+     "before": {
+      "rows": 31891251,
+      "data_files": 39,
+      "data_mb": 3313.65,
+      "delete_files": 0,
+      "snapshots": 8,
+      "avg_file_mb": 84.965
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 8,
+        "added_data_files_count": 8,
+        "rewritten_bytes_count": 696536885,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 31891251,
+      "data_files": 39,
+      "data_mb": 3313.65,
+      "delete_files": 0,
+      "snapshots": 10,
+      "avg_file_mb": 84.965
+     },
+     "seconds": 35.5
+    },
+    {
+     "table": "silver_paysim.fraud_label",
+     "before": {
+      "rows": 6362620,
+      "data_files": 4,
+      "data_mb": 457.4,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 114.351
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6362620,
+      "data_files": 4,
+      "data_mb": 457.4,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 114.351
+     },
+     "seconds": 2.1
+    },
+    {
+     "table": "silver_paysim.transaction",
+     "before": {
+      "rows": 6362620,
+      "data_files": 42,
+      "data_mb": 669.62,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 15.943
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6362620,
+      "data_files": 42,
+      "data_mb": 669.62,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 15.943
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_bank_marketing.contact_additional",
+     "before": {
+      "rows": 41188,
+      "data_files": 4,
+      "data_mb": 3.23,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.806
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 41188,
+      "data_files": 4,
+      "data_mb": 3.23,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.806
+     },
+     "seconds": 2.4
+    },
+    {
+     "table": "silver_bank_marketing.contact_full",
+     "before": {
+      "rows": 45211,
+      "data_files": 4,
+      "data_mb": 3.54,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.886
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 45211,
+      "data_files": 4,
+      "data_mb": 3.54,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.886
+     },
+     "seconds": 2.1
+    },
+    {
+     "table": "silver_mbd.client_split",
+     "before": {
+      "rows": 100224,
+      "data_files": 4,
+      "data_mb": 10.14,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 2.535
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 100224,
+      "data_files": 4,
+      "data_mb": 10.14,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 2.535
+     },
+     "seconds": 2.3
+    },
+    {
+     "table": "silver_mbd.target_month",
+     "before": {
+      "rows": 1202688,
+      "data_files": 12,
+      "data_mb": 124.32,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.36
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 1202688,
+      "data_files": 12,
+      "data_mb": 124.32,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.36
+     },
+     "seconds": 2.1
+    },
+    {
+     "table": "silver_fx.cnb_czk_rate",
+     "before": {
+      "rows": 3990,
+      "data_files": 1,
+      "data_mb": 0.44,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.444
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 3990,
+      "data_files": 1,
+      "data_mb": 0.44,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.444
+     },
+     "seconds": 2.2
+    },
+    {
+     "table": "silver_fx.vcb_vnd_rate",
+     "before": {
+      "rows": 8000,
+      "data_files": 2,
+      "data_mb": 0.69,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.343
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 8000,
+      "data_files": 2,
+      "data_mb": 0.69,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 0.343
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_opensanctions.entity",
+     "before": {
+      "rows": 309003,
+      "data_files": 1,
+      "data_mb": 80.25,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 80.253
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 309003,
+      "data_files": 1,
+      "data_mb": 80.25,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 80.253
+     },
+     "seconds": 2.0
+    },
+    {
+     "table": "silver_opensanctions.entity_change",
+     "before": {
+      "rows": 120541,
+      "data_files": 25,
+      "data_mb": 27.2,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 1.088
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 120541,
+      "data_files": 25,
+      "data_mb": 27.2,
+      "delete_files": 0,
+      "snapshots": 2,
+      "avg_file_mb": 1.088
+     },
+     "seconds": 2.5
+    },
+    {
+     "table": "silver_opensanctions.target",
+     "before": {
+      "rows": 73803,
+      "data_files": 1,
+      "data_mb": 18.23,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 18.226
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 73803,
+      "data_files": 1,
+      "data_mb": 18.23,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 18.226
+     },
+     "seconds": 2.1
+    }
    ],
-   "delete_files": [
-    0,
-    0
-   ],
-   "snapshots": [
-    55,
-    27
-   ],
-   "data_mb": [
-    588.1,
-    588.0
-   ],
-   "seconds": 104.1,
-   "options": {
-    "retain_days": 7,
-    "retain_last": 5,
-    "orphan_days": 3,
-    "target_mb": 128,
-    "min_input_files": 5,
-    "dry_run": false
-   }
+   "error": ""
   },
-  "tables": [
-   {
-    "table": "track_a_onto.class",
-    "before": {
-     "data_files": 4,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.005
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
+  "gold": {
+   "job": "fingraph-dev-gold-spark",
+   "run": "jr_8078e0c52793d5bfaba348e611cfb42ea88460e8b4be0a5645485d9427aba2b8",
+   "state": "SUCCEEDED",
+   "seconds": 142,
+   "summary": {
+    "tables": 15,
+    "maintained": 15,
+    "skipped": 0,
+    "failed_steps": 0,
+    "rows": [
+     595609,
+     595609
     ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.005
-    },
-    "seconds": 41.4
+    "data_files": [
+     28,
+     28
+    ],
+    "delete_files": [
+     0,
+     0
+    ],
+    "snapshots": [
+     110,
+     110
+    ],
+    "data_mb": [
+     24.5,
+     24.5
+    ],
+    "rows_match": true
    },
-   {
-    "table": "track_a_onto.closure",
-    "before": {
-     "data_files": 6,
-     "data_mb": 0.14,
-     "delete_files": 0,
-     "snapshots": 8,
-     "avg_file_mb": 0.023
+   "tables": [
+    {
+     "table": "track_a_gold.berka_client_month",
+     "before": {
+      "rows": 185615,
+      "data_files": 4,
+      "data_mb": 8.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 2.001
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 185615,
+      "data_files": 4,
+      "data_mb": 8.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 2.001
+     },
+     "seconds": 24.5
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 6,
-       "added_data_files_count": 1,
-       "rewritten_bytes_count": 145860,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_gold.berka_product_event",
+     "before": {
+      "rows": 5381,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.016
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 5381,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.016
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 18,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 5,
-       "deleted_manifest_lists_count": 5,
-       "deleted_statistics_files_count": 0
+     "seconds": 4.4
+    },
+    {
+     "table": "track_a_gold.card_category_baseline",
+     "before": {
+      "rows": 14,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.004
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 14,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.004
      },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
+     "seconds": 3.6
+    },
+    {
+     "table": "track_a_gold.card_rule_eval_daily",
+     "before": {
+      "rows": 390,
+      "data_files": 1,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.011
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 390,
+      "data_files": 1,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.011
+     },
+     "seconds": 3.6
+    },
+    {
+     "table": "track_a_gold.card_rule_eval_summary",
+     "before": {
+      "rows": 18,
+      "data_files": 2,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.005
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 18,
+      "data_files": 2,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.005
+     },
+     "seconds": 3.3
+    },
+    {
+     "table": "track_a_gold.card_rule_eval_txn",
+     "before": {
+      "rows": 102630,
+      "data_files": 4,
+      "data_mb": 3.41,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.853
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 102630,
+      "data_files": 4,
+      "data_mb": 3.41,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.853
+     },
+     "seconds": 3.2
+    },
+    {
+     "table": "track_a_gold.card_spend_baseline",
+     "before": {
+      "rows": 914,
+      "data_files": 4,
+      "data_mb": 0.09,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.023
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 914,
+      "data_files": 4,
+      "data_mb": 0.09,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.023
+     },
+     "seconds": 3.1
+    },
+    {
+     "table": "track_a_gold.corebank_client_month",
+     "before": {
+      "rows": 238439,
+      "data_files": 4,
+      "data_mb": 11.22,
+      "delete_files": 0,
+      "snapshots": 12,
+      "avg_file_mb": 2.805
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 238439,
+      "data_files": 4,
+      "data_mb": 11.22,
+      "delete_files": 0,
+      "snapshots": 12,
+      "avg_file_mb": 2.805
+     },
+     "seconds": 4.6
+    },
+    {
+     "table": "track_a_gold.corebank_product_event",
+     "before": {
+      "rows": 8781,
+      "data_files": 1,
+      "data_mb": 0.04,
+      "delete_files": 0,
+      "snapshots": 12,
+      "avg_file_mb": 0.037
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 8781,
+      "data_files": 1,
+      "data_mb": 0.04,
+      "delete_files": 0,
+      "snapshots": 12,
+      "avg_file_mb": 0.037
+     },
+     "seconds": 4.5
+    },
+    {
+     "table": "track_a_gold.reco_fallback",
+     "before": {
+      "rows": 1844,
+      "data_files": 1,
+      "data_mb": 0.05,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.048
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 1844,
+      "data_files": 1,
+      "data_mb": 0.05,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.048
+     },
+     "seconds": 2.7
+    },
+    {
+     "table": "track_a_gold.reco_reason",
+     "before": {
+      "rows": 31830,
+      "data_files": 1,
+      "data_mb": 1.13,
+      "delete_files": 0,
+      "snapshots": 22,
+      "avg_file_mb": 1.129
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 31830,
+      "data_files": 1,
+      "data_mb": 1.13,
+      "delete_files": 0,
+      "snapshots": 22,
+      "avg_file_mb": 1.129
+     },
+     "seconds": 8.6
+    },
+    {
+     "table": "track_a_gold.reco_score",
+     "before": {
+      "rows": 6765,
+      "data_files": 1,
+      "data_mb": 0.05,
+      "delete_files": 0,
+      "snapshots": 22,
+      "avg_file_mb": 0.052
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6765,
+      "data_files": 1,
+      "data_mb": 0.05,
+      "delete_files": 0,
+      "snapshots": 22,
+      "avg_file_mb": 0.052
+     },
+     "seconds": 6.9
+    },
+    {
+     "table": "track_a_gold.reco_score_berka",
+     "before": {
+      "rows": 3207,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.023
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 3207,
+      "data_files": 1,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.023
+     },
+     "seconds": 3.4
+    },
+    {
+     "table": "track_a_gold.reco_topk",
+     "before": {
+      "rows": 6597,
+      "data_files": 1,
+      "data_mb": 0.41,
+      "delete_files": 0,
+      "snapshots": 24,
+      "avg_file_mb": 0.411
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 6597,
+      "data_files": 1,
+      "data_mb": 0.41,
+      "delete_files": 0,
+      "snapshots": 24,
+      "avg_file_mb": 0.411
+     },
+     "seconds": 6.8
+    },
+    {
+     "table": "track_a_gold.reco_topk_berka",
+     "before": {
+      "rows": 3184,
+      "data_files": 1,
+      "data_mb": 0.03,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.031
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 3184,
+      "data_files": 1,
+      "data_mb": 0.03,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.031
+     },
+     "seconds": 3.3
+    }
+   ],
+   "error": ""
+  },
+  "pretrain": {
+   "job": "fingraph-dev-pretrain-spark",
+   "run": "jr_ba4b720a6d6137021046900d7b76a6646eefe948425c7842264e4c817b0d52ea",
+   "state": "SUCCEEDED",
+   "seconds": 94,
+   "summary": {
+    "tables": 6,
+    "maintained": 6,
+    "skipped": 0,
+    "failed_steps": 0,
+    "rows": [
+     2586636,
+     2586636
     ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.11,
-     "delete_files": 0,
-     "snapshots": 4,
-     "avg_file_mb": 0.108
-    },
-    "seconds": 13.0
+    "data_files": [
+     12,
+     12
+    ],
+    "delete_files": [
+     0,
+     0
+    ],
+    "snapshots": [
+     6,
+     6
+    ],
+    "data_mb": [
+     101.8,
+     101.8
+    ],
+    "rows_match": true
    },
-   {
-    "table": "track_a_onto.concept",
-    "before": {
-     "data_files": 4,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.002
+   "tables": [
+    {
+     "table": "track_a_pretrain.uc2_next_product",
+     "before": {
+      "rows": 797737,
+      "data_files": 3,
+      "data_mb": 30.86,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.286
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 797737,
+      "data_files": 3,
+      "data_mb": 30.86,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.286
+     },
+     "seconds": 26.2
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_pretrain.uc2_next_product_corebank",
+     "before": {
+      "rows": 797737,
+      "data_files": 3,
+      "data_mb": 30.86,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.286
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 797737,
+      "data_files": 3,
+      "data_mb": 30.86,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 10.286
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
+     "seconds": 3.2
+    },
+    {
+     "table": "track_a_pretrain.uc2_next_product_corebank_live",
+     "before": {
+      "rows": 991108,
+      "data_files": 3,
+      "data_mb": 40.03,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 13.344
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 991108,
+      "data_files": 3,
+      "data_mb": 40.03,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 13.344
      },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
+     "seconds": 2.7
+    },
+    {
+     "table": "track_a_pretrain.uc2_next_product_corebank_live_stats",
+     "before": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "seconds": 4.0
+    },
+    {
+     "table": "track_a_pretrain.uc2_next_product_corebank_stats",
+     "before": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "seconds": 3.3
+    },
+    {
+     "table": "track_a_pretrain.uc2_next_product_stats",
+     "before": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 18,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.003
+     },
+     "seconds": 3.1
+    }
+   ],
+   "error": ""
+  },
+  "onto": {
+   "job": "fingraph-dev-onto-spark",
+   "run": "jr_ef78f24f28e636d33352e6ce61c8aa8e3e6484775c0de01960d9aed64dc784fa",
+   "state": "SUCCEEDED",
+   "seconds": 168,
+   "summary": {
+    "tables": 10,
+    "maintained": 10,
+    "skipped": 0,
+    "failed_steps": 0,
+    "rows": [
+     11867842,
+     11867842
     ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.002
-    },
-    "seconds": 3.6
+    "data_files": [
+     474,
+     469
+    ],
+    "delete_files": [
+     0,
+     0
+    ],
+    "snapshots": [
+     33,
+     34
+    ],
+    "data_mb": [
+     588.4,
+     588.3
+    ],
+    "rows_match": true
    },
-   {
-    "table": "track_a_onto.entity",
-    "before": {
-     "data_files": 47,
-     "data_mb": 116.64,
-     "delete_files": 0,
-     "snapshots": 10,
-     "avg_file_mb": 2.482
+   "tables": [
+    {
+     "table": "track_a_onto.class",
+     "before": {
+      "rows": 53,
+      "data_files": 4,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.005
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 53,
+      "data_files": 4,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.005
+     },
+     "seconds": 32.4
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_onto.closure",
+     "before": {
+      "rows": 5209,
+      "data_files": 6,
+      "data_mb": 0.14,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.023
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 6,
+        "added_data_files_count": 1,
+        "rewritten_bytes_count": 145944,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 5209,
+      "data_files": 1,
+      "data_mb": 0.11,
+      "delete_files": 0,
+      "snapshots": 6,
+      "avg_file_mb": 0.108
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 268,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 6,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 47,
-     "data_mb": 116.64,
-     "delete_files": 0,
-     "snapshots": 4,
-     "avg_file_mb": 2.482
+     "seconds": 12.1
     },
-    "seconds": 9.6
-   },
-   {
-    "table": "track_a_onto.product_transition",
-    "before": {
-     "data_files": 3,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 8,
-     "avg_file_mb": 0.005
+    {
+     "table": "track_a_onto.concept",
+     "before": {
+      "rows": 8,
+      "data_files": 4,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.002
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 8,
+      "data_files": 4,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.002
+     },
+     "seconds": 3.7
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_onto.entity",
+     "before": {
+      "rows": 3399192,
+      "data_files": 47,
+      "data_mb": 116.67,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 2.482
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 3399192,
+      "data_files": 47,
+      "data_mb": 116.67,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 2.482
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 15,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 5,
-       "deleted_manifest_lists_count": 5,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 3,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 3,
-     "avg_file_mb": 0.005
+     "seconds": 6.3
     },
-    "seconds": 5.3
-   },
-   {
-    "table": "track_a_onto.property",
-    "before": {
-     "data_files": 4,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.004
+    {
+     "table": "track_a_onto.product_transition",
+     "before": {
+      "rows": 110,
+      "data_files": 3,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 4,
+      "avg_file_mb": 0.005
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 110,
+      "data_files": 3,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 4,
+      "avg_file_mb": 0.005
+     },
+     "seconds": 3.9
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_onto.property",
+     "before": {
+      "rows": 29,
+      "data_files": 4,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.004
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 29,
+      "data_files": 4,
+      "data_mb": 0.02,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.004
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 0.02,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.004
+     "seconds": 3.1
     },
-    "seconds": 2.9
-   },
-   {
-    "table": "track_a_onto.same_as",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.2,
-     "delete_files": 0,
-     "snapshots": 8,
-     "avg_file_mb": 0.202
+    {
+     "table": "track_a_onto.same_as",
+     "before": {
+      "rows": 5369,
+      "data_files": 1,
+      "data_mb": 0.2,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.202
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 5369,
+      "data_files": 1,
+      "data_mb": 0.2,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.202
+     },
+     "seconds": 3.7
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_onto.same_as_review",
+     "before": {
+      "rows": 19,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.004
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 19,
+      "data_files": 1,
+      "data_mb": 0.0,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 0.004
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 4,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 4,
-       "deleted_manifest_lists_count": 4,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.2,
-     "delete_files": 0,
-     "snapshots": 4,
-     "avg_file_mb": 0.202
+     "seconds": 3.6
     },
-    "seconds": 5.0
-   },
-   {
-    "table": "track_a_onto.same_as_review",
-    "before": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 7,
-     "avg_file_mb": 0.004
+    {
+     "table": "track_a_onto.subclass",
+     "before": {
+      "rows": 132,
+      "data_files": 4,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.002
+     },
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
+      }
+     ],
+     "after": {
+      "rows": 132,
+      "data_files": 4,
+      "data_mb": 0.01,
+      "delete_files": 0,
+      "snapshots": 1,
+      "avg_file_mb": 0.002
+     },
+     "seconds": 2.5
     },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
+    {
+     "table": "track_a_onto.triple",
+     "before": {
+      "rows": 8457721,
+      "data_files": 400,
+      "data_mb": 471.27,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 1.178
      },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
+     "steps": [
+      {
+       "step": "rewrite_data_files",
+       "ok": true,
+       "result": {
+        "rewritten_data_files_count": 0,
+        "added_data_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "failed_data_files_count": 0
+       }
+      },
+      {
+       "step": "rewrite_position_delete_files",
+       "ok": true,
+       "result": {
+        "rewritten_delete_files_count": 0,
+        "added_delete_files_count": 0,
+        "rewritten_bytes_count": 0,
+        "added_bytes_count": 0
+       }
+      },
+      {
+       "step": "expire_snapshots",
+       "ok": true,
+       "result": {
+        "deleted_data_files_count": 0,
+        "deleted_position_delete_files_count": 0,
+        "deleted_equality_delete_files_count": 0,
+        "deleted_manifest_files_count": 0,
+        "deleted_manifest_lists_count": 0,
+        "deleted_statistics_files_count": 0
+       }
+      },
+      {
+       "step": "remove_orphan_files",
+       "ok": true,
+       "result": {}
       }
+     ],
+     "after": {
+      "rows": 8457721,
+      "data_files": 400,
+      "data_mb": 471.27,
+      "delete_files": 0,
+      "snapshots": 5,
+      "avg_file_mb": 1.178
      },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 3,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 3,
-       "deleted_manifest_lists_count": 3,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 1,
-     "data_mb": 0.0,
-     "delete_files": 0,
-     "snapshots": 4,
-     "avg_file_mb": 0.004
-    },
-    "seconds": 4.5
-   },
-   {
-    "table": "track_a_onto.subclass",
-    "before": {
-     "data_files": 4,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.002
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 0,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 0,
-       "deleted_manifest_lists_count": 0,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 4,
-     "data_mb": 0.01,
-     "delete_files": 0,
-     "snapshots": 1,
-     "avg_file_mb": 0.002
-    },
-    "seconds": 2.4
-   },
-   {
-    "table": "track_a_onto.triple",
-    "before": {
-     "data_files": 400,
-     "data_mb": 471.0,
-     "delete_files": 0,
-     "snapshots": 10,
-     "avg_file_mb": 1.177
-    },
-    "steps": [
-     {
-      "step": "rewrite_data_files",
-      "ok": true,
-      "result": {
-       "rewritten_data_files_count": 0,
-       "added_data_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "failed_data_files_count": 0
-      }
-     },
-     {
-      "step": "rewrite_position_delete_files",
-      "ok": true,
-      "result": {
-       "rewritten_delete_files_count": 0,
-       "added_delete_files_count": 0,
-       "rewritten_bytes_count": 0,
-       "added_bytes_count": 0
-      }
-     },
-     {
-      "step": "expire_snapshots",
-      "ok": true,
-      "result": {
-       "deleted_data_files_count": 1568,
-       "deleted_position_delete_files_count": 0,
-       "deleted_equality_delete_files_count": 0,
-       "deleted_manifest_files_count": 6,
-       "deleted_manifest_lists_count": 6,
-       "deleted_statistics_files_count": 0
-      }
-     },
-     {
-      "step": "remove_orphan_files",
-      "ok": true,
-      "result": {}
-     }
-    ],
-    "after": {
-     "data_files": 400,
-     "data_mb": 471.0,
-     "delete_files": 0,
-     "snapshots": 4,
-     "avg_file_mb": 1.177
-    },
-    "seconds": 9.4
-   }
-  ],
-  "error": ""
+     "seconds": 6.2
+    }
+   ],
+   "error": ""
+  }
+ },
+ "athena_after": {
+  "card_authorization": {
+   "state": "SUCCEEDED",
+   "engine_ms": 1097,
+   "scanned_mb": 2.24
+  },
+  "triple": {
+   "state": "FAILED",
+   "engine_ms": 320,
+   "scanned_mb": 0.0
+  },
+  "reco_topk": {
+   "state": "SUCCEEDED",
+   "engine_ms": 778,
+   "scanned_mb": 0.01
+  }
  }
 }
