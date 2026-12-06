@@ -28,7 +28,8 @@ class Persona:
 def personas() -> Dict[str, Persona]:
     """Profile đổi được bằng biến môi trường (scripts/assume-all.ps1 của repo hạ tầng sinh *-mcp)."""
     e = os.environ.get
-    return {
+    allowed = [x for x in e("FINGRAPH_PERSONAS", "").split(",") if x]   # máy chủ: khoá persona khi deploy (vd "analyst")
+    every = {
         "analyst": Persona("analyst", "Chuyên viên phân tích / RM / AML (DA-BA)",
                            e("FINGRAPH_PROFILE_ANALYST", "fg-analyst-mcp"), f"{PREFIX}-analyst"),
         "de": Persona("de", "Data engineer", e("FINGRAPH_PROFILE_DE", "fg-de-mcp"),
@@ -36,6 +37,7 @@ def personas() -> Dict[str, Persona]:
         "customer": Persona("customer", "Khách hàng (client 2)", e("FINGRAPH_PROFILE_CUSTOMER", "fg-client2-mcp"),
                             f"{PREFIX}-customer-client-2", customer=True),
     }
+    return {k: v for k, v in every.items() if not allowed or k in allowed}
 
 
 # ------------------------------------------------------------------ chạy Athena
