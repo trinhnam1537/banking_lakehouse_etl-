@@ -1,20 +1,9 @@
-"""Bảo trì bảng Iceberg (C1, review 12-06; SILVER-ARCHITECTURE.md mục 15 việc 3).
+"""Bảo trì bảng Iceberg: rewrite_data_files → rewrite_position_delete_files → expire_snapshots → remove_orphan_files.
 
-Vì sao cần: bảng silver ghi merge-on-read (delete file tích tụ), kafka-sink đẩy lô mỗi 5 phút (file nhỏ), gold và KG
-ghi createOrReplace mỗi lần chạy (giữ mọi snapshot cũ). Không bảo trì thì Athena chậm và đắt dần, S3 phình theo số lần chạy.
-
-Mỗi bảng, theo thứ tự:
-  1. rewrite_data_files            gom file nhỏ (min-input-files, target-file-size-bytes)
-  2. rewrite_position_delete_files gom delete file của merge-on-read
-  3. expire_snapshots              bỏ snapshot cũ hơn RETAIN_DAYS, giữ tối thiểu RETAIN_LAST bản (time travel ngắn hạn)
-  4. remove_orphan_files           xoá file không thuộc snapshot nào, cũ hơn ORPHAN_DAYS (an toàn với lần ghi đang chạy)
-Đo số file dữ liệu, số delete file, dung lượng, số snapshot trước và sau; một bảng lỗi không làm hỏng cả job.
-
-Chạy trong job của ĐÚNG tầng (Lake Formation: role nào ghi tầng nào):
-  - gold / pretrain / onto: job transforms, --TRANSFORM <tầng>.iceberg_maintenance
-  - silver: job slv-spark, --MODE maintain --DATABASES silver_corebank,...
-Tham số: DATABASES (mặc định theo tầng), TABLES (lọc tên, tuỳ chọn), RETAIN_DAYS (7), RETAIN_LAST (5),
-         ORPHAN_DAYS (3), TARGET_FILE_MB (128), MIN_INPUT_FILES (5), DRY_RUN (false: chỉ đo).
+Chạy trong job của đúng tầng (gold / pretrain / onto: --TRANSFORM <tầng>.iceberg_maintenance; silver: --MODE maintain).
+Đo file, delete file, snapshot và SỐ DÒNG trước / sau; số dòng lệch hoặc tầng không xử lý được bảng nào thì job FAILED.
+Tham số: DATABASES, TABLES, RETAIN_DAYS (7), RETAIN_LAST (5), ORPHAN_DAYS (3), TARGET_FILE_MB (128), MIN_INPUT_FILES (5),
+DRY_RUN (chỉ đo).
 """
 
 from __future__ import annotations
@@ -66,8 +55,9 @@ def stats(spark, db: str, table: str) -> Dict[str, Any]:
                   "GROUP BY content").collect()
     by = {int(x["content"]): (int(x["n"]), int(x["b"])) for x in r}
     snaps = spark.sql(f"SELECT count(*) AS n FROM {fq}.snapshots").collect()[0]["n"]
+    rows = spark.sql(f"SELECT count(*) AS n FROM {fq}").collect()[0]["n"]
     data_n, data_b = by.get(0, (0, 0))
-    return {"data_files": data_n, "data_mb": round(data_b / 2**20, 2),
+    return {"rows": int(rows), "data_files": data_n, "data_mb": round(data_b / 2**20, 2),
             "delete_files": by.get(1, (0, 0))[0] + by.get(2, (0, 0))[0], "snapshots": int(snaps),
             "avg_file_mb": round(data_b / 2**20 / data_n, 3) if data_n else 0.0}
 
@@ -109,6 +99,9 @@ def maintain(spark, databases: List[str], args: Dict[str, str], log=print) -> Di
                     except Exception as e:  # noqa: BLE001
                         row["steps"].append({"step": step, "ok": False, "error": str(e)[:200]})
                 row["after"] = stats(spark, db, table)
+                if row["after"]["rows"] != row["before"]["rows"]:      # bảo trì không bao giờ được đổi dữ liệu
+                    row["steps"].append({"step": "row_count_check", "ok": False,
+                                         "error": f"so dong {row['before']['rows']} -> {row['after']['rows']}"})
             row["seconds"] = round(time.monotonic() - t1, 1)
             log(f"[maint] {json.dumps(row, ensure_ascii=False, default=str)}")
             rows.append(row)
@@ -122,7 +115,12 @@ def maintain(spark, databases: List[str], args: Dict[str, str], log=print) -> Di
                "data_mb": [round(sum(r["before"]["data_mb"] for r in done), 1),
                            round(sum(r["after"]["data_mb"] for r in done), 1)],
                "seconds": round(time.monotonic() - t0, 1), "options": o}
+    summary["rows"] = [sum(r["before"]["rows"] for r in done), sum(r["after"]["rows"] for r in done)]
     log(f"[maint] TONG {json.dumps(summary, ensure_ascii=False)}")
+    if not rows or (not o["dry_run"] and not done):
+        raise RuntimeError(f"khong bao tri duoc bang nao trong {databases} (sai ten database / bo loc TABLES?)")
+    if summary["failed_steps"]:
+        raise RuntimeError(f"{summary['failed_steps']} buoc loi (xem dong [maint] cua tung bang)")
     return {"summary": summary, "tables": rows}
 
 
