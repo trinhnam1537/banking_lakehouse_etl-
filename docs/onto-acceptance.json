@@ -2,17 +2,17 @@
  {
   "item": "O7: entity/triple cùng một run_id",
   "ok": true,
-  "evidence": "entity run_id ['jr_a4f0dd3b44f4c113931f8955f399117ef1c4c3b5fdb57ddbeb35d90eeada7d98'], triple run_id ['jr_a4f0dd3b44f4c113931f8955f399117ef1c4c3b5fdb57ddbeb35d90eeada7d98']"
+  "evidence": "entity run_id ['jr_5b792d9958e8fd1bd96bedb5b99e299d71a1ebc94a59aaddab8f4d3743a6d013'], triple run_id ['jr_5b792d9958e8fd1bd96bedb5b99e299d71a1ebc94a59aaddab8f4d3743a6d013']"
  },
  {
   "item": "O7: số node/cạnh theo lớp và predicate đã ghi",
   "ok": true,
-  "evidence": "3,398,549 node, 8,455,583 cạnh (bảng chi tiết bên dưới)"
+  "evidence": "3,399,192 node, 8,457,721 cạnh (bảng chi tiết bên dưới)"
  },
  {
   "item": "O6: mọi cạnh có valid_from, hoặc thuộc quy tắc cạnh không thời điểm (mapping.TIMELESS)",
   "ok": true,
-  "evidence": "cạnh thiếu valid_from: 4,297,429 ở ['fin:atBank', 'fin:isHeldBy', 'fin:occupation', 'fin:hasHolding', 'fin:ofProduct', 'fin:sameAs', 'fin:isDirectlyOwnedBy', 'fin:involvedIn', 'fin:hasTypology', 'fin:partOf']; chưa khai quy tắc: không"
+  "evidence": "cạnh thiếu valid_from: 4,297,429 ở ['fin:atBank', 'fin:isHeldBy', 'fin:occupation', 'fin:ofProduct', 'fin:hasHolding', 'fin:sameAs', 'fin:isDirectlyOwnedBy', 'fin:involvedIn', 'fin:hasTypology', 'fin:partOf']; chưa khai quy tắc: không"
  },
  {
   "item": "O8: không có same_as giữa hai vũ trụ không có khoá chung",
@@ -52,6 +52,6 @@
  {
   "item": "O10: Recommendation có trong đồ thị",
   "ok": true,
-  "evidence": "9543 node fin:Recommendation"
+  "evidence": "9781 node fin:Recommendation"
  }
 ]
