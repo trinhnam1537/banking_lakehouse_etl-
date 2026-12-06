@@ -59,7 +59,8 @@ cần bật lịch, cần quan sát Console). Case thủ công vẫn phải có 
 
 - File theo nhóm: `tests/system/test_<nhom>_<offline|live>.py`. Marker module-level `pytestmark = pytest.mark.offline`
   hoặc `pytest.mark.live_dev`. Dùng fixture `athena` và hàm `scalar` trong `tests/system/conftest.py`.
-- Tên test bắt đầu bằng ID case viết thường: `test_tc_cnt_03_<mo_ta>`. Docstring nói **lỗi nào** test này bắt.
+- Tên test bắt đầu bằng ID case viết thường, bỏ `TC-` và gạch: TC-CNT-03 → `test_cnt03_<mo_ta>`, TC-KG-L01 →
+  `test_kg_l01_<mo_ta>` (như các test sẵn có trong `tests/system`). Docstring nói **lỗi nào** test này bắt.
 - Thông báo assert chứa **bằng chứng**: con số hai phía, độ lệch, 5 khoá mẫu bị lệch.
 - Offline ưu tiên kiểm hợp đồng từ YAML/TTL/mã (nhanh, chạy CI). Cần dữ liệu thì dùng Spark local như
   `tests/silver/conftest.py` (`requires_spark`).
