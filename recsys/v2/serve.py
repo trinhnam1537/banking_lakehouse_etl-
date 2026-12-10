@@ -13,6 +13,7 @@ import pandas as pd
 from .config import Domain
 from .data import Dataset
 from .model import Ranker
+from .online import HOLDOUT_SHARE, in_holdout
 
 REASON_VI = {
     # MBD
@@ -170,16 +171,7 @@ def latest(ds: Dataset) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------------------------- xuất ra lake
-HOLDOUT_SHARE = 0.10
 OFFERS_PREFIX = "_exports/reco_offers"
-
-
-def in_holdout(client_id, share: float = HOLDOUT_SHARE) -> bool:
-    """Nhóm HOLDOUT (ổn định theo băm, độc lập với A/B): được chấm điểm nhưng KHÔNG được chào. So lượt mua sản phẩm
-    "đáng lẽ được chào" của holdout với nhóm được chào = tác động GIA TĂNG thật của việc chào (vòng phản hồi P1-6)."""
-    from .online import assign
-
-    return assign(client_id, experiment="reco_holdout", treatment_share=share) == "treatment"
 
 
 def offers_doc(topk: pd.DataFrame) -> dict:

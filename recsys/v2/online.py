@@ -107,6 +107,14 @@ def assign(client_id, experiment: str = "reco_v2", treatment_share: float = 0.5)
     return "treatment" if h < treatment_share else "control"
 
 
+HOLDOUT_SHARE = 0.10
+
+
+def in_holdout(client_id, share: float = HOLDOUT_SHARE) -> bool:
+    """Nhóm HOLDOUT (ổn định theo băm, độc lập với A/B): được chấm điểm nhưng KHÔNG được chào, để đo tác động gia tăng."""
+    return assign(client_id, experiment="reco_holdout", treatment_share=share) == "treatment"
+
+
 def online_metrics(events: Iterable[Dict]) -> Dict:
     """CTR = click/impression; tỉ lệ nhận = accept/impression; tỉ lệ bỏ qua = dismiss/impression. Theo nhóm và sản phẩm.
     Đơn vị phân tích là KHÁCH (nhiều lần hiển thị cho một khách không độc lập): đếm khách có ít nhất một accept."""
