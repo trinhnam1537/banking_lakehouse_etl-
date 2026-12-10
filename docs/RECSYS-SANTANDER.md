@@ -126,6 +126,16 @@ python -m local.santander data/santander-synthetic/train_ver2.csv --out data/san
 
 `--min-rows` đánh dấu đầu ra là dữ liệu tổng hợp. Khi đó mô hình và báo cáo được ghi cạnh dữ liệu, không vào `registry/` hay `reports/`.
 
+### 5.4 Tạo file nộp Kaggle
+
+```powershell
+$env:SANTANDER_LAKE = "data/santander/lake"
+python -m recsys.santander_submit data/santander/test_ver2.csv.zip      # -> data/santander/submission/santander_<mô hình>.csv.gz
+```
+
+Dự đoán cho 2016-06 từ lịch sử tới 2016-05, mỗi mô hình một file. Trước khi ghi, mã tự xuất dự đoán cho tháng test nội bộ rồi chấm
+lại từ chuỗi; nếu không ra đúng MAP@7 của báo cáo offline thì dừng. Điểm Kaggle trả về so được trực tiếp với bảng xếp hạng.
+
 ## 6. Kết quả trên dữ liệu thật (10-12-2026)
 
 Mô hình `v2-20261210-2201`. Báo cáo đầy đủ: [data.md](../recsys/v2/reports/santander/data.md),
