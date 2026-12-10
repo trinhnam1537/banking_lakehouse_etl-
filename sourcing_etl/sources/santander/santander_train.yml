@@ -12,7 +12,8 @@ s3file:
   bucket: "${RAW_BUCKET}"
   prefix: landing/_inbox/santander/train/
   file_format: csv
-  encoding: latin-1
+  # nomprov co ky tu Tay Ban Nha (CORUÑA, A). local/santander.py kiem tra ma hoa tren file that truoc khi nap.
+  encoding: utf-8
 
 cdc:
   mode: cdc5

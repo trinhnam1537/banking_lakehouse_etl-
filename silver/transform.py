@@ -51,6 +51,8 @@ def apply_types(df, cfg: SilverConfig):
             continue
         raw = f"_x_raw_{c.name}"
         df = df.withColumnRenamed(c.name, raw)
+        if c.null_values:
+            df = df.withColumn(raw, F.when(~F.trim(F.col(raw)).isin(*c.null_values), F.col(raw)))
         src = transform_sql(q(raw), c)
         df = df.withColumn(c.name, F.expr(cast_sql(src, c)))
         # Loi ep kieu = nguon CO gia tri ma ket qua NULL. Nguon NULL thi khong

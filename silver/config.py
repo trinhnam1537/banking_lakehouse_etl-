@@ -94,6 +94,8 @@ class ColumnSpec:
     expr: Optional[str] = None
     # Dinh dang cho date/timestamp: mau Java ("dd/MM/yyyy"), "epoch_ms", "epoch_s"
     format: Optional[str] = None
+    # Chuoi nguon dung thay cho NULL (vd ["NA"]): thanh NULL TRUOC khi ep kieu, khong tinh la loi ep kieu
+    null_values: List[str] = field(default_factory=list)
     nullable: bool = True
     default: Optional[Any] = None
     comment: str = ""
