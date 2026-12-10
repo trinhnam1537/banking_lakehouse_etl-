@@ -3,8 +3,8 @@
 Tài liệu này mô tả việc đưa bộ Santander Product Recommendation (Kaggle 2016) vào hệ gợi ý v2: vì sao cần, dữ liệu đi qua
 những bước nào, mô hình học gì, và cách chạy. Phương pháp đánh giá chung nằm ở [RECSYS-V2.md](RECSYS-V2.md) mục 4.
 
-> **Trạng thái (10-12-2026):** đã huấn luyện và đánh giá trên dữ liệu thật, chạy trên máy (mục 6). File gốc đã nằm ở
-> `landing/_inbox/santander/train/` trên S3. Bảng silver và pre-train trên AWS **chưa chạy** (mục 5.2).
+> **Trạng thái (10-12-2026):** đã huấn luyện và đánh giá trên dữ liệu thật (mục 6). Raw, silver và pre-train đã chạy trên AWS;
+> bảng pre-train trên AWS khớp tuyệt đối bản chạy trên máy (số dòng, tổng nhãn, lịch sử, khoá lấy mẫu theo từng tập).
 
 ## 1. Vì sao thêm Santander
 
@@ -178,7 +178,7 @@ Tập test: 184.885 khách, tháng nhãn 2016-05; 5.644 khách có thêm sản p
 
 | # | Việc | Xong khi |
 |---|---|---|
-| 1 | Nạp lên AWS (mục 5.2, từ bước 2) | Bảng pre-train đọc được qua Athena, số dòng khớp 13.647.309 |
+| 1 | Mô hình cho bài nộp Kaggle: thêm nhãn tháng 6-2015 (nộp thuế `reca` tăng vọt) và hai tháng mới nhất | Private Score cao hơn bản hiện tại |
 | 2 | Thử kết hợp xếp hạng softmax với xác suất của v2, chọn trên **valid** | Không còn thua `kaggle_multiclass` mà vẫn giữ hiệu chỉnh |
 | 3 | Tách riêng kết quả cho lần mua đầu tiên và lần mở lại | Biết mô hình tìm nhu cầu mới tốt tới đâu |
 | 4 | Đưa 0→1 vào đồ thị tri thức (`ProductHolding`) | Lớp `fin:Fund`, `fin:Mortgage`... có nguồn dữ liệu |
