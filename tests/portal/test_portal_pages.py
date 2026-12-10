@@ -170,6 +170,35 @@ def test_chien_dich_khong_bi_cat_o_1000_dong(app):
     assert n > 1000 and next(m.value for m in app.metric if m.label == "Khách có thể liên hệ") == f"{n:,}"
 
 
+CARDS = [{"client_id": str(i), "display_name": n, "account_no": f"{i:010d}", "account_opened": "2017-02-26",
+          "district_name": "Hl.m. Praha", "region": "Prague"} for i, n in ((1, "Ema V."), (2, "Denisa D."), (874, None))]
+
+
+@pytest.fixture
+def named(monkeypatch):
+    plain = fake_sql
+    monkeypatch.setitem(globals(), "fake_sql", lambda s, w, sql, *a, **k: CARDS if "corebank_customer_card" in sql
+                        else plain(s, w, sql, *a, **k))
+    return build(monkeypatch)
+
+
+def test_chon_khach_theo_ten_va_so_tai_khoan(named):
+    open_page(named, "Khách hàng 360")
+    box = named.selectbox(key="_cid")
+    assert box.value == "2" and "Denisa D. · TK 0000000002 · Prague · KH 2" in box.options
+    assert "TK 0000000874 · Prague · KH 874" in box.options            # thiếu tên vẫn tìm được bằng số tài khoản
+    box.set_value("1").run()
+    open_page(named, "Gợi ý cho khách")                                # đổi trang vẫn giữ khách
+    assert named.selectbox(key="_cid").value == "1" and not named.exception
+
+
+def test_chien_dich_hien_ten_va_so_tai_khoan(named):
+    open_page(named, "Chiến dịch")
+    df = next(d.value for d in named.dataframe if "Mã khách" in d.value)
+    assert list(df.columns[:3]) == ["Khách hàng", "Số tài khoản", "Mã khách"]
+    assert df.set_index("Mã khách").loc["2", "Khách hàng"] == "Denisa D."
+
+
 def test_menu_theo_cong_viec(app):
     app.selectbox(key="work").set_value("Marketing").run()
     assert app.radio(key="page_analyst").options == ["Trang chủ", "Chiến dịch", "Giám sát gợi ý", "Trợ lý AI"] and not app.exception

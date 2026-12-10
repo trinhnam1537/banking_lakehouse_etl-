@@ -118,9 +118,51 @@ def page_ops():
     ops_page.render(lambda sql: query(p, sql), session_for(p.profile), D.PREFIX, lambda: reco_health(P.key))
 
 
+@st.cache_data(ttl=900, show_spinner="Đang tải danh sách khách…")
+def _cards(profile: str, workgroup: str) -> dict:
+    try:
+        rows = D.run_sql(session_for(profile), workgroup, D.SQL_CUSTOMER_CARDS, max_rows=D.CAMPAIGN_MAX)
+    except D.QueryError as e:      # chưa có bảng: nhớ luôn kết quả rỗng, không hỏi lại Athena ở mỗi lần bấm
+        print(f"[cards] {e}", flush=True)
+        return {}
+    return {str(r["client_id"]): r for r in rows}
+
+
+def customer_cards() -> dict:
+    """client_id -> thẻ nhận diện. Chưa có bảng hay lỗi thì trả rỗng: các trang vẫn chạy bằng mã khách."""
+    try:
+        return _cards(P.profile, P.workgroup)
+    except Exception as e:  # noqa: BLE001
+        print(f"[cards] {type(e).__name__}: {str(e)[:200]}", flush=True)
+        return {}
+
+
+def with_identity(df: pd.DataFrame, col: str = "Mã khách") -> pd.DataFrame:
+    """Thêm tên đã che và số tài khoản cạnh mã khách trong các bảng danh sách."""
+    cards = customer_cards()
+    if df.empty or not cards:
+        return df
+    ids = df[col].astype(str)
+    out = df.copy()
+    out.insert(out.columns.get_loc(col), "Khách hàng", [cards.get(i, {}).get("display_name") for i in ids])
+    out.insert(out.columns.get_loc(col), "Số tài khoản", [cards.get(i, {}).get("account_no") for i in ids])
+    return out
+
+
 def pick_client() -> str | None:
-    """Ô mã khách dùng chung: đổi trang vẫn giữ khách đang làm việc."""
+    """Chọn khách dùng chung cho các trang: đổi trang vẫn giữ khách đang làm việc."""
     st.session_state.setdefault("_cid", st.session_state.get("client", "2"))
+    cards = customer_cards()
+    if cards:
+        if st.session_state["_cid"] not in cards:
+            st.session_state["_cid"] = next(iter(cards))
+        cid = st.selectbox("Khách hàng", list(cards), key="_cid", format_func=lambda c: D.customer_label(cards.get(c), c),
+                           help="Gõ tên, số tài khoản hoặc mã khách để tìm. Tên được che một phần theo quy định bảo vệ dữ liệu.")
+        st.session_state["client"] = cid
+        c = cards[cid]
+        st.caption(" · ".join(x for x in (c.get("district_name"), f"mở tài khoản {str(c['account_opened'])[:10]}"
+                                          if c.get("account_opened") else None) if x))
+        return cid
     cid = st.text_input("Mã khách", key="_cid", max_chars=9).strip()
     if not (cid.isascii() and cid.isdigit()):
         st.info("Nhập mã khách bằng số, ví dụ 2 hoặc 874.")
@@ -327,6 +369,9 @@ def page_assistant():
     st.header("Trợ lý AI")
     st.caption("Trả lời từ dữ liệu bạn được phép xem, kèm trích dẫn tra ngược được. Mỗi câu hỏi là độc lập: hãy nêu đủ mã "
                "khách trong từng câu. Thường mất 10–40 giây.")
+    cid = st.session_state.get("client")
+    if cid:
+        st.caption(f"Khách đang làm việc: {D.customer_label(customer_cards().get(cid), cid)}. Trong câu hỏi, gọi là \"Khách {cid}\".")
     provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
     if not D.locked():
         provider = st.selectbox("Nhà cung cấp model", [provider, "anthropic"], index=0)
@@ -533,8 +578,8 @@ def page_home():
     mine = st.session_state.get("feedback", {})
     if mine:
         st.subheader("Phản hồi bạn đã ghi trong phiên này")
-        st.dataframe(pd.DataFrame([{"Mã khách": c, "Sản phẩm": D.PRODUCTS[p][1], "Phản hồi": RC.EVENT_VI[e]}
-                                   for (c, p), e in mine.items()]), width="stretch", hide_index=True)
+        st.dataframe(with_identity(pd.DataFrame([{"Mã khách": c, "Sản phẩm": D.PRODUCTS[p][1], "Phản hồi": RC.EVENT_VI[e]}
+                                                 for (c, p), e in mine.items()])), width="stretch", hide_index=True)
 
 
 def page_reco_rm():
@@ -587,6 +632,7 @@ def page_reco_campaign():
     view = top.rename(columns={"client_id": "Mã khách", "p_calibrated": "Khả năng nhận",
                                "expected_value": "Giá trị kỳ vọng", "scored_month": "Tháng chấm",
                                "model_version": "Phiên bản mô hình"})
+    view = with_identity(view)
     st.dataframe(view, width="stretch", hide_index=True,
                  column_config={"Khả năng nhận": st.column_config.NumberColumn(format="%.4f"),
                                 "Giá trị kỳ vọng": st.column_config.NumberColumn(format="%.0f")})

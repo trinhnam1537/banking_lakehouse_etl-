@@ -137,6 +137,18 @@ def sql_client_history(client_id: Any) -> str:
             f"WHERE client_id = {c} ORDER BY month")
 
 
+# Thẻ nhận diện: tên đã che ở pipeline (transforms/gold/corebank_customer_card.py), không phải che ở giao diện
+SQL_CUSTOMER_CARDS = ("SELECT client_id, display_name, account_no, account_opened, district_name, region "
+                      "FROM track_a_gold.corebank_customer_card ORDER BY client_id")
+
+
+def customer_label(card: Optional[Dict[str, Any]], client_id: Any) -> str:
+    """'Denisa D. · TK 0000000002 · Prague · KH 2': gõ tên, số tài khoản hay mã khách đều tìm thấy."""
+    c = card or {}
+    parts = [c.get("display_name"), f"TK {c['account_no']}" if c.get("account_no") else None, c.get("region"), f"KH {client_id}"]
+    return " · ".join(str(p) for p in parts if p)
+
+
 def sql_customer_uid(client_id: Any) -> str:
     c = _int(client_id, "client_id")
     return (f"SELECT uid, class_iri, label FROM track_a_onto.entity WHERE source_system = 'corebank' "
