@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 import time
@@ -16,7 +17,7 @@ from recsys.metrics import table
 from . import evaluate as EV
 from . import online as ON
 from . import serve as SV
-from .data import Dataset, load, matrices
+from .data import Dataset, load, matrices, popularity
 from .model import Ranker
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -33,10 +34,9 @@ def _f(v, nd=4):
 
 
 # ---------------------------------------------------------------------------------------------- đối chứng
-def baselines(ds: Dataset, te, log=print) -> dict:
+def baselines(ds: Dataset, te, log=print, full: bool = True) -> dict:
     tr = ds.split("train")
-    Ytr, Etr = matrices(ds, tr)
-    pop = Ytr.sum(0) / np.maximum(Etr.sum(0), 1)
+    pop = popularity(ds, tr)
     out = {"popularity": np.tile(pop, (len(te), 1))}
     if ds.domain.name == "mbd":
         from recsys import mbd
@@ -46,6 +46,12 @@ def baselines(ds: Dataset, te, log=print) -> dict:
         log("  doi chung v1: LightGBM moi san pham (dac trung goc) ...")
         _, St, _ = BM.lgb_per_product(tr, ds.split("valid"), te, list(mbd.FEATURES), log=lambda *_: None, tag="v1")
         out["v1_lgb_per_product"] = St
+    elif ds.domain.name == "santander":
+        from recsys import santander
+
+        out["repeat"] = santander.repeat_score(te) + pop * 1e-3
+        if full:
+            out["kaggle_multiclass"] = santander.multiclass_score(tr, ds.split("valid"), te, log=log)
     else:
         from recsys import berka
 
@@ -90,7 +96,9 @@ def cmd_evaluate(ds: Dataset, m: Ranker, log=print) -> dict:
     res["ranking"] = [{"model": k, **EV.ranking(Y, S, E)} for k, S in models.items()]
     res["ranking"].append({"model": RANDOM, **EV.random_ranking(Y, E)})
     res["eligibility"] = EV.eligibility(Y, E)
-    ref = "v1_lgb_per_product" if "v1_lgb_per_product" in models else "popularity"
+    ref = next((r for r in ("v1_lgb_per_product", "kaggle_multiclass") if r in models), "popularity")
+    if len(dom.codes) > 7:         # nhiều sản phẩm: MAP@7 là thước đo của bài Kaggle Santander
+        res["ranking_at7"] = [{"model": k, **EV.map7(Y, S, E)} for k, S in models.items()]
     res["bootstrap_vs"] = ref
     res["bootstrap"] = {k: EV.bootstrap_diff(Y, S, models[ref], E) for k, S in models.items() if k != ref}
     nt = EV.nontrivial(E)          # dòng có >= 2 sản phẩm đủ điều kiện: bài toán xếp hạng thật sự
@@ -109,7 +117,8 @@ def cmd_evaluate(ds: Dataset, m: Ranker, log=print) -> dict:
     res["beyond"] = {k: EV.beyond_accuracy(S, E, ever) for k, S in models.items()}
     res["segments"] = {name: EV.by_segment(te[col].astype(str).to_numpy(), Y, R, E) for name, col in ds.segments.items()}
     res["by_month"] = EV.by_month(te["month"].astype(str).to_numpy(), Y, R, E)
-    tr = ds.split("train").sample(min(len(ds.split("train")), 200000), random_state=0)
+    tr = ds.split("train")
+    tr = tr.sample(min(len(tr), 200000), random_state=0, **({"weights": ds.weight_col, "replace": True} if ds.weight_col else {}))
     Ptr = m.predict(ds, tr)
     Etr = matrices(ds, tr)[1]
     res["psi"] = {c: EV.psi(Ptr[Etr[:, j], j], P[E[:, j], j]) for j, c in enumerate(dom.codes)}
@@ -142,6 +151,11 @@ def offline_md(r: dict, dom) -> str:
     for k, b in r["bootstrap"].items():
         L.append(f"| {k} | {b['hit@1'][0]:+.4f} | {b['map@3'][0]:+.4f} [{b['map@3'][1]:+.4f}; {b['map@3'][2]:+.4f}] | "
                  f"{b['ndcg@3'][0]:+.4f} |")
+    if r.get("ranking_at7"):
+        L += ["", "### 1a. MAP@7 (thước đo của bài Kaggle)", "",
+              table(sorted(r["ranking_at7"], key=lambda x: -x["map@7"]), ["model", "rows", "map@7", "recall@7", "map@7_all"]),
+              "`map@7`: chỉ dòng có mua. `map@7_all`: chia cho MỌI khách (khách không mua tính 0), cùng cách tính với bảng xếp "
+              "hạng Kaggle, nhưng tháng chấm khác (Kaggle chấm 2016-06, nhãn không công bố) nên không so trực tiếp được.", ""]
     el = r.get("eligibility")
     if el:
         dist = ", ".join(f"{k} sản phẩm: {v:,} dòng" for k, v in el["eligible_dist"].items())
@@ -205,7 +219,7 @@ def cmd_online(ds: Dataset, m: Ranker, log=print, users_per_day: int = 1500, day
     te = te[te["month"] == te["month"].max()].reset_index(drop=True)
     Y, E = matrices(ds, te)
     P = m.rank_scores(ds, te)
-    base = baselines(ds, te, log=lambda *_: None)
+    base = baselines(ds, te, log=lambda *_: None, full=False)
     ctrl_name = "repeat" if "repeat" in base else "cooccurrence"
     O = {"v2": np.argsort(-np.where(E, P, -np.inf), 1), ctrl_name: np.argsort(-np.where(E, base[ctrl_name], -np.inf), 1),
          "popularity": np.argsort(-np.where(E, base["popularity"], -np.inf), 1)}
@@ -329,11 +343,21 @@ PUBLISH_TABLES = {"berka": {"reco_topk": "reco_topk_berka", "reco_score": "reco_
                                "reco_fallback": "reco_fallback"}}
 
 
+def _keep_synthetic_apart(domain: str) -> None:
+    """Santander chạy trên file tổng hợp: mô hình và báo cáo nằm cạnh dữ liệu, không lẫn vào registry / reports."""
+    global REPORTS, REGISTRY
+    from recsys import santander
+
+    if domain == "santander" and santander.is_synthetic():
+        REPORTS = REGISTRY = pathlib.Path(os.environ["SANTANDER_LAKE"]) / "recsys"
+        print(f"DU LIEU TONG HOP: ghi vao {REPORTS}")
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["train", "evaluate", "online", "score", "publish", "all"])
-    ap.add_argument("--domain", choices=["mbd", "berka", "corebank"], required=True)
+    ap.add_argument("--domain", choices=["mbd", "berka", "corebank", "santander"], required=True)
     ap.add_argument("--version", default=None)
     ap.add_argument("--k", type=int, default=3)
     a = ap.parse_args(argv)
@@ -344,6 +368,7 @@ def main(argv=None) -> int:
         for name, table_name in PUBLISH_TABLES[a.domain].items():
             SV.publish(pd.read_parquet(REPORTS / a.domain / f"{name}.parquet"), table=table_name)
         return 0
+    _keep_synthetic_apart(a.domain)
     ds = load(a.domain)
     print(f"{a.domain}: {len(ds.df):,} dong, {ds.df[ds.id_col].nunique():,} khach [{time.time() - t0:.0f}s]")
     m = cmd_train(ds) if a.cmd in ("train", "all") else Ranker.load(REGISTRY, a.domain, a.version)
@@ -355,7 +380,7 @@ def main(argv=None) -> int:
                         "calibration_ece_after": {k: v["after"]["ece"] for k, v in r["calibration"].items()},
                         "psi": r["psi"]}
         card.write_text(json.dumps(c, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
-    if a.cmd in ("online", "all") and a.domain == "mbd" or a.cmd == "online":
+    if a.cmd in ("online", "all") and a.domain in ("mbd", "santander") or a.cmd == "online":
         cmd_online(ds, m)
     if a.cmd in ("score", "all") and a.domain in ("berka", "corebank") or a.cmd == "score":
         cmd_score(ds, m, a.k)

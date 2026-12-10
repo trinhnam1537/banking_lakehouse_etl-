@@ -130,7 +130,7 @@ lớn nhất, ví dụ "[sp4] số lần đã mua; tổng số lần mua mọi s
 1. **MBD mới dùng bảng nhãn.** Phần `detail` của MBD (giao dịch, địa lý, hội thoại, 1,97 GB) chưa nạp, xem
    `docs/sourcing/uc2-datasets.md`. Đây là nguồn đặc trưng hành vi giàu nhất và là bước cải thiện lớn nhất. Paper gốc
    (arXiv 2409.17587) dùng chính phần này.
-2. **Nạp Santander** (24 sản phẩm, 13,6 triệu dòng) để có bộ chuẩn so sánh với các công trình khác (MAP@7 Kaggle).
+2. **Nạp Santander** (mã đã xong, chờ file Kaggle: [RECSYS-SANTANDER.md](RECSYS-SANTANDER.md)) (24 sản phẩm, 13,6 triệu dòng) để có bộ chuẩn so sánh với các công trình khác (MAP@7 Kaggle).
 3. Chưa tinh chỉnh siêu tham số. LightGBM đang dùng tham số mặc định hợp lý và dừng sớm.
 4. Mô hình của sp2 (81 ca dương trên test) và card_gold (125 ca) có phương sai cao. Nên báo khoảng tin cậy bằng bootstrap.
 5. Có thể đưa vào lake như một Glue job (`transforms/pretrain` → bảng `track_a_gold.reco_topk`) để agent và portal đọc qua

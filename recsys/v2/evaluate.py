@@ -33,6 +33,13 @@ def ranking(Y: np.ndarray, S: np.ndarray, E: Optional[np.ndarray] = None, k: int
             f"recall@{kk}": float((rel[:, :kk].sum(1) / Y.sum(1)).mean())}
 
 
+def map7(Y: np.ndarray, S: np.ndarray, E: np.ndarray) -> Dict[str, float]:
+    """MAP@7 trên dòng có mua, và bản chia cho mọi khách như bảng xếp hạng Kaggle Santander."""
+    r = ranking(Y, S, E, 7)
+    m = r.get("map@7", 0.0)
+    return {"rows": r["rows"], "map@7": m, "recall@7": r.get("recall@7", 0.0), "map@7_all": m * r["rows"] / max(len(Y), 1)}
+
+
 def random_ranking(Y: np.ndarray, E: np.ndarray, k: int = 3, draws: int = 50, seed: int = 0) -> Dict[str, float]:
     """Đối chứng ngẫu nhiên trong sản phẩm đủ điều kiện: mức sàn thật để đọc các chỉ số xếp hạng."""
     rng = np.random.default_rng(seed)

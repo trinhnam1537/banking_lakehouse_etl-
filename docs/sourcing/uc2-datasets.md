@@ -46,7 +46,9 @@ aws s3 cp train_ver2.csv s3://fingraph-lakehouse-dev-439024108643/landing/_inbox
 
 Rồi đặt `enabled: true` trong `santander_train.yml`, deploy và kích `src.santander_train`. Entry chạy trên
 **`src-spark`**: `spark.read.csv` chia file 2,3 GB thành nhiều split đọc song song, mọi cột giữ dạng chuỗi
-(raw không ép kiểu). File gốc mã hoá `latin-1`.
+(raw không ép kiểu). Entry khai mã hoá `utf-8`; `local/santander.py` kiểm tra trên file thật.
+
+Silver, pre-train và huấn luyện: [RECSYS-SANTANDER.md](../RECSYS-SANTANDER.md), gồm cả cách chạy trên máy không cần AWS.
 
 ## Sourcing bằng Spark (`src-spark`) cho nguồn > 1 triệu dòng
 

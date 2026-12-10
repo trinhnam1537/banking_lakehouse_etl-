@@ -89,6 +89,8 @@ def main(argv=None) -> int:
     t0 = time.time()
     check_encoding(src)
     spark = spark_session(out, a.memory)
+    mark = out / "SYNTHETIC"       # recsys không ghi registry / báo cáo chính thức từ dữ liệu giả
+    mark.touch() if a.min_rows is not None else mark.unlink(missing_ok=True)
     df, rep = read_silver(spark, src, a.min_rows)
     print(f"silver: {rep.as_dict()} [{time.time() - t0:.0f}s]")
 
