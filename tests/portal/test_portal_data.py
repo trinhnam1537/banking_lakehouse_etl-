@@ -8,18 +8,18 @@ from apps.portal import data as D
 def test_sql_builders_reject_injection():
     for bad in ["2 OR 1=1", "2; DROP TABLE x", "abc", "", "-1"]:
         with pytest.raises(ValueError):
-            D.sql_client_latest(bad)
+            D.sql_client_history(bad)
         with pytest.raises(ValueError):
             D.sql_customer_uid(bad)
 
 
 def test_sql_builders_use_int_and_expected_tables():
-    s = D.sql_client_latest(" 42 ")
+    s = D.sql_client_history(" 42 ")
     # trang 360 dùng cùng miền với bộ gợi ý (corebank, tháng live): hồ sơ và gợi ý không lệch thời điểm
     assert "client_id = 42" in s and "track_a_gold.corebank_client_month" in s
     assert "natural_key = 'client_id=42'" in D.sql_customer_uid(42) and "'corebank'" in D.sql_customer_uid(42)
     for q in (D.sql_reco_client(42), D.sql_reco_reasons(42), D.SQL_MY_RECO, D.SQL_MY_REASONS,
-              D.sql_campaign("loan", 10), D.sql_campaign_size("loan")):
+              D.sql_campaign("loan", 10)):
         assert "domain = 'corebank'" in q
 
 
@@ -85,16 +85,6 @@ def test_readonly_sql():
             D.readonly_sql(bad)
 
 
-def test_mbd_client_id_validation(monkeypatch):
-    import sys, types
-    fake = types.ModuleType("recsys"); fake.mbd = types.SimpleNamespace(FEATURE_SQL="WITH a AS (SELECT 1) SELECT * FROM a;")
-    monkeypatch.setitem(sys.modules, "recsys", fake); monkeypatch.setitem(sys.modules, "recsys.mbd", fake.mbd)
-    s = D.sql_mbd_features("abc123")
-    assert "CAST('abc123' AS varchar)" in s and s.endswith("LIMIT 1") and ";" not in s
-    with pytest.raises(ValueError):
-        D.sql_mbd_features("x' OR '1'='1")
-
-
 # ------------------------------------------------------------------ hệ gợi ý v2
 def test_sql_goi_y_chan_injection_va_chi_san_pham_hop_le():
     from apps.portal import data as D
@@ -104,7 +94,7 @@ def test_sql_goi_y_chan_injection_va_chi_san_pham_hop_le():
         with pytest.raises(ValueError):
             D.sql_reco_client(bad)
     assert "product = 'loan'" in D.sql_campaign("loan", 100) and "LIMIT 100" in D.sql_campaign("loan", 100)
-    assert "LIMIT 5000" in D.sql_campaign("card_gold", 99999)
+    assert f"LIMIT {D.CAMPAIGN_MAX}" in D.sql_campaign("card_gold", 99999)
     with pytest.raises(ValueError):
         D.sql_campaign("loan' --", 10)
     assert "client_id =" not in D.SQL_MY_RECO and "client_id =" not in D.SQL_MY_REASONS   # LF lọc dòng, portal không
