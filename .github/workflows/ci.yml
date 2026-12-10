@@ -41,14 +41,15 @@ jobs:
             requirements-dev.txt
             sourcing/requirements.txt
             recsys/requirements.txt
+            apps/portal/requirements.txt
 
       - name: Cai thu vien
         run: pip install -r requirements-dev.txt
 
       # recsys/ chi chay may ca nhan / portal, khong tren Glue 3.9: chi test o 3.12
-      - name: Cai thu vien recsys (3.12)
+      - name: Cai thu vien recsys + portal (3.12)
         if: matrix.python == '3.12'
-        run: pip install -r recsys/requirements.txt
+        run: pip install -r recsys/requirements.txt -r apps/portal/requirements.txt
 
       - name: pytest
         run: python -m pytest -q
@@ -137,7 +138,7 @@ jobs:
       - name: Kiem import trong image
         run: |
           docker run --rm --platform linux/arm64 --entrypoint python "$IMG:$GITHUB_SHA" -c \
-            "import apps.portal.data as D, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
+            "import apps.portal.data as D, apps.portal.reco, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
 
       - name: Push
         run: |

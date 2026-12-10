@@ -109,3 +109,14 @@ def test_nhat_ky_su_kien_goi_y_ghi_file(tmp_path, monkeypatch):
     monkeypatch.setenv("FINGRAPH_RECO_EVENTS", str(tmp_path / "ev.jsonl"))
     D.reco_event_log().write(RecoEvent("2", "loan", "dismiss", "treatment", "v2-x", surface="portal_customer"))
     assert D.reco_event_log().read()[0]["event_type"] == "dismiss"
+
+
+def test_hang_doi_cam_van_khach_luon_o_cot_dau():
+    a = {"uid_a": "1", "label_a": "Khách 666", "source_a": "corebank", "uid_b": "2", "label_b": "X", "source_b": "opensanctions",
+         "confidence": "0.8", "evidence": "name=exact;birth=no;country=no"}
+    b = {"uid_a": "3", "label_a": "Y", "source_a": "opensanctions", "uid_b": "4", "label_b": "Khách 831", "source_b": "corebank",
+         "confidence": "0.78", "evidence": "name=fuzzy:0.94;birth=year;country=yes"}
+    r = D.review_rows([a, b])
+    assert [(x["Khách"], x["Trùng tên với"], x["uid khách"]) for x in r] == [("Khách 666", "X", "1"), ("Khách 831", "Y", "4")]
+    assert r[0]["Căn cứ"] == "tên khớp hoàn toàn; chưa khớp ngày sinh; chưa khớp quốc gia"
+    assert r[1]["Căn cứ"] == "tên gần giống (0.94); chỉ khớp năm sinh; khớp quốc gia"

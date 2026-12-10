@@ -204,6 +204,33 @@ SQL_FRAUD_DAILY = ("SELECT txn_date, rule, precision, recall, f1, alert_rate FRO
                    "WHERE level = 'txn' ORDER BY txn_date")
 
 
+FRAUD_VI = {"rule": "Luật", "tp": "Gian lận bắt được", "fp": "Báo nhầm", "fn": "Bỏ sót", "precision": "Báo đúng",
+            "recall": "Bắt được"}
+RULE_VI = {"AMOUNT_SPIKE": "Số tiền tăng vọt", "NIGHT_HIGH_RISK": "Mua đêm, nhóm rủi ro cao",
+           "VELOCITY_2H": "Nhiều giao dịch trong 2 giờ", "ANY_RULE": "Dính ít nhất 1 luật",
+           "MULTI_RULE_2": "Dính từ 2 luật", "MULTI_RULE_3": "Dính từ 3 luật"}
+
+
+def evidence_vi(ev: str) -> str:
+    """'name=fuzzy:0.94;birth=year;country=no' (transforms/onto/resolve.py) -> câu cho người duyệt."""
+    d = dict(x.split("=", 1) for x in str(ev or "").split(";") if "=" in x)
+    name = d.get("name", "")
+    return "; ".join(("tên khớp hoàn toàn" if name == "exact" else f"tên gần giống ({name.removeprefix('fuzzy:')})",
+                      {"full": "khớp ngày sinh", "year": "chỉ khớp năm sinh"}.get(d.get("birth"), "chưa khớp ngày sinh"),
+                      "khớp quốc gia" if d.get("country") == "yes" else "chưa khớp quốc gia"))
+
+
+def review_rows(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Hàng đợi cấm vận cho người duyệt: khách luôn ở cột đầu (cặp same_as lưu theo thứ tự uid, không theo vai)."""
+    out = []
+    for r in rows:
+        c, s = ("b", "a") if r.get("source_a") == "opensanctions" else ("a", "b")
+        out.append({"Khách": r.get(f"label_{c}"), "Trùng tên với": r.get(f"label_{s}"),
+                    "Độ tin cậy": float(r.get("confidence") or 0), "Căn cứ": evidence_vi(r.get("evidence")),
+                    "Nguồn khách": r.get(f"source_{c}"), "uid khách": r.get(f"uid_{c}"), "uid đối tượng": r.get(f"uid_{s}")})
+    return out
+
+
 # ------------------------------------------------------------------ khách hàng tự xem (LF lọc dòng)
 
 SQL_MY_ACCOUNTS = ("SELECT account_id, district_id, opened_date, statement_frequency FROM silver_berka.account "

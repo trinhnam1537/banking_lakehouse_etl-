@@ -1,66 +1,65 @@
-# FinGraph Portal: ứng dụng cho người dùng cuối
+# FinGraph Portal: ứng dụng cho nhân viên
 
-Lớp downstream của lakehouse: một ứng dụng web (Streamlit) để người dùng nghiệp vụ dùng dữ liệu mà không
-cần biết Athena, Glue hay Neptune. Portal **không có quyền riêng**: mỗi vai trò chạy bằng credential của
-role persona tương ứng. Lake Formation che cột PII và lọc dòng khách hàng ở tầng lưu trữ, nên portal không
-tự che hay lọc gì thêm, và không có đường vòng để đọc dữ liệu ngoài quyền của vai trò.
+Ứng dụng web (Streamlit) để nhân viên ngân hàng dùng dữ liệu mà không cần biết Athena hay Glue. Portal **không có quyền
+riêng**: chạy bằng role persona, Lake Formation che cột PII và lọc dòng ở tầng dữ liệu.
 
 ```
-Người dùng ──▶ Portal (Streamlit, máy người dùng / máy nội bộ)
-                 │  boto3.Session(profile = role persona)
-                 ├──▶ Athena (workgroup của persona) ──▶ Lake Formation ──▶ S3 Iceberg (silver/gold/pretrain/onto)
-                 ├──▶ Lambda neptune-ops ──▶ Neptune (chỉ Data engineer)
-                 └──▶ agent/ (9 tool + grounding) ──▶ Claude trên Bedrock
+Nhân viên ──(SSM port forward)──▶ Portal trên EC2 (container, chỉ persona analyst)
+                 ├──▶ Reco API (DynamoDB)        gợi ý, "vì sao không", ghi phản hồi
+                 ├──▶ Athena ──▶ Lake Formation  hồ sơ khách, chiến dịch, AML, gian lận, SQL
+                 └──▶ agent/ ──▶ Claude trên Bedrock
 ```
 
-## Vai trò và trang
+## Trang
 
-| Vai trò | Profile mặc định | Trang |
+| Công việc | Trang | Làm được gì |
 |---|---|---|
-| Chuyên viên phân tích / RM / AML (DA-BA) | `fg-analyst-mcp` | Tổng quan, Khách hàng 360, Điều tra AML (hàng đợi cấm vận), Gian lận thẻ, Truy vấn SQL, Trợ lý AI |
-| Data engineer | `fg-de-mcp` | Như trên, cộng lần chạy Glue gần nhất và tìm đường liên hệ trên Neptune |
-| Khách hàng (client 2) | `fg-client2-mcp` | Tài khoản của tôi: tài khoản, số dư theo tháng, 50 giao dịch gần nhất, khoản vay |
+| Mọi người | Trang chủ, Trợ lý AI | Tình trạng bộ gợi ý, lối tắt; hỏi đáp có trích dẫn (mỗi câu độc lập) |
+| Quan hệ khách hàng | Gợi ý cho khách | Nên chào gì, lý do, vì sao không chào sản phẩm khác; ghi phản hồi của khách |
+| | Khách hàng 360 | Hồ sơ, số dư, dòng tiền, gợi ý, quan hệ trên đồ thị (bấm mới tải) |
+| Marketing | Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV |
+| | Giám sát gợi ý | Chất lượng mô hình đang phục vụ, phản hồi, báo cáo đánh giá và độ lệch |
+| Rủi ro | Điều tra AML, Gian lận thẻ | Hàng đợi trùng tên cấm vận; chất lượng luật cảnh báo |
+| Phân tích | Danh mục dữ liệu, Truy vấn SQL | Bảng được đọc; SELECT/WITH, tải CSV |
 
-| Trang | Nguồn | Ghi chú |
-|---|---|---|
-| Tổng quan | Glue Data Catalog (metadata đã lọc theo LF) | Mỗi vai trò thấy số bảng khác nhau |
-| Khách hàng 360 | `track_a_gold.berka_client_month`, `track_a_onto` (tool `customer_360`) | Hồ sơ, lịch sử số dư, sản phẩm đang giữ, quan hệ trong đồ thị tri thức |
-| Gợi ý sản phẩm | `track_a_pretrain.uc2_next_product` (tập train) | **Baseline thống kê**: tỉ lệ mua của khách cùng vùng và nhóm tuổi, kèm lift. Mốc so sánh cho model gợi ý; sẽ thay bằng bảng điểm của pipeline pretrain |
-| Điều tra AML | `track_a_onto.same_as_review`, Neptune | Hàng đợi khớp tên với OpenSanctions (nhãn không PII); tìm đường liên hệ giữa hai uid |
-| Gian lận thẻ | `track_a_gold.card_rule_eval_summary` / `_daily` | Precision, recall, F1 của rule realtime; cảnh báo vài giây nằm ở Grafana |
-| Truy vấn SQL | Athena | Chỉ SELECT/WITH (`agent.tools.check_readonly_sql`), tải CSV |
-| Trợ lý AI | `agent.loop.ask` | Trả lời kèm trích dẫn `[uid:…]`, bị chặn nếu trích dẫn không có trong kết quả tool |
+Ô "Công việc" chỉ rút gọn menu, không phải phân quyền.
 
-## Chạy
+## Quy tắc nghiệp vụ
+
+- **Khách nhóm đối chứng (holdout, 10%) không bao giờ hiện lời chào**: ở trang gợi ý, 360 và danh sách chiến dịch. Định nghĩa
+  duy nhất: `recsys.v2.online.in_holdout`.
+- **Một bộ gợi ý.** Có `FINGRAPH_RECO_API_URL` thì đọc Reco API, không có thì đọc `reco_topk` / `reco_reason`; hai đường cho
+  cùng nội dung (`apps/portal/reco.py`, có test).
+- **Phản hồi không mất.** Gửi lỗi thì giữ trong phiên và hiện nút "Gửi lại"; `event_id` cố định nên không đếm hai lần. Đóng
+  trình duyệt khi còn phản hồi chờ thì mất.
+- Phản hồi lên Giám sát sau lần nạp dữ liệu kế tiếp (`recsys.v2.refresh --source`), không phải ngay.
+
+## Dùng và deploy
+
+Trên EC2 (repo hạ tầng): `.\scripts\portal.ps1 start | open | status | logs | stop`, rồi mở `http://localhost:8501`.
+
+**Merge vào `main` là deploy:** CI build image theo git SHA, đổi con trỏ `/fingraph/dev/etl/release`; máy portal kéo image mới
+trong khoảng 2 phút. Phiên bản hiện ở cuối thanh bên. Lùi lại: đặt con trỏ về SHA cũ.
+
+Chạy trên máy cá nhân (đủ ba persona):
 
 ```powershell
-# 1. Credential persona (một lần MFA, repo hạ tầng)
-..\Hai_nam_graduation_project\scripts\assume-all.ps1
-
-# 2. Môi trường riêng cho portal (không lẫn venv của framework, vốn phải tương thích Python 3.9)
+. ..\Hai_nam_graduation_project\docs\iam\assume-all.ps1
 python -m venv ..\portal-venv
 ..\portal-venv\Scripts\python.exe -m pip install -r apps\portal\requirements.txt
-
-# 3. Chạy từ thư mục gốc repo ETL
 ..\portal-venv\Scripts\streamlit.exe run apps\portal\app.py
 ```
 
-Biến môi trường tuỳ chọn: `FINGRAPH_PROFILE_ANALYST`, `FINGRAPH_PROFILE_DE`, `FINGRAPH_PROFILE_CUSTOMER` (đổi
-profile), `FINGRAPH_PROVIDER` (`bedrock-runtime` mặc định, hoặc `anthropic` với `ANTHROPIC_API_KEY`).
-
-## Chi phí
-
-Không có hạ tầng mới. Mỗi trang là vài truy vấn Athena (5 USD/TB quét, bảng gold vài MB), kết quả cache
-10 phút trong phiên. Trợ lý AI tính theo token Bedrock (khoảng 0,03–0,10 USD một câu, docs/AI-AGENT.md).
+Biến môi trường: `FINGRAPH_PERSONAS` (khoá persona), `FINGRAPH_RECO_API_URL`, `FINGRAPH_PROVIDER`, `FINGRAPH_PROFILE_*`.
 
 ## Test
 
-`pytest tests/portal`: SQL dựng an toàn (chặn injection qua client_id/region), gợi ý bỏ sản phẩm đã có và
-không tin nhóm quá nhỏ, thông báo lỗi quyền dễ hiểu. Không cần AWS hay Streamlit.
+`pytest tests/portal`: logic và đi qua từng trang bằng Streamlit `AppTest` với dữ liệu giả, không cần AWS. Phần `AppTest` cần
+`streamlit` (có trong `portal-venv` và CI 3.12), thiếu thì tự bỏ qua.
 
 ## Hạn chế
 
-- Chạy cục bộ bằng profile AWS của người dùng; chưa có đăng nhập web (Cognito) hay triển khai dùng chung.
-- Gợi ý Berka chỉ gồm khoản vay và thẻ (nhãn bảo hiểm, hộ gia đình bị lệch). Gợi ý bằng model chỉ có cho khách MBD, cần `recsys/` và model đã train (`python -m recsys.mbd`).
-- Gợi ý là baseline thống kê; chưa có model.
-- Trợ lý AI cần Bedrock đã điền form use case Anthropic.
+- Chưa có đăng nhập từng người: mọi nhân viên vào bằng cùng role analyst, nên phản hồi chưa ghi được ai bấm.
+- Trợ lý AI đọc thẳng `reco_topk`, **chưa ẩn khách holdout** như các trang khác.
+- Dữ liệu các tháng gần đây do hệ thống mô phỏng sinh ra; giá trị sản phẩm và chi phí liên hệ là giả định.
+- Trang khách hàng (persona customer) chỉ chạy trên máy cá nhân.

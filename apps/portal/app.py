@@ -197,8 +197,13 @@ def page_aml():
     if out.get("_is_error"):
         st.warning(out.get("error"))
     else:
-        st.dataframe(pd.DataFrame(out.get("rows", [])), use_container_width=True, hide_index=True)
-        st.caption("Nhãn khách là 'Khách N' (không PII); evidence chỉ là cờ khớp tên, ngày sinh, quốc gia.")
+        rows = D.review_rows(out.get("rows", []))
+        if rows:
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True,
+                         column_config={"Độ tin cậy": st.column_config.NumberColumn(format="%.2f")})
+            st.caption("Đây là khách TRÙNG TÊN, chưa phải kết luận bị cấm vận: cần người đối chiếu giấy tờ.")
+        else:
+            st.info("Không có cặp nào từ mức tin cậy này. Kéo thanh về bên trái để xem thêm.")
 
     if not P.graph:
         st.caption("Cần tìm đường liên hệ giữa hai thực thể: gửi hai mã uid cho Data engineer (đồ thị điều tra chỉ bật theo "
@@ -214,7 +219,7 @@ def page_aml():
 
 
 def page_fraud():
-    st.header("Gian lận thẻ: chất lượng rule")
+    st.header("Gian lận thẻ: chất lượng luật cảnh báo")
     s = query(P, D.SQL_FRAUD_SUMMARY)
     if s is None or s.empty:
         st.info("Chưa có bảng đánh giá (gold.card_fraud_eval).")
@@ -226,14 +231,17 @@ def page_fraud():
     sv = c2.radio("Mức cảnh báo", ["any", "high"], horizontal=True,
                   format_func={"any": "mọi mức", "high": "chỉ mức cao"}.get)
     s = s[(s["level"] == lv) & (s["severity"] == sv)].drop(columns=["level", "severity"])
-    st.caption(f"Kỳ đánh giá {s['eval_from'].iloc[0]} → {s['eval_to'].iloc[0]} · tập {s['universe'].iloc[0]}")
-    st.dataframe(s, use_container_width=True, hide_index=True,
-                 column_config={c: st.column_config.NumberColumn(format="%.3f")
-                                for c in ["precision", "recall", "f1", "alert_rate"]})
+    st.caption(f"Kỳ đánh giá {s['eval_from'].iloc[0]} → {s['eval_to'].iloc[0]}: {int(s['n'].iloc[0]):,} đơn vị, "
+               f"{int(s['n_fraud'].iloc[0]):,} gian lận.")
+    s = s.assign(rule=s["rule"].map(lambda x: D.RULE_VI.get(x, x)), precision=s["precision"] * 100, recall=s["recall"] * 100)
+    st.dataframe(s[list(D.FRAUD_VI)].rename(columns=D.FRAUD_VI), use_container_width=True, hide_index=True,
+                 column_config={k: st.column_config.NumberColumn(format="%.1f%%") for k in ("Báo đúng", "Bắt được")})
     d = query(P, D.SQL_FRAUD_DAILY)
     if d is not None and not d.empty:
         d = num(d, ["precision", "recall"])
-        metric = st.radio("Chỉ số theo ngày", ["precision", "recall"], horizontal=True)
+        metric = st.radio("Chỉ số theo ngày", ["precision", "recall"], horizontal=True,
+                          format_func={"precision": "Báo đúng", "recall": "Bắt được"}.get)
+        d["rule"] = d["rule"].map(lambda x: D.RULE_VI.get(x, x))
         st.line_chart(d.pivot_table(index="txn_date", columns="rule", values=metric), height=260)
         st.caption("Theo ngày, đơn vị từng giao dịch.")
     st.caption("Đo trên giao dịch mô phỏng. Cảnh báo theo thời gian thực nằm ở Grafana, chỉ chạy khi luồng thẻ được bật.")
@@ -406,7 +414,7 @@ def show_reco(view: dict, surface: str, customer: bool = False, buttons: bool = 
         with st.container(border=True):
             c1, c2 = st.columns([3, 1])
             c1.markdown(f"**{int(it['rank'])}. {it['label']}**")
-            c2.metric("Khả năng quan tâm", f"{float(it['p'] or 0):.1%}")
+            c2.metric("Khả năng", f"{float(it['p'] or 0):.1%}", help="Xác suất khách nhận sản phẩm này, mô hình ước tính.")
             why = [r["text"] for r in it.get("reasons") or [] if r["type"] != "rule_pass"]
             st.markdown(("**Vì sao bạn thấy gợi ý này**" if customer else "**Lý do**") + "\n" +
                         "\n".join(f"- {x}" for x in why or [it.get("headline") or it["label"]]))
@@ -532,11 +540,11 @@ def page_reco_monitor():
         st.info("Chưa có mô hình trong registry.")
         return
     tr = card.get("metrics", {}).get("test_ranking", {})
-    c = st.columns(4)
-    c[0].metric("Mô hình", card.get("version", "-"))
-    c[1].metric("Đúng ở hạng 1", f"{tr.get('hit@1', 0):.1%}")
-    c[2].metric("MAP@3", f"{tr.get('map@3', 0):.3f}")
-    c[3].metric("Huấn luyện ngày", str(card.get("trained_at", "-"))[:10])
+    c = st.columns(3)
+    c[0].metric("Đúng ở hạng 1", f"{tr.get('hit@1', 0):.1%}")
+    c[1].metric("MAP@3", f"{tr.get('map@3', 0):.3f}")
+    c[2].metric("Huấn luyện ngày", str(card.get("trained_at", "-"))[:10])
+    st.caption(f"Mô hình `{card.get('version', '-')}`.")
     try:
         h = reco_health(P.key)
         if h and h.get("model_version") != card.get("version"):
