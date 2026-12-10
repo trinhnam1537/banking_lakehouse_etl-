@@ -442,7 +442,7 @@ Năm ứng viên có sẵn trong lake được so sánh ở [RECSYS.md](RECSYS.m
 - **Chọn MBD-mini làm bộ chính.** Đây là dữ liệu ngân hàng thật của Sber: 100.224 khách × 12 tháng, 4 sản phẩm.
 - **Chọn Berka UC2 làm bộ phụ**, vì nối được với knowledge graph và agent.
 - **Loại Bank Marketing**, vì chỉ có một sản phẩm, và cột thời lượng cuộc gọi là rò rỉ: chỉ biết sau cuộc gọi.
-- **Santander** là bộ chuẩn nhất cho bài toán này nhưng chưa nạp, vì cần tải tay từ Kaggle.
+- **Santander** là bộ chuẩn nhất cho bài toán này; đã huấn luyện ngày 10-12-2026 ([RECSYS-SANTANDER.md](RECSYS-SANTANDER.md)).
 
 Những phát hiện chính của phân tích thăm dò:
 
@@ -533,7 +533,7 @@ Thông lượng silver lớn nhất là `aml_transfer`, khoảng 69,6 nghìn dò
    - Thử lại với Claude 5.x khi AWS cấp quyền.
 2. **Gợi ý sản phẩm:**
    - Nạp phần `detail` của MBD (giao dịch, địa lý, hội thoại), là nguồn đặc trưng hành vi giàu nhất.
-   - Nạp Santander để có bộ chuẩn so sánh.
+   - Santander: đã có kết quả so sánh; còn chạy silver và pre-train trên AWS.
    - Ghi điểm vào bảng `track_a_gold.reco_topk` để đọc qua Lake Formation.
    - Thử mô hình chuỗi và ensemble. Phần này đang làm ở `recsys/bench/`.
 3. **Gian lận:** khi luồng realtime đã chạy đủ 20 ngày, đo thêm trên cảnh báo thật của ClickHouse (xuất cảnh báo ra lake), để

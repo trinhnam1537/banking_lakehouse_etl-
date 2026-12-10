@@ -3,8 +3,8 @@
 Tài liệu này mô tả việc đưa bộ Santander Product Recommendation (Kaggle 2016) vào hệ gợi ý v2: vì sao cần, dữ liệu đi qua
 những bước nào, mô hình học gì, và cách chạy. Phương pháp đánh giá chung nằm ở [RECSYS-V2.md](RECSYS-V2.md) mục 4.
 
-> **Trạng thái (10-12-2026): mã đã xong, CHƯA có kết quả trên dữ liệu thật.** File `train_ver2.csv` phải do chủ tài khoản
-> Kaggle tải về (mục 2). Mọi lần chạy tới nay dùng file tổng hợp đúng định dạng, chỉ để kiểm tra luồng.
+> **Trạng thái (10-12-2026):** đã huấn luyện và đánh giá trên dữ liệu thật, chạy trên máy (mục 6). File gốc đã nằm ở
+> `landing/_inbox/santander/train/` trên S3. Bảng silver và pre-train trên AWS **chưa chạy** (mục 5.2).
 
 ## 1. Vì sao thêm Santander
 
@@ -15,7 +15,7 @@ Trước tài liệu này hệ gợi ý huấn luyện trên ba miền, không c
 | `berka` | khoảng 5 nghìn | 4 (vay, 3 loại thẻ) | Rất ít mẫu dương |
 | `corebank` | Berka dời năm + mô phỏng | 4, như Berka | Một phần hành vi là mô phỏng |
 | `mbd` | 100 nghìn | 4, ẩn danh | Không biết là sản phẩm gì |
-| **`santander`** | khoảng 950 nghìn | **22** | Chỉ có 17 tháng, không có giao dịch |
+| **`santander`** | 931 nghìn (tháng cuối) | **22** | Chỉ có 17 tháng, không có giao dịch |
 
 Santander là bộ chuẩn công khai của bài toán này. Sản phẩm của nó đã có sẵn trong ontology (`skos:notation
 "santander:ind_*"`), nên mỗi gợi ý vẫn trỏ về cùng danh mục `fin:` với các miền khác.
@@ -126,12 +126,49 @@ python -m local.santander data/santander-synthetic/train_ver2.csv --out data/san
 
 `--min-rows` đánh dấu đầu ra là dữ liệu tổng hợp. Khi đó mô hình và báo cáo được ghi cạnh dữ liệu, không vào `registry/` hay `reports/`.
 
-## 6. Việc còn lại
+## 6. Kết quả trên dữ liệu thật (10-12-2026)
 
-| # | Việc | Ai | Xong khi |
-|---|---|---|---|
-| 1 | Chấp nhận luật thi, tải file | Chủ tài khoản Kaggle | Có `data/santander/train_ver2.csv.zip` |
-| 2 | Chạy mục 5.1, đọc `data.md` trước khi tin kết quả mô hình | Nhóm dữ liệu | Các giả định ở mục 3, 4 khớp dữ liệu thật |
-| 3 | Ghi kết quả thật vào tài liệu này và RECSYS-V2 mục 8 | Nhóm dữ liệu | Có so sánh với `kaggle_multiclass` kèm khoảng tin cậy |
-| 4 | Nạp lên AWS (mục 5.2) | Nhóm dữ liệu | Bảng pre-train đọc được qua Athena |
-| 5 | Đưa 0→1 vào đồ thị tri thức (`ProductHolding`) | Sau | Lớp `fin:Fund`, `fin:Mortgage`... có nguồn dữ liệu |
+Mô hình `v2-20261210-2201`. Báo cáo đầy đủ: [data.md](../recsys/v2/reports/santander/data.md),
+[offline.md](../recsys/v2/reports/santander/offline.md), [online_sim.md](../recsys/v2/reports/santander/online_sim.md).
+
+### 6.1 Dữ liệu
+
+- 13.647.309 dòng, 17 tháng, không trùng khoá, không có giá trị sai kiểu. Giá trị thiếu đáng kể duy nhất là thu nhập (20,5%).
+- Mỗi tháng chỉ khoảng 3% đến 5% khách thêm sản phẩm. Năm sản phẩm `recibo`, `nom_pens`, `nomina`, `tjcr`, `cco` chiếm 80% lượt thêm.
+- `ahor` và `aval` có 2 và 4 lượt thêm trong toàn bộ dữ liệu, nên việc bỏ chúng là đúng.
+- Số khách tăng từ 632 nghìn lên 830 nghìn ở tháng 7-2015. Đây là thay đổi của nguồn, không phải tăng trưởng đều.
+
+### 6.2 Xếp hạng sản phẩm cho từng khách
+
+Tập test: 184.885 khách, tháng nhãn 2016-05; 5.644 khách có thêm sản phẩm; trung bình 19,6 sản phẩm để chọn.
+
+| Mô hình | Hit@1 | MAP@3 | MAP@7 | MAP@7 trên mọi khách |
+|---|---:|---:|---:|---:|
+| `kaggle_multiclass` | **0,821** | **0,864** | **0,884** | **0,0270** |
+| v2 (đang dùng) | 0,813 | 0,858 | 0,878 | 0,0268 |
+| `repeat` (gợi ý lại thứ từng giữ) | 0,708 | 0,763 | 0,794 | 0,0242 |
+| `popularity` | 0,450 | 0,595 | 0,647 | 0,0198 |
+| Ngẫu nhiên | 0,065 | 0,095 | | |
+
+- **v2 thua `kaggle_multiclass`:** MAP@3 thấp hơn 0,0064, khoảng tin cậy 95% [0,0026; 0,0104]. Chênh lệch nhỏ nhưng có ý nghĩa thống kê.
+- **v2 cho thêm xác suất mua đã hiệu chỉnh** (sai số hiệu chỉnh ECE dưới 0,001 ở cả 22 sản phẩm), cần cho chọn khách chiến dịch và
+  tính giá trị kỳ vọng. Mô hình softmax chỉ cho biết "nếu khách mua thì mua gì".
+- **Nhắm khách:** top 1% khách theo v2 mua thẻ tín dụng gấp 58 lần chọn ngẫu nhiên; lương qua tài khoản gấp 60 lần.
+
+### 6.3 Giới hạn khi đọc kết quả
+
+- **Phần lớn là mở lại sản phẩm cũ.** `own_since` (bỏ từ bao lâu) chiếm 41% độ quan trọng, và luật `repeat` đơn giản đã đạt Hit@1
+  0,71. Con số cao không có nghĩa là mô hình giỏi tìm nhu cầu mới.
+- **Sản phẩm hiếm chưa đánh giá được:** 9 sản phẩm có dưới 10 lượt thêm trong test (`cder`, `ctju`, `deco`, `deme`, `dela`, `hip`, `plan`,
+  `pres`, `viv`). Vay cá nhân và vay mua nhà nằm trong số này, nên không thay thế được miền Berka cho bài toán vay.
+- **Chỉ một tháng test**, nên chưa biết kết quả dao động thế nào theo mùa.
+- **Mô phỏng A/B so với `repeat` không có ý nghĩa thống kê** (p = 0,31 với khoảng 10 nghìn khách mỗi nhóm).
+
+## 7. Việc còn lại
+
+| # | Việc | Xong khi |
+|---|---|---|
+| 1 | Nạp lên AWS (mục 5.2, từ bước 2) | Bảng pre-train đọc được qua Athena, số dòng khớp 13.647.309 |
+| 2 | Thử kết hợp xếp hạng softmax với xác suất của v2, chọn trên **valid** | Không còn thua `kaggle_multiclass` mà vẫn giữ hiệu chỉnh |
+| 3 | Tách riêng kết quả cho lần mua đầu tiên và lần mở lại | Biết mô hình tìm nhu cầu mới tốt tới đâu |
+| 4 | Đưa 0→1 vào đồ thị tri thức (`ProductHolding`) | Lớp `fin:Fund`, `fin:Mortgage`... có nguồn dữ liệu |

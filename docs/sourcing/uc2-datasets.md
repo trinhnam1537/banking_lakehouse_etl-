@@ -8,7 +8,7 @@ Berka (nguồn ví dụ chính của tầng gold/pre-train, xem `docs/TRANSFORMS
 | **UCI Bank Marketing** | 45.211 + 41.188 dòng | `y`: khách đăng ký tiền gửi có kỳ hạn sau cuộc gọi telemarketing | `httpfile`, zip **lồng** zip | `bank_marketing_full`, `bank_marketing_additional` | Chạy được |
 | **MBD-mini** (Sber AI Lab, arXiv 2409.17587) | `targets` 1.202.688 dòng, `client_split` 100.224 | `target_1..4`: mua 4 sản phẩm trong tháng sau ngày báo cáo | `httpfile`, tar.gz chứa parquet | `mbd_targets`, `mbd_client_split` | Chạy được |
 | MBD-mini `detail` (trx/geo/dialog) | archive 1,97 GB | Đặc trưng hành vi | tar.gz 2 GB | `mbd_detail_*` | **Tắt**, xử lý sau |
-| **Santander Product Recommendation** (Kaggle 2016) | ~13,6 triệu dòng × 48 cột | 24 cờ `ind_*_ult1`, sản phẩm thêm vào tháng sau | `s3file` trên **Spark**, từ `_inbox` | `santander_train` | **Tắt**, cần tải tay |
+| **Santander Product Recommendation** (Kaggle 2016) | ~13,6 triệu dòng × 48 cột | 24 cờ `ind_*_ult1`, sản phẩm thêm vào tháng sau | `s3file` trên **Spark**, từ `_inbox` | `santander_train` | File đã ở `_inbox`, chờ kích |
 
 ## Bank Marketing (UCI #222)
 

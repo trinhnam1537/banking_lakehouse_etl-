@@ -30,7 +30,7 @@ mô hình vô dụng với nhãn hiếm.
 | **MBD-mini** (Sber AI Lab, `silver_mbd`) | 100.224 khách × 12 tháng = 1,2 triệu dòng | 4 sản phẩm, mua trong tháng sau | 2022-02..2023-01 | **Chọn (chính).** Ngân hàng thật, đủ lớn, nhãn theo tháng, nhiều khách mua lặp lại |
 | **Berka UC2** (`track_a_pretrain.uc2_next_product`) | 4.500 khách, 158.615 khách-tháng | 6 sản phẩm, mua trong 3 tháng | 1993..1998 | **Chọn (phụ).** Nối được với knowledge graph và agent; nhưng có artefact, xem mục 3.2 |
 | Bank Marketing (`silver_bank_marketing`) | 45.211 + 41.188 cuộc gọi | 1 sản phẩm (tiền gửi có kỳ hạn), tỉ lệ 11–12% | 2008–2010 | Không chọn. Một sản phẩm thì là bài toán propensity, không phải gợi ý; cột `duration_sec` chỉ biết SAU cuộc gọi (rò rỉ nếu dùng) |
-| Santander Product Recommendation | 13,6 triệu dòng, 24 sản phẩm | Sản phẩm thêm vào tháng sau | 2015–2016 | Bộ chuẩn nhất cho bài toán này nhưng **chưa nạp** (Kaggle bắt đăng nhập, xem `docs/sourcing/uc2-datasets.md`). Đề xuất bổ sung |
+| Santander Product Recommendation | 13,6 triệu dòng, 24 sản phẩm | Sản phẩm thêm vào tháng sau | 2015–2016 | Bộ chuẩn nhất cho bài toán này. Đã huấn luyện: [RECSYS-SANTANDER.md](RECSYS-SANTANDER.md) |
 | corebank (`silver_corebank`) | Bản sao Berka + simulator | | | Trùng Berka, không thêm thông tin |
 
 ## 3. Phân tích thăm dò (EDA)
@@ -130,7 +130,7 @@ lớn nhất, ví dụ "[sp4] số lần đã mua; tổng số lần mua mọi s
 1. **MBD mới dùng bảng nhãn.** Phần `detail` của MBD (giao dịch, địa lý, hội thoại, 1,97 GB) chưa nạp, xem
    `docs/sourcing/uc2-datasets.md`. Đây là nguồn đặc trưng hành vi giàu nhất và là bước cải thiện lớn nhất. Paper gốc
    (arXiv 2409.17587) dùng chính phần này.
-2. **Nạp Santander** (mã đã xong, chờ file Kaggle: [RECSYS-SANTANDER.md](RECSYS-SANTANDER.md)) (24 sản phẩm, 13,6 triệu dòng) để có bộ chuẩn so sánh với các công trình khác (MAP@7 Kaggle).
+2. **Nạp Santander** (đã xong: [RECSYS-SANTANDER.md](RECSYS-SANTANDER.md)) (24 sản phẩm, 13,6 triệu dòng) để có bộ chuẩn so sánh với các công trình khác (MAP@7 Kaggle).
 3. Chưa tinh chỉnh siêu tham số. LightGBM đang dùng tham số mặc định hợp lý và dừng sớm.
 4. Mô hình của sp2 (81 ca dương trên test) và card_gold (125 ca) có phương sai cao. Nên báo khoảng tin cậy bằng bootstrap.
 5. Có thể đưa vào lake như một Glue job (`transforms/pretrain` → bảng `track_a_gold.reco_topk`) để agent và portal đọc qua
