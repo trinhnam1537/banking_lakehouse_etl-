@@ -9,7 +9,7 @@ Khoảng 25 phút, 6 phần: luồng dữ liệu, phân quyền, streaming, gợ
 
 | Việc | Lệnh / nơi làm | Đạt khi |
 |---|---|---|
-| Streaming bật qua đêm để dashboard có số liệu | `sudo /opt/fingraph/bin/streaming.sh start` trên máy Kafka (SSM) | `rt.v_pipeline_health`: `sec_since_last_ingest` < 10 |
+| Tạo bảng nhận diện khách | `aws glue start-job-run --job-name fingraph-dev-gold-spark --arguments '{\"--TRANSFORM\":\"gold.corebank_customer_card\"}'` sau khi CI deploy xong | Portal có ô chọn khách theo tên / số tài khoản |
 | Chốt bản portal | Không merge thêm vào `main` của repo ETL sau giờ chốt: merge là deploy | Phiên bản ở cuối thanh bên không đổi |
 | Đóng portal cũ chạy trên máy cá nhân | Tắt cửa sổ `streamlit` đang giữ cổng 8501 | `localhost:8501` không còn mở bản cũ |
 
@@ -24,10 +24,13 @@ git pull
 
 # Cửa sổ B: portal trên máy, có đủ 3 vai trò để demo phân quyền
 cd ..\wt-santander
-..\portal-venv\Scripts\streamlit.exe run apps\portal\app.py --server.port 8503
+..\portal-venv-168\Scripts\streamlit.exe run apps\portal\app.py --server.port 8503
+
+# Streaming đang TẮT: bật trước ít nhất 30 phút để dashboard có số liệu
+$K = aws ec2 describe-instances --profile fg-de-mcp --filters "Name=tag:Name,Values=fingraph-dev-kafka" "Name=instance-state-name,Values=running" --query "Reservations[0].Instances[0].InstanceId" --output text
+aws ssm send-command --profile fg-de-mcp --instance-ids $K --document-name AWS-RunShellScript --parameters 'commands=["sudo /opt/fingraph/bin/streaming.sh start"]'
 
 # Cửa sổ C, D: Grafana và Redpanda Console
-$K = aws ec2 describe-instances --profile fg-de-mcp --filters "Name=tag:Name,Values=fingraph-dev-kafka" "Name=instance-state-name,Values=running" --query "Reservations[0].Instances[0].InstanceId" --output text
 aws ssm start-session --profile fingraph-mcp --target $K --document-name AWS-StartPortForwardingSession --parameters "portNumber=3000,localPortNumber=3000"
 aws ssm start-session --profile fingraph-mcp --target $K --document-name AWS-StartPortForwardingSession --parameters "portNumber=8080,localPortNumber=8080"
 ```
@@ -81,7 +84,8 @@ Nói rõ: dữ liệu thẻ và nhãn gian lận là **mô phỏng**, nên con s
 
 ## 4. Hệ gợi ý (5 phút)
 
-Portal A, trang Gợi ý cho khách.
+Portal A, trang Gợi ý cho khách. Ô **Khách hàng** tìm theo tên, số tài khoản hoặc mã khách. Tên chỉ hiện dạng "Denisa D.": bảng
+này được che ngay ở pipeline, nhân viên vẫn nhận ra khách mà không ai đọc được họ tên đầy đủ (nối với ý phân quyền ở phần 2).
 
 | # | Làm | Kỳ vọng | Nói |
 |---|---|---|---|
