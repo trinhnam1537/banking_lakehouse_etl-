@@ -29,6 +29,8 @@ REGISTRY = {
     "gold.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
     "pretrain.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
     "onto.iceberg_maintenance": "transforms.ops.iceberg_maintenance",
+    # So lieu van hanh cho trang "Van hanh he thong" cua portal: job, tai nguyen Spark, chi phi, do moi bang
+    "ops.collect": "transforms.ops.collect",
 }
 
 

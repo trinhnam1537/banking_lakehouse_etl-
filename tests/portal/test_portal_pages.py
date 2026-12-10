@@ -65,8 +65,7 @@ def fake_sql(session, workgroup, sql, timeout_s=90, max_rows=1000):
     return []
 
 
-@pytest.fixture
-def app(monkeypatch):
+def build(monkeypatch, user=None, **env):
     import boto3
     import streamlit as st
 
@@ -77,6 +76,8 @@ def app(monkeypatch):
 
     log, api = Log(), API()
     monkeypatch.setenv("FINGRAPH_PERSONAS", "analyst")
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
     monkeypatch.setattr(boto3, "Session", Session)
     monkeypatch.setattr(D, "run_sql", fake_sql)
     monkeypatch.setattr(D, "visible_tables", lambda s: [{"database": "d", "table": "t", "columns": 1, "updated": ""}])
@@ -85,9 +86,25 @@ def app(monkeypatch):
     from agent.tools import Tools
     monkeypatch.setattr(Tools, "call", lambda self, name, args: {"rows": []})
     st.cache_data.clear(), st.cache_resource.clear()
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    at = AppTest.from_file(APP, default_timeout=60)
+    if env.get("FINGRAPH_AUTH_REQUIRED") and user != "chua_cau_hinh":
+        at.secrets["auth"] = {"cookie_secret": "x"}
+
+        class FakeUser(dict):
+            is_logged_in = user is not None
+            to_dict = lambda self: dict(self)       # noqa: E731
+
+        monkeypatch.setattr(st, "user", FakeUser(user or {}))
+        monkeypatch.setattr(st, "logout", lambda: at.calls.append("logout"))
+        at.calls = []
+    at.run()
     at.log, at.api = log, api
     return at
+
+
+@pytest.fixture
+def app(monkeypatch):
+    return build(monkeypatch)
 
 
 def open_page(at, name, client=None):
@@ -156,3 +173,85 @@ def test_chien_dich_khong_bi_cat_o_1000_dong(app):
 def test_menu_theo_cong_viec(app):
     app.selectbox(key="work").set_value("Marketing").run()
     assert app.radio(key="page_analyst").options == ["Trang chủ", "Chiến dịch", "Giám sát gợi ý", "Trợ lý AI"] and not app.exception
+
+
+# ------------------------------------------------------------------ đăng nhập trên máy chủ mở ra Internet
+
+def who(*groups, age=60):
+    import time
+
+    return {"sub": "u1", "email": "a@x.vn", "auth_time": time.time() - age, "cognito:groups": list(groups)}
+
+
+AUTH = {"FINGRAPH_AUTH_REQUIRED": "1"}
+
+
+@pytest.mark.parametrize("user,expect", [
+    ("chua_cau_hinh", "chưa được cấu hình đăng nhập"), (None, "Dùng tài khoản nội bộ"), (who("la"), "chưa được cấp quyền"),
+    (who("staff", age=13 * 3600), "đã hết hạn")])
+def test_chua_dang_nhap_hop_le_thi_khong_thay_gi(monkeypatch, user, expect):
+    at = build(monkeypatch, user, **AUTH)
+    assert expect in texts(at) and not at.exception
+    assert not at.radio and not at.sidebar.caption and not at.log.sent          # không menu, không truy vấn
+
+
+def test_nhan_vien_khong_thay_trang_van_hanh(monkeypatch):
+    at = build(monkeypatch, who("staff"), **AUTH)
+    assert at.radio(key="page_analyst").options == PAGES and "a@x.vn" in texts(at.sidebar)
+
+
+def test_may_chu_khoa_persona_chua_bat_dang_nhap_thi_khong_co_van_hanh(app):
+    assert "Vận hành hệ thống" not in app.radio(key="page_analyst").options
+
+
+def test_nhom_du_lieu_thay_trang_van_hanh_va_tung_phan(monkeypatch):
+    from apps.portal import ops as O
+
+    at = build(monkeypatch, who("data-platform"), **AUTH)
+    for n in ("machines", "alarms", "recent_runs"):
+        monkeypatch.setattr(O, n, lambda *a: [])
+    rows = {
+        "ORDER BY 1\x00": [],
+        "count_if(state": [{"day": "2026-12-01", "layer": "silver", "runs": "4", "failed": "1", "usd": "0.5"}],
+        "approx_percentile": [{"layer": "gold", "entry": "gold.x", "runs": "2", "p50_s": "60", "p95_s": "70", "records": None,
+                               "dpu_hours": "0.1", "usd": "0.04", "last_s": "61"}],
+        "SELECT CAST(started_at": [{"started_at": "2026-12-01 01:00:00.000", "layer": "silver", "entry": "e", "state": "FAILED",
+                                    "seconds": "3", "error": "x"}],
+        "ops.spark_usage": [{"glue_job": "j", "entry": "e", "runs": "2", "workers": "4", "worker_type": "G.1X", "cpu_avg": "0.1",
+                             "cpu_max": "0.2", "heap_max": "0.2", "tasks_failed": "0", "read_gb": "1", "write_gb": None, "seconds": "60"}],
+        "date_trunc('month', usage_date)": [{"month": "2026-12-01", "usd": "30", "last_day": "2026-12-10"},
+                                            {"month": "2026-11-01", "usd": "52.5", "last_day": "2026-11-30"}],
+        "GROUP BY 1, 2 ORDER BY 1": [{"day": "2026-12-01", "component": "Job Glue", "usd": "1"}],
+        "HAVING": [{"component": "Job Glue", "service": "AWSGlue", "usage_type": "u", "resource_id": "", "usd": "1"}],
+        "ops.table_health": [{"db": "d", "table_name": "t", "rows": "5", "data_files": "100", "delete_files": "0", "size_mb": "10",
+                              "snapshots": "2", "last_write": "2026-12-01 01:00:00.000 UTC", "rows_delta": None}]}
+    seen = []
+
+    def sql(session, workgroup, q, timeout_s=90, max_rows=1000):
+        if "ops." in q:
+            seen.append(workgroup)
+            return next(v for k, v in rows.items() if k in q)
+        return fake_sql(session, workgroup, q, timeout_s, max_rows)
+
+    monkeypatch.setattr(D, "run_sql", sql)
+    open_page(at, "Vận hành hệ thống")
+    assert not at.exception and "Không có job nào chạy" in texts(at)
+    want = {"Job": "Khối lượng", "Tài nguyên Spark": "Nhận xét", "Chi phí": "vượt ngân sách", "Bảng dữ liệu": None}
+    for name, text in want.items():
+        at.button_group[0].set_value(name).run()
+        assert not at.exception and not [w.value for w in at.warning], (name, [e.value for e in at.exception], [w.value for w in at.warning])
+        assert text is None or text in texts(at) + " ".join(x.value for x in at.subheader), name
+    assert {m.label: m.value for m in at.metric}["Cần chú ý"] == "1" and seen
+
+
+def test_han_muc_tro_ly_ai(monkeypatch):
+    at = build(monkeypatch, who("staff"), FINGRAPH_AI_DAILY_LIMIT="0", **AUTH)
+    open_page(at, "Trợ lý AI")
+    at.chat_input[0].set_value("hỏi").run()
+    assert "hết 0 câu hỏi hôm nay" in texts(at) and not at.exception
+
+
+def test_dang_xuat(monkeypatch):
+    at = build(monkeypatch, who("staff"), **AUTH)
+    next(b for b in at.sidebar.button if b.label == "Đăng xuất").click().run()
+    assert at.calls == ["logout"]

@@ -8,4 +8,10 @@ if [ -n "${ANALYST_ROLE_ARN:-}" ]; then
   printf '[profile %s]\nrole_arn = %s\ncredential_source = Ec2InstanceMetadata\nregion = %s\n' \
     "${FINGRAPH_PROFILE_ANALYST:-fg-analyst-mcp}" "$ANALYST_ROLE_ARN" "$AWS_DEFAULT_REGION" >> "$HOME/.aws/config"
 fi
+# Role chi doc so lieu van hanh (trang Van hanh he thong)
+if [ -n "${OPS_ROLE_ARN:-}" ]; then
+  export FINGRAPH_PROFILE_OPS=fg-ops
+  printf '[profile fg-ops]\nrole_arn = %s\ncredential_source = Ec2InstanceMetadata\nregion = %s\n' \
+    "$OPS_ROLE_ARN" "$AWS_DEFAULT_REGION" >> "$HOME/.aws/config"
+fi
 exec streamlit run apps/portal/app.py

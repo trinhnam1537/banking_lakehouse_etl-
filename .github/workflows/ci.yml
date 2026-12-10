@@ -138,7 +138,7 @@ jobs:
       - name: Kiem import trong image
         run: |
           docker run --rm --platform linux/arm64 --entrypoint python "$IMG:$GITHUB_SHA" -c \
-            "import apps.portal.data as D, apps.portal.reco, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
+            "import apps.portal.data as D, apps.portal.reco, apps.portal.auth, apps.portal.ops_page, authlib, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
 
       - name: Push
         run: |
