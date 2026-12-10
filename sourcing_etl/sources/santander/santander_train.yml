@@ -5,8 +5,8 @@ name: santander_train
 source_type: s3file
 description: "Santander train_ver2.csv (13,6 trieu dong) tu _inbox, doc bang Spark"
 owner: namth
-# Bat sau khi da upload file vao landing/_inbox/santander/train/
-enabled: false
+# File da nap vao landing/_inbox/santander/train/ ngay 10-12-2026. Khong co lich: chi chay khi kich tay.
+enabled: true
 
 s3file:
   bucket: "${RAW_BUCKET}"
