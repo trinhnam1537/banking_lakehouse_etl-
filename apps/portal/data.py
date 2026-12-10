@@ -124,20 +124,10 @@ def _int(v: Any, name: str) -> int:
     return int(s)
 
 
-def sql_client_latest(client_id: Any) -> str:
-    c = _int(client_id, "client_id")
-    return f"""
-SELECT client_id, month, gender, age, region, district_id, tenure_months, n_accounts, n_products,
-       has_loan, has_card_classic, has_card_junior, has_card_gold, has_insurance, has_household,
-       end_balance, avg_balance_3m, inflow_3m, outflow_3m, txn_cnt_3m
-FROM track_a_gold.corebank_client_month
-WHERE client_id = {c}
-ORDER BY month DESC LIMIT 1""".strip()
-
-
 def sql_client_history(client_id: Any) -> str:
     c = _int(client_id, "client_id")
-    return (f"SELECT month, end_balance, inflow, outflow, txn_cnt, n_products FROM track_a_gold.corebank_client_month "
+    return ("SELECT month, gender, age, region, tenure_months, end_balance, inflow, outflow, has_loan, has_card_classic, "
+            "has_card_junior, has_card_gold, has_insurance, has_household FROM track_a_gold.corebank_client_month "
             f"WHERE client_id = {c} ORDER BY month")
 
 
@@ -214,6 +204,33 @@ SQL_FRAUD_DAILY = ("SELECT txn_date, rule, precision, recall, f1, alert_rate FRO
                    "WHERE level = 'txn' ORDER BY txn_date")
 
 
+FRAUD_VI = {"rule": "Luật", "tp": "Gian lận bắt được", "fp": "Báo nhầm", "fn": "Bỏ sót", "precision": "Báo đúng",
+            "recall": "Bắt được"}
+RULE_VI = {"AMOUNT_SPIKE": "Số tiền tăng vọt", "NIGHT_HIGH_RISK": "Mua đêm, nhóm rủi ro cao",
+           "VELOCITY_2H": "Nhiều giao dịch trong 2 giờ", "ANY_RULE": "Dính ít nhất 1 luật",
+           "MULTI_RULE_2": "Dính từ 2 luật", "MULTI_RULE_3": "Dính từ 3 luật"}
+
+
+def evidence_vi(ev: str) -> str:
+    """'name=fuzzy:0.94;birth=year;country=no' (transforms/onto/resolve.py) -> câu cho người duyệt."""
+    d = dict(x.split("=", 1) for x in str(ev or "").split(";") if "=" in x)
+    name = d.get("name", "")
+    return "; ".join(("tên khớp hoàn toàn" if name == "exact" else f"tên gần giống ({name.removeprefix('fuzzy:')})",
+                      {"full": "khớp ngày sinh", "year": "chỉ khớp năm sinh"}.get(d.get("birth"), "chưa khớp ngày sinh"),
+                      "khớp quốc gia" if d.get("country") == "yes" else "chưa khớp quốc gia"))
+
+
+def review_rows(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Hàng đợi cấm vận cho người duyệt: khách luôn ở cột đầu (cặp same_as lưu theo thứ tự uid, không theo vai)."""
+    out = []
+    for r in rows:
+        c, s = ("b", "a") if r.get("source_a") == "opensanctions" else ("a", "b")
+        out.append({"Khách": r.get(f"label_{c}"), "Trùng tên với": r.get(f"label_{s}"),
+                    "Độ tin cậy": float(r.get("confidence") or 0), "Căn cứ": evidence_vi(r.get("evidence")),
+                    "Nguồn khách": r.get(f"source_{c}"), "uid khách": r.get(f"uid_{c}"), "uid đối tượng": r.get(f"uid_{s}")})
+    return out
+
+
 # ------------------------------------------------------------------ khách hàng tự xem (LF lọc dòng)
 
 SQL_MY_ACCOUNTS = ("SELECT account_id, district_id, opened_date, statement_frequency FROM silver_berka.account "
@@ -261,47 +278,6 @@ def visible_tables(session, databases: Optional[Sequence[str]] = None) -> List[D
     return rows
 
 
-# ------------------------------------------------------------------ gợi ý bằng model (recsys, MBD)
-
-def recsys_available() -> Optional[str]:
-    """None nếu dùng được recsys (code + model LightGBM đã train); ngược lại là lý do."""
-    try:
-        from recsys import mbd, recommend as R  # noqa: F401
-    except ImportError as e:
-        return f"Chưa có package recsys ({e}). Cần nhánh recsys được merge vào main."
-    missing = [p for p in mbd.PRODUCTS if not (R.REPORTS / f"mbd_{p}.lgb.txt").exists()]
-    if missing:
-        return f"Chưa có model {missing} trong {R.REPORTS}: chạy `python -m recsys.mbd` để huấn luyện."
-    return None
-
-
-def sql_mbd_features(client_id: str) -> str:
-    """Đặc trưng recsys.mbd của MỘT khách, tháng báo cáo mới nhất. Bọc nguyên FEATURE_SQL (cửa sổ tính trên
-    toàn lịch sử của khách) rồi mới lọc, để đặc trưng giống hệt lúc huấn luyện."""
-    from recsys import mbd
-
-    cid = str(client_id).strip()
-    if not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", cid):
-        raise ValueError("client_id MBD chỉ gồm chữ, số, '_' hoặc '-'")
-    lit = cid if cid.isdigit() else f"'{cid}'"
-    return (f"SELECT * FROM ({mbd.FEATURE_SQL.strip().rstrip(';')}) x "
-            f"WHERE CAST(client_id AS varchar) = CAST({lit} AS varchar) ORDER BY report_month DESC LIMIT 1")
-
-
-def recommend_mbd(session, workgroup: str, client_id: str, k: int = 3):
-    """Top-k sản phẩm MBD bằng model LightGBM của recsys, chạy bằng credential của persona (không dùng
-    profile mặc định fg-de-mcp của recsys.data.athena_df)."""
-    import pandas as pd
-    from recsys import mbd, recommend as R
-
-    df = pd.DataFrame(run_sql(session, workgroup, sql_mbd_features(client_id), timeout_s=180))
-    if df.empty:
-        return df
-    for c in mbd.FEATURES:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    return R.score(df, R.load_models(), k)
-
-
 # ------------------------------------------------------------------ hệ gợi ý v2 (recsys/v2, docs/RECSYS-V2.md)
 # Một bộ gợi ý chung (recsys.v2.refresh publish); khách đọc qua filter dòng Lake Formation, reco_score không cấp cho khách.
 RECO_DOMAIN = "corebank"
@@ -330,34 +306,29 @@ SQL_MY_RECO = f"SELECT client_id, {RECO_COLS} FROM {RECO_TABLE} WHERE {_DOM} ORD
 SQL_MY_REASONS = f"SELECT {REASON_COLS} FROM {RECO_REASON_TABLE} WHERE {_DOM} ORDER BY product, ordinal"
 
 
-def suppressed_pairs(events, cooldown_days=None, today=None) -> set:
-    """(client_id, product) đang trong thời gian chờ sau phản hồi (dismiss 60 ngày, accept 180 ngày): cùng chính sách
-    với recsys.v2.serve.suppression, viết lại ở đây vì portal không có lightgbm."""
+def recent_feedback(events, cooldown_days: Dict[str, int], today=None) -> Dict[tuple, Dict[str, str]]:
+    """(client_id, product) -> phản hồi gần nhất còn trong thời gian chờ {event_type, date}; cùng chính sách với
+    recsys.v2.serve.suppression (viết riêng vì portal không có lightgbm)."""
     import datetime as _dt
 
-    cd = cooldown_days or {"dismiss": 60, "accept": 180}
     today = today or _dt.date.today()
-    out = set()
-    for e in events:
-        days = cd.get(e.get("event_type"), 0)
-        if days and (today - _dt.date.fromisoformat(str(e["ts"])[:10])).days < days:
-            out.add((str(e["client_id"]), str(e["product"])))
+    out: Dict[tuple, Dict[str, str]] = {}
+    for e in sorted(events, key=lambda x: str(x["ts"])):
+        days, day = cooldown_days.get(e.get("event_type"), 0), str(e["ts"])[:10]
+        if days and (today - _dt.date.fromisoformat(day)).days < days:
+            out[(str(e["client_id"]), str(e["product"]))] = {"event_type": e["event_type"], "date": day}
     return out
+
+
+CAMPAIGN_MAX = 20000
 
 
 def sql_campaign(product: str, limit: Any) -> str:
     if product not in RECO_PRODUCTS:
         raise ValueError(f"san pham phai thuoc {RECO_PRODUCTS}")
-    n = max(1, min(_int(limit, "limit"), 5000))
+    n = max(1, min(_int(limit, "limit"), CAMPAIGN_MAX))
     return (f"SELECT client_id, p_calibrated, expected_value, scored_month, model_version FROM {RECO_SCORE_TABLE} "
             f"WHERE {_DOM} AND product = '{product}' ORDER BY p_calibrated DESC LIMIT {n}")
-
-
-def sql_campaign_size(product: str) -> str:
-    if product not in RECO_PRODUCTS:
-        raise ValueError(f"san pham phai thuoc {RECO_PRODUCTS}")
-    return (f"SELECT count(*) AS n, sum(p_calibrated) AS expected FROM {RECO_SCORE_TABLE} "
-            f"WHERE {_DOM} AND product = '{product}'")
 
 
 def reco_event_log(persona: Optional["Persona"] = None):
@@ -370,7 +341,27 @@ def reco_event_log(persona: Optional["Persona"] = None):
     return EventLog(Path(os.environ.get("FINGRAPH_RECO_EVENTS", root / "recsys" / "v2" / "events" / "berka.jsonl")))
 
 
-def reco_model_card(domain: str = "berka") -> Optional[Dict[str, Any]]:
+def reco_api(persona: "Persona"):
+    """Client Reco API nếu có FINGRAPH_RECO_API_URL (máy chủ portal), không thì None (đọc bảng gold qua Athena)."""
+    url = os.environ.get("FINGRAPH_RECO_API_URL")
+    if not url:
+        return None
+    from recsys.v2.api_client import RecoAPI
+
+    return RecoAPI(url=url, profile=persona.profile)
+
+
+def locked() -> bool:
+    """Chạy trên máy chủ đã khoá persona: ẩn các lựa chọn chỉ dành cho người phát triển."""
+    return bool(os.environ.get("FINGRAPH_PERSONAS"))
+
+
+def reco_report(name: str, domain: str = RECO_DOMAIN) -> Optional[str]:
+    p = Path(__file__).resolve().parents[2] / "recsys" / "v2" / "reports" / domain / f"{name}.md"
+    return p.read_text(encoding="utf-8") if p.exists() else None
+
+
+def reco_model_card(domain: str = RECO_DOMAIN) -> Optional[Dict[str, Any]]:
     import json
 
     reg = Path(__file__).resolve().parents[2] / "recsys" / "v2" / "registry" / domain
