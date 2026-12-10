@@ -13,10 +13,54 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from apps.portal import auth as A  # noqa: E402
 from apps.portal import data as D  # noqa: E402
 from apps.portal import reco as RC  # noqa: E402
 
 st.set_page_config(page_title="FinGraph Portal", page_icon="🏦", layout="wide")
+
+
+# ------------------------------------------------------------------ đăng nhập (chạy TRƯỚC mọi thứ khác)
+
+def sign_in() -> A.User:
+    """Trả về người đang đăng nhập, hoặc vẽ trang đăng nhập rồi dừng. Không có cấu hình đăng nhập trên máy chủ thì dừng hẳn."""
+    if not A.required():
+        return A.LOCAL
+    try:
+        configured = "auth" in st.secrets
+    except Exception:  # noqa: BLE001  (không có secrets.toml)
+        configured = False
+    if not configured:
+        st.error("Cổng chưa được cấu hình đăng nhập. Hãy báo quản trị hệ thống.")
+        st.stop()
+    if not st.user.is_logged_in:
+        _, mid, _ = st.columns([1, 1.2, 1])
+        with mid.container(border=True):
+            st.title("🏦 FinGraph")
+            st.write("Cổng dữ liệu cho nhân viên ngân hàng.")
+            if st.button("Đăng nhập", type="primary", width="stretch"):
+                st.login()
+            st.caption("Dùng tài khoản nội bộ và mã xác thực trên điện thoại. Chưa có tài khoản: liên hệ quản trị hệ thống.")
+        st.stop()
+    user, why = A.evaluate(st.user.to_dict())
+    if user is None:
+        st.warning("Phiên đăng nhập đã hết hạn." if why == "expired" else
+                   "Tài khoản của bạn chưa được cấp quyền dùng cổng này. Hãy liên hệ quản trị hệ thống.")
+        if st.button("Đăng nhập lại"):
+            st.logout()
+        st.stop()
+    if st.session_state.get("_signed_in") != user.id:
+        st.session_state["_signed_in"] = user.id
+        A.audit(user, "login", groups=sorted(user.groups))
+    return user
+
+
+USER = sign_in()
+
+
+@st.cache_resource
+def ai_quota() -> A.DailyQuota:
+    return A.DailyQuota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
 
 
 # ------------------------------------------------------------------ phiên làm việc theo persona
@@ -65,6 +109,13 @@ def past_events(persona_key: str) -> list:
 def reco_health(persona_key: str) -> dict | None:
     api = D.reco_api(PERSONAS[persona_key])
     return api.health() if api is not None else None
+
+
+def page_ops():
+    from apps.portal import ops_page
+
+    p = D.ops_persona()
+    ops_page.render(lambda sql: query(p, sql), session_for(p.profile), D.PREFIX, lambda: reco_health(P.key))
 
 
 def pick_client() -> str | None:
@@ -116,7 +167,7 @@ def page_overview():
     c1, c2 = st.columns(2)
     c1.metric("Database", t["database"].nunique())
     c2.metric("Bảng", len(t))
-    st.dataframe(t, use_container_width=True, hide_index=True)
+    st.dataframe(t, width="stretch", hide_index=True)
     if P.ops:
         st.subheader("Lần chạy Glue gần nhất")
         try:
@@ -124,7 +175,7 @@ def page_overview():
             if not runs.empty:
                 bad = (runs["state"] == "FAILED").sum()
                 st.metric("Lần chạy lỗi (trong danh sách)", int(bad))
-                st.dataframe(runs, use_container_width=True, hide_index=True)
+                st.dataframe(runs, width="stretch", hide_index=True)
         except Exception as e:
             st.warning(str(e)[:300])
 
@@ -165,7 +216,7 @@ def page_customer360():
         if v is not None:
             show_reco(v, "portal_360", buttons=False)
             if v["items"]:
-                st.button("Ghi phản hồi của khách", on_click=go, args=("Gợi ý cho khách",), use_container_width=True)
+                st.button("Ghi phản hồi của khách", on_click=go, args=("Gợi ý cho khách",), width="stretch")
 
     if st.toggle("Xem quan hệ trên đồ thị tri thức", key=f"kg_{cid}"):
         u = query(P, D.sql_customer_uid(cid))
@@ -182,7 +233,7 @@ def page_customer360():
         if out.get("_is_error"):
             st.warning(out.get("error"))
         else:
-            st.dataframe(pd.DataFrame(out.get("rows", [])), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(out.get("rows", [])), width="stretch", hide_index=True)
 
 
 def page_aml():
@@ -199,7 +250,7 @@ def page_aml():
     else:
         rows = D.review_rows(out.get("rows", []))
         if rows:
-            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True,
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True,
                          column_config={"Độ tin cậy": st.column_config.NumberColumn(format="%.2f")})
             st.caption("Đây là khách TRÙNG TÊN, chưa phải kết luận bị cấm vận: cần người đối chiếu giấy tờ.")
         else:
@@ -234,7 +285,7 @@ def page_fraud():
     st.caption(f"Kỳ đánh giá {s['eval_from'].iloc[0]} → {s['eval_to'].iloc[0]}: {int(s['n'].iloc[0]):,} đơn vị, "
                f"{int(s['n_fraud'].iloc[0]):,} gian lận.")
     s = s.assign(rule=s["rule"].map(lambda x: D.RULE_VI.get(x, x)), precision=s["precision"] * 100, recall=s["recall"] * 100)
-    st.dataframe(s[list(D.FRAUD_VI)].rename(columns=D.FRAUD_VI), use_container_width=True, hide_index=True,
+    st.dataframe(s[list(D.FRAUD_VI)].rename(columns=D.FRAUD_VI), width="stretch", hide_index=True,
                  column_config={k: st.column_config.NumberColumn(format="%.1f%%") for k in ("Báo đúng", "Bắt được")})
     d = query(P, D.SQL_FRAUD_DAILY)
     if d is not None and not d.empty:
@@ -259,11 +310,12 @@ def page_sql():
         except ValueError as e:
             st.error(str(e))
             return
+        A.audit(USER, "sql", sql=safe[:500])
         df = query(P, safe)
         if df is not None:
             if len(df) >= 1000:
                 st.warning("Chỉ hiện 1.000 dòng đầu. Thêm điều kiện lọc để xem phần còn lại.")
-            st.dataframe(df, use_container_width=True, hide_index=True)
+            st.dataframe(df, width="stretch", hide_index=True)
             st.download_button("Tải CSV", df.to_csv(index=False).encode("utf-8-sig"), "ket_qua.csv")
 
 
@@ -287,13 +339,16 @@ def page_assistant():
     picked = None
     if not chat:
         for i, (col, s) in enumerate(zip(st.columns(len(SAMPLE_QUESTIONS)), SAMPLE_QUESTIONS)):
-            if col.button(s, key=f"sample_{i}", use_container_width=True):
+            if col.button(s, key=f"sample_{i}", width="stretch"):
                 picked = s
     elif st.button("Xoá hội thoại"):
         chat.clear()
         st.rerun()
     qn = st.chat_input("Ví dụ: Khách 2 đang giữ sản phẩm nào?") or picked
     if not qn:
+        return
+    if A.required() and not ai_quota().take(USER.id):
+        st.warning(f"Bạn đã dùng hết {ai_quota().limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         return
     st.chat_message("user").markdown(qn)
     from agent import loop as L
@@ -309,6 +364,7 @@ def page_assistant():
             text = ans.text + ("" if ans.grounded else
                                "\n\n_⚠ Câu trả lời không qua được kiểm tra trích dẫn, đừng dùng làm căn cứ._")
             used = sorted({str(x["tool"]) for x in ans.tool_log if x.get("tool")})
+            A.audit(USER, "assistant", grounded=ans.grounded, turns=ans.turns, model=model, usage=ans.usage)
         except Exception as e:  # noqa: BLE001  (chi tiết vào log máy chủ, không đưa cho người dùng)
             print(f"[assistant] {type(e).__name__}: {e}", flush=True)
             text = f"Trợ lý đang không trả lời được, hãy thử lại sau ít phút. (Mã lỗi: {type(e).__name__})"
@@ -322,7 +378,7 @@ def page_my_account():
     acc = query(P, D.SQL_MY_ACCOUNTS)
     if acc is not None:
         st.subheader("Tài khoản")
-        st.dataframe(acc, use_container_width=True, hide_index=True)
+        st.dataframe(acc, width="stretch", hide_index=True)
     bal = query(P, D.SQL_MY_BALANCE)
     if bal is not None and not bal.empty:
         bal = num(bal, ["net", "end_balance"])
@@ -331,11 +387,11 @@ def page_my_account():
     tr = query(P, D.SQL_MY_TRANS)
     if tr is not None:
         st.subheader("50 giao dịch gần nhất")
-        st.dataframe(tr, use_container_width=True, hide_index=True)
+        st.dataframe(tr, width="stretch", hide_index=True)
     ln = query(P, D.SQL_MY_LOANS)
     if ln is not None and not ln.empty:
         st.subheader("Khoản vay")
-        st.dataframe(ln, use_container_width=True, hide_index=True)
+        st.dataframe(ln, width="stretch", hide_index=True)
 
 
 # ------------------------------------------------------------------ hệ gợi ý v2: người dùng cuối
@@ -351,7 +407,11 @@ def load_view(cid: str) -> dict | None:
 
 def record(view: dict, item: dict, event_type: str, surface: str) -> bool:
     """Gửi phản hồi; lỗi thì giữ trong hàng chờ của phiên để gửi lại (cùng event_id nên không đếm hai lần)."""
-    left = RC.flush(D.reco_event_log(P), [RC.make_event(view, item, event_type, surface, P.key)])
+    rec = RC.make_event(view, item, event_type, surface, P.key)
+    left = RC.flush(D.reco_event_log(P), [rec])
+    if event_type != "impression":
+        A.audit(USER, "feedback", client_id=view["client_id"], product=item["product"], event=event_type,
+                event_id=rec["event"].event_id, sent=not left)
     st.session_state.setdefault("pending", []).extend(left)
     return not left
 
@@ -362,7 +422,7 @@ def pending_bar():
         return
     c1, c2 = st.columns([4, 1])
     c1.error(f"Còn {len(left)} phản hồi chưa gửi được. Hãy gửi lại trước khi đóng trang.")
-    if c2.button("Gửi lại", use_container_width=True):
+    if c2.button("Gửi lại", width="stretch"):
         st.session_state["pending"] = RC.flush(D.reco_event_log(P), left)
         st.rerun()
     with c1.expander("Chi tiết lỗi"):
@@ -388,7 +448,7 @@ def feedback(view: dict, item: dict, surface: str, customer: bool):
     labels = ((("Tôi quan tâm", "accept"), ("Ẩn gợi ý này", "dismiss"), ("Xem chi tiết", "click")) if customer else
               (("Khách đồng ý", "accept"), ("Khách không quan tâm", "dismiss"), ("Đã giới thiệu", "click")))
     for col, (text, ev) in zip(st.columns(3), labels):
-        if col.button(text, key=f"{surface}_{view['client_id']}_{item['product']}_{ev}", use_container_width=True):
+        if col.button(text, key=f"{surface}_{view['client_id']}_{item['product']}_{ev}", width="stretch"):
             ok = record(view, item, ev, surface)
             if ev != "click":
                 done[key] = ev
@@ -469,12 +529,12 @@ def page_home():
         with col.container(border=True):
             st.markdown(f"**{title}**")
             st.write(what)
-            st.button(f"Mở {page}", key=f"go_{page}", on_click=go, args=(page,), use_container_width=True)
+            st.button(f"Mở {page}", key=f"go_{page}", on_click=go, args=(page,), width="stretch")
     mine = st.session_state.get("feedback", {})
     if mine:
         st.subheader("Phản hồi bạn đã ghi trong phiên này")
         st.dataframe(pd.DataFrame([{"Mã khách": c, "Sản phẩm": D.PRODUCTS[p][1], "Phản hồi": RC.EVENT_VI[e]}
-                                   for (c, p), e in mine.items()]), use_container_width=True, hide_index=True)
+                                   for (c, p), e in mine.items()]), width="stretch", hide_index=True)
 
 
 def page_reco_rm():
@@ -527,7 +587,7 @@ def page_reco_campaign():
     view = top.rename(columns={"client_id": "Mã khách", "p_calibrated": "Khả năng nhận",
                                "expected_value": "Giá trị kỳ vọng", "scored_month": "Tháng chấm",
                                "model_version": "Phiên bản mô hình"})
-    st.dataframe(view, use_container_width=True, hide_index=True,
+    st.dataframe(view, width="stretch", hide_index=True,
                  column_config={"Khả năng nhận": st.column_config.NumberColumn(format="%.4f"),
                                 "Giá trị kỳ vọng": st.column_config.NumberColumn(format="%.0f")})
     st.download_button("Tải danh sách (CSV)", view.to_csv(index=False).encode("utf-8-sig"), f"chien_dich_{prod}.csv")
@@ -568,7 +628,7 @@ def page_reco_monitor():
         t = t.rename(columns={"variant": "Cách xếp hạng", "product": "Sản phẩm", "impression": "Hiển thị",
                               "click": "Đã giới thiệu", "accept": "Đồng ý", "dismiss": "Từ chối"})
         st.dataframe(t[["Cách xếp hạng", "Sản phẩm", "Hiển thị", "Đã giới thiệu", "Đồng ý", "Từ chối"]],
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
         st.caption("Phản hồi mới xuất hiện ở đây sau lần nạp dữ liệu kế tiếp, không phải ngay khi bấm.")
         a, b = om["per_user"].get("control", {}), om["per_user"].get("treatment", {})
         if min(a.get("users", 0), b.get("users", 0)) >= 100:
@@ -675,6 +735,7 @@ def page_reco_pilot():
 WORK = {"Tất cả": None, "Quan hệ khách hàng": ("Gợi ý cho khách", "Khách hàng 360"),
         "Marketing": ("Chiến dịch", "Giám sát gợi ý"), "Rủi ro": ("Điều tra AML", "Gian lận thẻ", "Khách hàng 360"),
         "Phân tích dữ liệu": ("Danh mục dữ liệu", "Truy vấn SQL", "Giám sát gợi ý")}
+OPS = "Vận hành hệ thống"
 
 if P.customer:
     pages = {"Tài khoản của tôi": page_my_account, "Ưu đãi cho bạn": page_my_offers}
@@ -687,6 +748,10 @@ else:
 
     if _PL.TASKS.exists():                         # chỉ hiện khi đã dựng bài đánh giá (máy chủ không có)
         pages["Đánh giá mù (pilot)"] = page_reco_pilot
+    # Trang vận hành: chỉ nhóm data-platform. Máy chủ chưa bật đăng nhập thì không biết ai là ai nên không hiện.
+    if USER.data_platform and (A.required() or not D.locked()):
+        pages[OPS] = page_ops
+        WORK["Nền tảng dữ liệu"] = (OPS, "Danh mục dữ liệu", "Truy vấn SQL")
 # Chỉ chạy trang đang mở: st.tabs chạy MỌI tab mỗi lần tương tác (≈ 10 truy vấn Athena, 30 s).
 with st.sidebar:
     if not P.customer:
@@ -695,6 +760,10 @@ with st.sidebar:
             pages = {k: pages[k] for k in ("Trang chủ", *WORK[work], "Trợ lý AI")}
     page = st.radio("Trang", list(pages), key=f"page_{P.key}")
     st.divider()
+    if A.required():
+        st.caption(f"Đăng nhập: **{USER.name}**")
+        if st.button("Đăng xuất", width="stretch"):
+            st.logout()
     st.caption(f"Quyền: {ident}. Dữ liệu cá nhân được che ở tầng dữ liệu.")
     st.caption(f"Phiên bản {os.environ.get('FINGRAPH_RELEASE', '-')[:7]}" if D.locked() else "Chạy trên máy cá nhân")
 if st.session_state.get("flash"):

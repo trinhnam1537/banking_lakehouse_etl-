@@ -40,6 +40,12 @@ def personas() -> Dict[str, Persona]:
     return {k: v for k, v in every.items() if not allowed or k in allowed}
 
 
+def ops_persona() -> Persona:
+    """Quyền đọc số liệu vận hành (trang Vận hành): trên máy chủ là role ops-viewer, máy cá nhân dùng Data engineer."""
+    e = os.environ.get
+    return Persona("ops", "Vận hành", e("FINGRAPH_PROFILE_OPS", "fg-de-mcp"), e("FINGRAPH_OPS_WORKGROUP", f"{PREFIX}-data-engineer"))
+
+
 # ------------------------------------------------------------------ chạy Athena
 
 class QueryError(RuntimeError):

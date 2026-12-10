@@ -245,7 +245,8 @@ def collect_cost(spark, db: str, df) -> int:
            .groupBy("usage_date", "component", "service", "usage_type", "resource_id", "item_type")
            .agg(F.sum("usage_amount").alias("usage_amount"), F.sum("cost_usd").alias("cost_usd")))
     fq = f"{CATALOG}.{ident(db)}.cost_daily"
-    out.coalesce(1).writeTo(fq).using("iceberg").tableProperty("format-version", "2").createOrReplace()
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {fq} ({SCHEMAS['cost_daily']}) USING iceberg TBLPROPERTIES ('format-version'='2')")
+    out.coalesce(1).writeTo(fq).overwrite(F.lit(True))          # AWS sửa lại hoá đơn các ngày trước: luôn dựng lại từ CUR
     return spark.table(fq).count()
 
 
