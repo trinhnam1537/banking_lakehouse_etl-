@@ -16,6 +16,7 @@ from .data import Dataset
 
 NEG_RATE = 0.25
 SEED = 7
+PREDICT_ROWS = 50_000
 PARAMS = {"objective": "binary", "learning_rate": 0.05, "num_leaves": 63, "min_data_in_leaf": 200,
           "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 1, "lambda_l2": 1.0,
           "metric": "average_precision", "verbosity": -1, "seed": SEED, "num_threads": 8}
@@ -25,9 +26,14 @@ def _X(d: pd.DataFrame, cols: List[str]) -> np.ndarray:
     return np.ascontiguousarray(d[cols].to_numpy(dtype=np.float32, na_value=np.nan))
 
 
-def to_long(ds: Dataset, d: pd.DataFrame, only_eligible: bool = True) -> pd.DataFrame:
-    parts = []
+def to_long(ds: Dataset, d: pd.DataFrame, only_eligible: bool = True, neg_rate: Optional[float] = None) -> pd.DataFrame:
+    """neg_rate: bớt ô âm TRƯỚC khi nhân bản đặc trưng (nhiều sản phẩm x nhiều dòng thì bảng dài đầy đủ không vừa RAM)."""
+    parts, full = [], d
+    rng = np.random.default_rng(SEED)
     for j, c in enumerate(ds.domain.codes):
+        if neg_rate is not None:
+            pos = full[ds.domain.label_prefix + c].to_numpy() > 0
+            d = full[full[f"elig_{c}"].to_numpy(bool) & (pos | (rng.random(len(full)) < neg_rate))]
         x = d[ds.features].copy()
         x["product"] = j
         for name in ds.own_names:
@@ -35,6 +41,8 @@ def to_long(ds: Dataset, d: pd.DataFrame, only_eligible: bool = True) -> pd.Data
             x[name] = d[col].to_numpy() if col else np.nan
         x["y"] = d[ds.domain.label_prefix + c].fillna(0).astype(int).to_numpy()
         x["elig"] = d[f"elig_{c}"].astype(bool).to_numpy()
+        if ds.weight_col:
+            x["_w"] = d[ds.weight_col].to_numpy(np.float32)
         x["_row"] = np.arange(len(d))
         parts.append(x[x["elig"]] if only_eligible else x)
     return pd.concat(parts, ignore_index=True)
@@ -78,10 +86,16 @@ class Ranker:
         t0 = time.time()
         m = cls(ds.domain.name, ds.domain.codes, ds.features, ds.own_names, ds.categorical)
         tr, va = ds.split("train"), ds.split("valid")
-        Ltr, Lva = to_long(ds, tr), to_long(ds, va)
-        keep = (Ltr["y"] > 0).to_numpy() | (np.random.default_rng(SEED).random(len(Ltr)) < NEG_RATE)
+        if ds.weight_col:
+            Ltr = to_long(ds, tr, neg_rate=NEG_RATE)
+            keep = np.ones(len(Ltr), bool)
+        else:
+            Ltr = to_long(ds, tr)
+            keep = (Ltr["y"] > 0).to_numpy() | (np.random.default_rng(SEED).random(len(Ltr)) < NEG_RATE)
+        Lva = to_long(ds, va)
         cat = [m.fcols.index(c) for c in ds.categorical + ["product"]]
         dtr = lgb.Dataset(_X(Ltr, m.fcols)[keep], Ltr["y"].to_numpy(float)[keep], feature_name=m.fcols,
+                          weight=Ltr["_w"].to_numpy()[keep] if ds.weight_col else None,
                           categorical_feature=cat, free_raw_data=False).construct()
         dva = lgb.Dataset(_X(Lva, m.fcols), Lva["y"].to_numpy(float), feature_name=m.fcols, categorical_feature=cat,
                           reference=dtr, free_raw_data=False).construct()
@@ -125,7 +139,7 @@ class Ranker:
                   "params": {**PARAMS, **(params or {})}, "n_train_rows": int(keep.sum()), "n_valid_rows": len(Lva),
                   "train_months": [str(tr["month"].min()), str(tr["month"].max())],
                   "valid_months": [str(va["month"].min()), str(va["month"].max())],
-                  "trained_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "train_seconds": round(time.time() - t0, 1)}
+                  **ds.meta, "trained_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "train_seconds": round(time.time() - t0, 1)}
         return m
 
     # ------------------------------------------------------------------ dự đoán
@@ -136,6 +150,9 @@ class Ranker:
 
     def predict(self, ds: Dataset, d: pd.DataFrame, calibrated: bool = True) -> np.ndarray:
         """Ma trận (n, K): xác suất mua; sản phẩm không đủ điều kiện = 0."""
+        if len(d) > PREDICT_ROWS:          # bảng dài = dòng x sản phẩm: chấm theo khúc, kết quả y hệt
+            return np.vstack([self.predict(ds, d.iloc[i:i + PREDICT_ROWS], calibrated)
+                              for i in range(0, len(d), PREDICT_ROWS)])
         L = to_long(ds, d)
         raw = self._raw(L)
         P = np.zeros((len(d), len(self.codes)))

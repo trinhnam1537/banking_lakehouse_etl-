@@ -88,7 +88,35 @@ BERKA = Domain(name="berka", products=offer_products(), label_prefix="y_", curre
 COREBANK = Domain(name="corebank", products=offer_products(), label_prefix="y_", currency="CZK", contact_cost=60.0,
                   min_p_show=0.003, rules=offer_rules())
 
-DOMAINS = {"mbd": MBD, "berka": BERKA, "corebank": COREBANK}
+# Santander (Kaggle 2016): 22 trong 24 cờ sản phẩm (bỏ ahor, aval, xem recsys/santander.py). IRI khớp skos:notation của
+# ontology (test_santander kiểm). Giá trị và chi phí liên hệ là GIẢ ĐỊNH, chỉ để so các chính sách với nhau.
+SANTANDER = Domain(
+    name="santander",
+    products=[Product("cco", "Tài khoản vãng lai", "fin:CurrentAccount", 40.0),
+              Product("cder", "Phái sinh", "fin:Derivative", 150.0),
+              Product("cno", "Tài khoản lương", "fin:PayrollAccount", 60.0),
+              Product("ctju", "Tài khoản trẻ em", "fin:JuniorAccount", 20.0),
+              Product("ctma", "Tài khoản Más particular", "fin:CurrentAccount", 40.0),
+              Product("ctop", "Tài khoản particular", "fin:CurrentAccount", 40.0),
+              Product("ctpp", "Tài khoản particular Plus", "fin:CurrentAccount", 50.0),
+              Product("deco", "Tiền gửi ngắn hạn", "fin:ShortTermDeposit", 50.0),
+              Product("deme", "Tiền gửi trung hạn", "fin:MediumTermDeposit", 80.0),
+              Product("dela", "Tiền gửi dài hạn", "fin:LongTermDeposit", 120.0),
+              Product("ecue", "Tài khoản điện tử", "fin:EAccount", 30.0),
+              Product("fond", "Quỹ đầu tư", "fin:Fund", 150.0),
+              Product("hip", "Vay mua nhà", "fin:Mortgage", 1500.0),
+              Product("plan", "Quỹ hưu trí", "fin:PensionPlan", 150.0),
+              Product("pres", "Vay cá nhân", "fin:Loan", 400.0),
+              Product("reca", "Nộp thuế qua tài khoản", "fin:TaxPayment", 10.0),
+              Product("tjcr", "Thẻ tín dụng", "fin:CreditCard", 80.0),
+              Product("valo", "Chứng khoán", "fin:Securities", 120.0),
+              Product("viv", "Tài khoản nhà ở", "fin:SavingsAccount", 40.0),
+              Product("nomina", "Trả lương qua tài khoản", "fin:PayrollService", 60.0),
+              Product("nom_pens", "Nhận lương hưu", "fin:PensionReceipt", 60.0),
+              Product("recibo", "Ghi nợ tự động", "fin:RecurringPayment", 15.0)],
+    label_prefix="y_", currency="EUR (giả định)", contact_cost=1.0, min_p_show=0.001)
+
+DOMAINS = {"mbd": MBD, "berka": BERKA, "corebank": COREBANK, "santander": SANTANDER}
 
 # Tương thích ngược: (mã, mô tả, hàm) như trước 1.1.0
 BERKA_RULES = [(r.code, r.text_vi, r.fn) for r in BERKA.rules]

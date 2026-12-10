@@ -49,7 +49,7 @@ Ký hiệu: ✅ xong · 🟡 đang làm / chạy được một phần · ⏸ đ
 | 10 | **IBM AML** (5) | Lịch sử bằng file lô + luồng chuyển tiền + file tài khoản/pattern + nhãn trễ 14 ngày | `aml_transfers_history` Spark M · cdc1 khoá S3 · `aml_labels`, `aml_accounts` Spark S · `aml_transfers` qua Kafka (đang tắt) | **HI-Medium** 16 ngày: 31.891.251 giao dịch, 2.087.786 tài khoản, 2.756 vụ (22.743 dòng). Bỏ 12 ngày đuôi (7 nghìn dòng, ~100% rửa tiền) | Replay ~6 giao dịch/s | ✅ | ✅ `silver_aml` 4 bảng |
 | 11 | **PaySim** (2) | File EOD mỗi ngày + nhãn trễ | `s3file` CSV gzip · CDC1 theo khoá S3 · 00:30 UTC | 6.362.620 giao dịch / 31 ngày, 0,13% gian lận | ~15 MB nén/ngày khi phát lại | ✅ | ✅ `silver_paysim` 2 bảng |
 | 12 | **Lending / Home Credit** (8) | OLTP mô phỏng trên Postgres + file nhãn vỡ nợ | `jdbc` (`src-vpc`, đang tắt) + `s3file` cho nhãn | Seed 5.000 hồ sơ ≈ 600 nghìn dòng. **Chặn:** Kaggle đòi chấp nhận luật thi | Trả góp và POS theo kỳ 30 ngày | ❌ | ❌ |
-| 13 | **Santander** | File tĩnh Kaggle, phải tải tay | `s3file` trên Spark · chạy một lần | 13,6 triệu dòng × 48 cột, 2,3 GB CSV. **Chặn:** Kaggle đòi chấp nhận luật thi | 0 | ⏸ | ❌ |
+| 13 | **Santander** | File tĩnh Kaggle, phải tải tay | `s3file` trên Spark · chạy một lần | 13,6 triệu dòng × 48 cột, 2,3 GB CSV. CSV đã ở `_inbox` (10-12); chờ merge rồi kích `src.santander_train` | 0 | ⏸ | entry có, chưa chạy |
 | 14 | **MBD-mini chi tiết** (trx, geo, dialog) | File tĩnh, archive 1,97 GB | `httpfile` · đang tắt | ~10 GB NDJSON chưa nén khi ra raw | 0 | ⏸ | ❌ |
 
 ### 2.2 Bản dữ liệu chọn dùng và ngân sách raw

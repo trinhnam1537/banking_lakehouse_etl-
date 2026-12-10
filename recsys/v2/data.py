@@ -8,7 +8,7 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-from .config import BERKA, COREBANK, DOMAINS, MBD, Domain
+from .config import BERKA, COREBANK, DOMAINS, MBD, SANTANDER, Domain
 
 OWN_SUFFIX = ("lag1", "lag2", "lag3", "cnt", "since", "rate", "ever", "recent3")
 
@@ -23,6 +23,8 @@ class Dataset:
     segments: Dict[str, str] = field(default_factory=dict)    # tên phân khúc -> cột
     id_col: str = "client_id"
     month_col: str = "month"
+    weight_col: str = ""                            # train lấy mẫu không đều: cột trọng số bù (rỗng = đều)
+    meta: Dict = field(default_factory=dict)        # đi vào model card (vd bảng mã phân loại để phục vụ)
 
     @property
     def own_names(self) -> List[str]:
@@ -91,6 +93,15 @@ def load_corebank(use_cache: bool = True, table: str = "track_a_pretrain.uc2_nex
                                            use_cache=use_cache))
 
 
+def load_santander(use_cache: bool = True) -> Dataset:
+    from recsys import santander as S
+
+    df, cats = S.prepare(S.read(use_cache))
+    return Dataset(SANTANDER, df, list(S.FEATURES), {c: {f"own_{s}": f"{c}_{s}" for s in S.OWN} for c in SANTANDER.codes},
+                   categorical=[f"{c}_code" for c in S.CATS], weight_col="weight", meta={"category_maps": cats},
+                   segments={"phan khuc": "seg_segment", "hoat dong": "seg_active", "tuoi": "seg_age", "gioi tinh": "seg_sex"})
+
+
 def serving_frame(domain: str, region_categories=None, use_cache: bool = False, month: str = "") -> Dataset:
     """Tháng LIVE mới nhất để chấm điểm (corebank: gold corebank_client_month). Không cache mặc định: luôn mới.
     Giữ cả khách đã giữ mọi sản phẩm (không có gì để chào, nhưng vẫn cần dòng "vì sao không")."""
@@ -108,7 +119,17 @@ def serving_frame(domain: str, region_categories=None, use_cache: bool = False, 
 def load(domain: str, use_cache: bool = True) -> Dataset:
     if domain not in DOMAINS:
         raise ValueError(f"mien {domain!r} khong co; chon {sorted(DOMAINS)}")
-    return {"mbd": load_mbd, "berka": load_berka, "corebank": load_corebank}[domain](use_cache)
+    return {"mbd": load_mbd, "berka": load_berka, "corebank": load_corebank,
+            "santander": load_santander}[domain](use_cache)
+
+
+def popularity(ds: Dataset, d: pd.DataFrame) -> np.ndarray:
+    """Tỉ lệ mua trên khách đủ điều kiện theo sản phẩm, có trọng số nếu `d` là mẫu không đều."""
+    Y, E = matrices(ds, d)
+    if ds.weight_col:
+        w = d[ds.weight_col].to_numpy(float)[:, None]
+        return (Y * w).sum(0) / np.maximum((E * w).sum(0), 1)
+    return Y.sum(0) / np.maximum(E.sum(0), 1)
 
 
 def matrices(ds: Dataset, d: pd.DataFrame):

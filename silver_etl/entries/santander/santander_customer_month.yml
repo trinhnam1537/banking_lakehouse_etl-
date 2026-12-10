@@ -1,0 +1,85 @@
+# Silver Santander (docs/RECSYS-SANTANDER.md): anh chup khach x thang, 24 co san pham. Bo tinh -> overwrite_table.
+# Nguon xuat tu pandas: so co the mang duoi ".0", thieu ghi "NA" co dem khoang trang -> transform + null_values.
+# Co san pham giu nguyen ma nguon (ind_*_ult1) de khop skos:notation "santander:ind_*" cua ontology.
+
+name: santander_customer_month
+description: Santander - khach x thang, ho so va 24 san pham dang giu
+owner: namth
+enabled: true
+
+source:
+  dataset: santander/train
+
+target:
+  database: silver_santander
+  table: customer_month
+  ddl: silver_santander/customer_month.sql
+
+columns:
+  - {name: client_id, path: ncodpers, type: bigint, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', nullable: false, comment: "Ma khach (da an danh tai nguon)"}
+  - {name: report_month, path: fecha_dato, type: date, nullable: false, comment: "Ngay chup (28 hang thang)"}
+  - {name: employee_index, path: ind_empleado, transform: "trim({col})", null_values: ["NA"], comment: "Nhan vien ngan hang: A, B, F, N, P"}
+  - {name: residence_country, path: pais_residencia, transform: "trim({col})", null_values: ["NA"], comment: "Nuoc cu tru (ISO 2)"}
+  - {name: sex, path: sexo, transform: "trim({col})", null_values: ["NA"], comment: "H | V theo nguon (nguon khong dinh nghia; chi dung de do cong bang)"}
+  - {name: age, path: age, type: int, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tuoi; nguon co gia tri bat thuong (2..164), giu nguyen"}
+  - {name: customer_since, path: fecha_alta, type: date, null_values: ["NA"], comment: "Ngay tro thanh khach chinh"}
+  - {name: is_new_customer, path: ind_nuevo, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Khach moi (6 thang gan nhat)"}
+  - {name: seniority_raw, path: antiguedad, type: int, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], keep: false}
+  - {name: seniority_months, type: int, expr: "CASE WHEN seniority_raw >= 0 THEN seniority_raw END", comment: "Tham nien (thang); -999999 cua nguon -> NULL"}
+  - {name: primary_status, path: indrel, type: int, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "1 = khach chinh, 99 = roi khoi nhom chinh trong thang"}
+  - {name: last_primary_date, path: ult_fec_cli_1t, type: date, null_values: ["NA"], comment: "Ngay cuoi con la khach chinh"}
+  - {name: customer_type, path: indrel_1mes, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "1 chinh, 2 dong so huu, P tiem nang, 3 cuu chinh, 4 cuu dong so huu"}
+  - {name: relation_type, path: tiprel_1mes, transform: "trim({col})", null_values: ["NA"], comment: "A hoat dong, I khong hoat dong, P cuu khach, R tiem nang"}
+  - {name: is_resident, path: indresi, type: boolean, transform: "CASE upper(trim({col})) WHEN 'S' THEN '1' WHEN 'N' THEN '0' END", null_values: ["NA"], comment: "Nuoc cu tru = nuoc cua ngan hang"}
+  - {name: is_foreign, path: indext, type: boolean, transform: "CASE upper(trim({col})) WHEN 'S' THEN '1' WHEN 'N' THEN '0' END", null_values: ["NA"], comment: "Nuoc sinh khac nuoc cua ngan hang"}
+  - {name: is_employee_spouse, path: conyuemp, type: boolean, transform: "CASE upper(trim({col})) WHEN 'S' THEN '1' WHEN 'N' THEN '0' END", null_values: ["NA"], comment: "Vo / chong cua nhan vien (gan nhu luon thieu)"}
+  - {name: join_channel, path: canal_entrada, transform: "trim({col})", null_values: ["NA"], comment: "Kenh vao (ma an danh)"}
+  - {name: is_deceased, path: indfall, type: boolean, transform: "CASE upper(trim({col})) WHEN 'S' THEN '1' WHEN 'N' THEN '0' END", null_values: ["NA"], comment: "Da mat"}
+  - {name: province_code, path: cod_prov, type: int, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Ma tinh"}
+  - {name: province_name, path: nomprov, transform: "trim({col})", null_values: ["NA"], comment: "Ten tinh"}
+  - {name: is_active, path: ind_actividad_cliente, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Khach hoat dong trong thang"}
+  - {name: household_income, path: renta, type: double, transform: "trim({col})", null_values: ["NA"], comment: "Thu nhap ho gia dinh (EUR/nam); thieu nhieu"}
+  - {name: segment, path: segmento, transform: "trim({col})", null_values: ["NA"], comment: "01 - TOP | 02 - PARTICULARES | 03 - UNIVERSITARIO"}
+  - {name: ind_ahor_fin_ult1, path: ind_ahor_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan tiet kiem"}
+  - {name: ind_aval_fin_ult1, path: ind_aval_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Bao lanh"}
+  - {name: ind_cco_fin_ult1, path: ind_cco_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan vang lai"}
+  - {name: ind_cder_fin_ult1, path: ind_cder_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Phai sinh"}
+  - {name: ind_cno_fin_ult1, path: ind_cno_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan luong"}
+  - {name: ind_ctju_fin_ult1, path: ind_ctju_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan tre em"}
+  - {name: ind_ctma_fin_ult1, path: ind_ctma_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan Mas particular"}
+  - {name: ind_ctop_fin_ult1, path: ind_ctop_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan particular"}
+  - {name: ind_ctpp_fin_ult1, path: ind_ctpp_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan particular Plus"}
+  - {name: ind_deco_fin_ult1, path: ind_deco_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tien gui ngan han"}
+  - {name: ind_deme_fin_ult1, path: ind_deme_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tien gui trung han"}
+  - {name: ind_dela_fin_ult1, path: ind_dela_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tien gui dai han"}
+  - {name: ind_ecue_fin_ult1, path: ind_ecue_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan dien tu"}
+  - {name: ind_fond_fin_ult1, path: ind_fond_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Quy dau tu"}
+  - {name: ind_hip_fin_ult1, path: ind_hip_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Vay mua nha"}
+  - {name: ind_plan_fin_ult1, path: ind_plan_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Quy huu tri"}
+  - {name: ind_pres_fin_ult1, path: ind_pres_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Vay ca nhan"}
+  - {name: ind_reca_fin_ult1, path: ind_reca_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Nop thue"}
+  - {name: ind_tjcr_fin_ult1, path: ind_tjcr_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "The tin dung"}
+  - {name: ind_valo_fin_ult1, path: ind_valo_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Chung khoan"}
+  - {name: ind_viv_fin_ult1, path: ind_viv_fin_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tai khoan nha o"}
+  - {name: ind_nomina_ult1, path: ind_nomina_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Tra luong qua tai khoan"}
+  - {name: ind_nom_pens_ult1, path: ind_nom_pens_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Nhan luong huu"}
+  - {name: ind_recibo_ult1, path: ind_recibo_ult1, type: boolean, transform: 'regexp_replace(trim({col}), "[.]0+$", "")', null_values: ["NA"], comment: "Ghi no tu dong"}
+
+technical:
+  keys: [client_id, report_month]
+  partition_date: {source: column, column: report_month}
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [client_id, report_month, ind_cco_fin_ult1]
+  max_cast_error_ratio: 0.0
+  duplicate_keys: fail
+  # File day du ~13,6 trieu dong: chan nap nham file cat bot
+  min_rows: 13000000
+
+runtime:
+  size: M
+  timeout_minutes: 60
