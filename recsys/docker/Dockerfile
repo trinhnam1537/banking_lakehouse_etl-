@@ -9,7 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 MPLCONFIGDIR
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY recsys/requirements.txt /tmp/req.txt
-RUN pip install -r /tmp/req.txt && useradd -m -u 10001 recsys && chown recsys /app
+# torch (ban CPU): goi y du phong tu do thi tri thuc (recsys/v2/kge.py); thieu thi chi con do pho bien
+RUN pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r /tmp/req.txt && useradd -m -u 10001 recsys && chown recsys /app
 
 COPY --chown=recsys agent ./agent
 COPY --chown=recsys recsys ./recsys

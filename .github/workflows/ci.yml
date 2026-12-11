@@ -161,7 +161,7 @@ jobs:
         run: |
           docker build -f recsys/docker/Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" -t recsys:ci .
           docker run --rm --entrypoint python recsys:ci -c \
-            "import recsys.v2.pipeline, recsys.v2.cycle, recsys.v2.kge, agent.tools; from transforms.onto import tbox; assert tbox.offers()"
+            "import torch, recsys.v2.pipeline, recsys.v2.cycle, recsys.v2.kge, agent.tools; from transforms.onto import tbox; assert tbox.offers()"
 
       - name: Dang nhap AWS
         if: github.ref == 'refs/heads/main'
