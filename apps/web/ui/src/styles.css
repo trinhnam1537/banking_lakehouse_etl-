@@ -84,7 +84,7 @@ nav footer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color
 .stat dd { margin: 2px 0 0; font-size: 1.22rem; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .stat small { display: block; }
 .panel { padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
-.panel > * + * { margin-top: 12px; }
+.panel > * + *, .panel > h2 + * { margin-top: 12px; }
 .panel .stats { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 #noi-dung div:has(> .stats) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .stale { opacity: .55; }
@@ -129,12 +129,12 @@ td button { min-height: 32px; padding: 0 12px; white-space: nowrap; }
 .met { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .88rem; color: var(--good); }
 .pitch { padding: 10px 12px; background: var(--brand-soft); border-radius: 8px; }
 .pitch b { display: block; font-size: .86rem; }
-.why { display: grid; gap: 12px; margin: 0; }
+.why { display: grid; gap: 12px; margin-bottom: 0; }
 .why dt { font-weight: 600; }
 .why dd { margin: 0; color: var(--ink-2); }
 .owned { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .owned b { margin-right: 4px; }
-.checks { margin: 0; }
+.checks { margin-bottom: 0; }
 .checks div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .checks dd { margin: 0; font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
@@ -143,6 +143,7 @@ td button { min-height: 32px; padding: 0 12px; white-space: nowrap; }
 
 /* ---- biểu đồ ---- */
 .chart { margin: 0; }
+.filters + .chart { margin-top: 18px; }
 .chart figcaption { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 8px; }
 .chart figcaption .link { margin-left: auto; font-size: .85rem; font-weight: 400; }
 .legend { display: flex; gap: 14px; font-size: .86rem; color: var(--ink-2); }

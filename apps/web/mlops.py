@@ -74,7 +74,7 @@ class MLOps:
         return t.strip() if t else None
 
     # ---------------------------------------------------------------- đọc
-    def runs(self, limit: int = 20) -> List[Dict[str, Any]]:
+    def runs(self, limit: int = 100) -> List[Dict[str, Any]]:
         keys = self._keys(RUNS, "run.json")[:limit]
         with ThreadPoolExecutor(8) as ex:
             docs = list(ex.map(lambda o: self._json(o["Key"]), keys))
@@ -102,14 +102,21 @@ class MLOps:
         return {**self._brief(d), "report": self._text(f"{RUNS}/{run_id}/retrain.md"),
                 "ready": d.get("status") == PENDING and self.champion() == d.get("champion")}
 
-    def versions(self) -> List[Dict[str, Any]]:
+    @staticmethod
+    def _served(runs: List[Dict[str, Any]]) -> set:
+        """Phiên bản đã từng phục vụ khách. Ứng viên chưa được duyệt không nằm ở đây: quay về bản cũ không phải đường tắt qua bước duyệt."""
+        out = {r["champion"] for r in runs} | {r["version"] for r in runs} | {(r["scored"] or {}).get("version") for r in runs}
+        return (out | {r["candidate"] for r in runs if r["status"] == "da_duyet"}) - {None}
+
+    def versions(self, runs: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
         now, keys = self.champion(), self._keys(REGISTRY, "model_card.json")[:20]
+        served = self._served(self.runs(100) if runs is None else runs)
         out = []
         for o in keys:
             v = o["Key"].split("/")[-2]
             c = self.svc.cache.get(("card", v), 86400, lambda k=o["Key"]: self._json(k)) or {}
             t = (c.get("metrics") or {}).get("test_ranking") or {}
-            out.append({"version": v, "serving": v == now, "trained_at": str(c.get("trained_at") or "")[:10], "rows": c.get("n_train_rows"),
+            out.append({"version": v, "serving": v == now, "can_return": v != now and v in served, "trained_at": str(c.get("trained_at") or "")[:10], "rows": c.get("n_train_rows"),
                         "hit1": t.get("hit@1"), "map3": t.get("map@3")})
         return sorted(out, key=lambda x: x["version"], reverse=True)
 
@@ -120,11 +127,12 @@ class MLOps:
 
     def overview(self) -> Dict[str, Any]:
         self._target()                      # chưa cấu hình thì báo ngay, không chờ lỗi AWS
-        with ThreadPoolExecutor(3) as ex:
-            r, v, x = ex.submit(self.runs), ex.submit(self.versions), ex.submit(self.executions)
-            runs, versions, execs = r.result(), v.result(), x.result()
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(self.executions)
+            runs = self.runs(100)
+            versions, execs = self.versions(runs), x.result()
         champ = next((i["version"] for i in versions if i["serving"]), None)
-        return {"champion": champ, "runs": runs, "versions": versions, "executions": execs,
+        return {"champion": champ, "runs": runs[:20], "versions": versions, "executions": execs,
                 "busy": next((e for e in execs if e["status"] == "RUNNING"), None),
                 "pending": [i for i in runs if i["status"] == PENDING and i["champion"] == champ]}
 
@@ -158,6 +166,8 @@ class MLOps:
                 raise LookupError("Không có phiên bản này.")
             if v["serving"]:
                 raise Refused("Phiên bản này đang được dùng.")
+            if not v["can_return"]:
+                raise Refused("Phiên bản này chưa từng được duyệt. Chỉ quay về được bản đã từng phục vụ.")
             was = self.champion()
             out = self._start("rollback", {"version": version, "by": user.name})
         A.audit(user, "mlops_rollback", version=version, replaces=was, execution=out["name"])

@@ -38,7 +38,7 @@ export type Run = {
   checks: { key: string; label: string; ok: boolean }[]; map3: { diff: number; low: number; high: number } | null;
   report?: string | null; ready?: boolean;
 };
-export type Version = { version: string; serving: boolean; trained_at: string; rows?: number; hit1?: number; map3?: number };
+export type Version = { version: string; serving: boolean; can_return: boolean; trained_at: string; rows?: number; hit1?: number; map3?: number };
 export type Execution = { name: string; status: string; started: string; stopped: string | null };
 export type Overview = { champion: string | null; runs: Run[]; versions: Version[]; executions: Execution[]; busy: Execution | null; pending: Run[] };
 export type Online = {

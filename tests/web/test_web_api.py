@@ -228,7 +228,7 @@ def test_tro_ly_phat_dan_va_tru_han_muc(env):
     ev = _events(c.post("/api/assistant", headers=H, json={"question": "Khách 3?"}))
     assert [e["type"] for e in ev] == ["tool", "text", "done"] and ev[0]["label"] == "Đọc gợi ý và lý do"
     assert ev[-1]["grounded"] and ev[-1]["sources"] == [{"id": UID, "text": "Gợi ý: Thẻ vàng", "tool": "x", "source": "s"}]
-    assert "usage" not in ev[-1] and c.get("/api/me").json()["ai_left"] == 29
+    assert not {"usage", "tools", "model"} & set(ev[-1]) and c.get("/api/me").json()["ai_left"] == 29
     c.app.state.ai.quota.limit = 1
     assert c.post("/api/assistant", headers=H, json={"question": "Khách 3?"}).status_code == 429
 
@@ -250,7 +250,8 @@ class FakeML(M.MLOps):
         self.doc = {"run_id": "weekly-1", "status": status, "champion": "v1", "candidate": "v2", "checks": {"map3_tot_hon": True},
                     "map3": [0.01, 0.002, 0.02]}
         self.files = {f"{M.RUNS}/weekly-1/run.json": json.dumps(self.doc), f"{M.RUNS}/weekly-1/retrain.md": "# Báo cáo",
-                      f"{M.REGISTRY}/CHAMPION": champion + "\n", f"{M.REGISTRY}/v1/model_card.json": "{}", f"{M.REGISTRY}/v2/model_card.json": "{}"}
+                      f"{M.REGISTRY}/CHAMPION": champion + "\n", f"{M.REGISTRY}/v1/model_card.json": "{}", f"{M.REGISTRY}/v2/model_card.json": "{}",
+                      f"{M.REGISTRY}/v0/model_card.json": "{}", f"{M.RUNS}/weekly-0/run.json": json.dumps({"run_id": "weekly-0", "status": "da_cham", "scored": {"version": "v0"}})}
         self.started, self.running = [], running
 
     def _target(self):
@@ -300,8 +301,11 @@ def test_quay_ve_ban_cu(env):
     ml, c = ml_client(env)
     assert c.post("/api/mlops/versions/v1/rollback", headers=H).status_code == 409        # đang dùng
     assert c.post("/api/mlops/versions/v7/rollback", headers=H).status_code == 404
-    assert c.post("/api/mlops/versions/v2/rollback", headers=H).status_code == 202
-    assert json.loads(ml.started[0]["input"]) == {"action": "rollback", "version": "v2", "by": "a@x.vn"}
+    r = c.post("/api/mlops/versions/v2/rollback", headers=H)                               # ứng viên chưa duyệt: không có đường tắt
+    assert r.status_code == 409 and "chưa từng được duyệt" in r.json()["detail"] and ml.started == []
+    assert {v["version"]: v["can_return"] for v in c.get("/api/mlops").json()["versions"]} == {"v0": True, "v1": False, "v2": False}
+    assert c.post("/api/mlops/versions/v0/rollback", headers=H).status_code == 202
+    assert json.loads(ml.started[0]["input"]) == {"action": "rollback", "version": "v0", "by": "a@x.vn"}
 
 
 def test_cong_noi_bo_khong_dang_nhap_chi_duoc_xem(env):

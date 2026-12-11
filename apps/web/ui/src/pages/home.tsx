@@ -19,7 +19,7 @@ export function HomePage() {
     <Page title="Trang chủ">
       <section className="hero"><h2>Bạn đang tư vấn cho khách nào?</h2><CustomerSearch autoFocus />
         {recent.length > 0 && <p>Vừa xem: {recent.map((c) => <Link key={c.id} to={`/khach/${c.id}/goi-y`}>{c.name}</Link>)}</p>}</section>
-      <Load q={h} lines={2}>{(d) => <dl className="stats">
+      <Load q={h} lines={2}>{(d) => !d.month ? null : <dl className="stats">
         <Stat label="Gợi ý của tháng" value={day(d.month)} /><Stat label="Khách đã chấm" value={int(d.clients)} />
         <Stat label="Gợi ý đã tạo" value={int(d.recommendations)} /><Stat label="Cập nhật ngày" value={day(d.published)} /></dl>}</Load>
       <section className="jobs">{JOBS.map(([to, t, s]) => <Link key={to} to={to}><b>{t}</b><span>{s}</span></Link>)}

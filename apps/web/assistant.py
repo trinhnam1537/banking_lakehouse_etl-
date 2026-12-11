@@ -7,6 +7,7 @@ import json
 import os
 import re
 import threading
+import time
 from typing import Any, AsyncIterator, Callable, Dict, List
 
 from agent.grounding import CITE
@@ -15,6 +16,7 @@ from apps.portal import auth as A
 from recsys.v2.online import in_holdout
 
 HEARTBEAT_S = 10                       # CloudFront cắt kết nối sau 60 giây im lặng
+MODEL_SILENCE_S = 60
 MAX_PARALLEL = 4
 TOOL_VI = {"describe": "Tra định nghĩa trong ontology", "find_entity": "Tìm trên đồ thị", "customer_360": "Đọc hồ sơ khách trên đồ thị",
            "neighborhood": "Xem các quan hệ liền kề", "count_holders": "Đếm khách giữ sản phẩm", "query": "Truy vấn bảng dữ liệu",
@@ -88,12 +90,15 @@ def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], No
 
     provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
     client, model = L.make_client(provider)
+    if hasattr(client, "with_options"):             # im lặng quá lâu thì gọi lại, không để người dùng chờ vài phút
+        client = client.with_options(timeout=MODEL_SILENCE_S, max_retries=3)
 
     def on_event(ev: Dict[str, Any]) -> None:
         emit({**ev, "label": TOOL_VI.get(ev["name"], ev["name"])} if ev["type"] == "tool" else ev)
     ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event)
     ids: List[str] = list(dict.fromkeys(m.group(2) for m in CITE.finditer(ans.text)))
     return {"type": "done", "text": ans.text, "grounded": ans.grounded, "turns": ans.turns, "model": model, "usage": ans.usage,
+            "tools": [[r.get("tool"), r.get("ms")] for r in ans.tool_log],
             "sources": [{"id": i, **tools.sources.get(i, {"text": "Bản ghi trong kho dữ liệu", "tool": "", "source": ""})} for i in ids]}
 
 
@@ -116,9 +121,11 @@ class Assistant:
             loop.call_soon_threadsafe(q.put_nowait, ev)
 
         def work() -> None:
+            t0 = time.monotonic()
             try:
                 out = answer(question, self.tools(user), emit)
-                A.audit(user, "assistant", grounded=out["grounded"], turns=out["turns"], model=out.pop("model"), usage=out.pop("usage"), app="web")
+                A.audit(user, "assistant", grounded=out["grounded"], turns=out["turns"], model=out.pop("model"), usage=out.pop("usage"),
+                        tools=out.pop("tools"), seconds=round(time.monotonic() - t0, 1), app="web")
                 emit(out)
             except Cancelled:
                 print("[assistant] nguoi dung dong trang", flush=True)

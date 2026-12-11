@@ -54,7 +54,7 @@ export function Chart({ title, note, rows, x, series, kind, height = 210, fmt, a
     return rows.map((r, i) => {
       const v = r[k];
       if (typeof v !== "number") { pen = false; return ""; }
-      const c = `${pen ? "L" : "M"}${px(i).toFixed(1)} ${py(v).toFixed(1)}`;
+      const c = `${pen ? "L" : "M"}${px(i).toFixed(1)} ${py(v).toFixed(1)}${pen ? "" : "h0"}`;      // h0: ngày đứng lẻ vẫn hiện thành một chấm
       pen = true;
       return c;
     }).join("");

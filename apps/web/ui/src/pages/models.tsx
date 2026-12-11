@@ -53,7 +53,7 @@ function RunDetail({ id, onAsk, busy }: { id: string; onAsk: (a: Ask) => void; b
             ? <div className="actions"><button type="button" className="primary" disabled={busy} onClick={() => approve(r)}>Duyệt mô hình này</button>
               {busy && <span className="said">Đang có vòng khác chạy.</span>}</div>
             : <Notice title="Đang chờ người duyệt">Chỉ nhóm data-platform đã đăng nhập mới duyệt được.</Notice>)}
-        {r.report ? <><h3>Báo cáo so sánh</h3><Md text={r.report.replace(/^# .*\n+/, "")} /></>
+        {r.report ? <><h3>Báo cáo so sánh</h3><Md text={r.report.replace(/^\s*# .*\s+/, "")} /></>
           : !r.candidate && <p className="note">Vòng này không huấn luyện nên không có báo cáo.</p>}
       </>}</Load>
     </section>
@@ -81,7 +81,7 @@ function OnlineResult() {
 function Everything({ o, busy, onAsk }: { o: Overview; busy: boolean; onAsk: (a: Ask) => void }) {
   const me = useMe();
   const back = (version: string) => onAsk({
-    title: "Đưa phiên bản này vào dùng?", action: "Đổi phiên bản", path: `/api/mlops/versions/${encodeURIComponent(version)}/rollback`,
+    title: "Quay về bản cũ?", action: "Quay về bản này", path: `/api/mlops/versions/${encodeURIComponent(version)}/rollback`,
     body: <p><b>{version}</b> sẽ thay <b>{o.champion}</b> mà không qua so sánh mới. Dùng khi bản đang chạy có vấn đề. Hệ thống chấm lại toàn bộ khách. Tên bạn được ghi vào nhật ký.</p>,
   });
   return (
@@ -98,7 +98,7 @@ function Everything({ o, busy, onAsk }: { o: Overview; busy: boolean; onAsk: (a:
         <div className="scroll"><table>
           <thead><tr><th>Phiên bản</th><th>Huấn luyện</th><th className="num">Dòng huấn luyện</th><th className="num">Đúng ở hạng 1</th><th className="num">MAP@3</th><th>Trạng thái</th></tr></thead>
           <tbody>{o.versions.map((v) => <tr key={v.version}><td>{v.version}</td><td>{day(v.trained_at)}</td><td className="num">{int(v.rows)}</td><td className="num">{pct(v.hit1)}</td><td className="num">{dec(v.map3, 3)}</td>
-            <td>{v.serving ? <Tag tone="good">Đang dùng</Tag> : me.can_approve ? <button type="button" disabled={busy} onClick={() => back(v.version)}>Đưa vào dùng</button> : "–"}</td></tr>)}</tbody>
+            <td>{v.serving ? <Tag tone="good">Đang dùng</Tag> : v.can_return && me.can_approve ? <button type="button" disabled={busy} onClick={() => back(v.version)}>Quay về bản này</button> : v.can_return ? "Đã từng dùng" : "Chưa duyệt"}</td></tr>)}</tbody>
         </table></div>
         <p className="note">Mỗi lần huấn luyện đo trên một tập kiểm tra riêng nên không so trực tiếp các dòng với nhau. So sánh đúng nằm trong báo cáo của từng vòng. Các tháng gần đây do hệ thống mô phỏng sinh ra.</p>
       </section>

@@ -55,7 +55,7 @@ function RecoTab({ cid }: { cid: string }) {
       return (
         <div className="split">
           <div>
-            <p className="note">Gợi ý tháng {day(v.scored_month.slice(0, 7))}. Mô hình đề xuất, bạn quyết định có chào hay không.</p>
+            {v.items.length > 0 && <p className="note">Gợi ý tháng {day(v.scored_month.slice(0, 7))}, theo thứ tự hệ gợi ý xếp. Bạn quyết định có chào hay không.</p>}
             {v.items.slice(0, 3).map((o) => <OfferCard key={o.product} cid={cid} offer={o} reco={v} />)}
             {!v.items.length && (v.fallback ? <OfferCard cid={cid} offer={v.fallback} reco={v} soft /> : <Notice title="Tháng này không có gợi ý cho khách" />)}
           </div>
