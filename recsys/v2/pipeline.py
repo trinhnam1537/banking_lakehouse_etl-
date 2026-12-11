@@ -133,8 +133,8 @@ def score(run_id: str, log=print) -> None:
         s3.upload_file(str(REPORTS / "corebank" / f), bucket, f"{RUNS}/{run_id}/{f}")
     _write(f"{RUNS}/state.json", {**load_state(), "scored_month": month, "serving_version": champ})
     status = (_read(f"{RUNS}/{run_id}/run.json") or {}).get("status")
-    save_run(run_id, status="da_cham" if status in (None, "du_lieu_dat") else status, scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique()),
-                                                                                             "fallback": sources})
+    save_run(run_id, status="da_cham" if status in (None, "du_lieu_dat") else status,
+             scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique()), "fallback": sources})
     log(f"  phuc vu dung champion {champ}, thang {month}")
 
 
