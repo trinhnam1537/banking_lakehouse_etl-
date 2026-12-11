@@ -12,6 +12,8 @@ REGISTRY = {
     "gold.berka_uc2": "transforms.gold.berka_uc2",
     # Cung logic tren silver_corebank (Berka doi +24 nam + simulator): goi y cho thang LIVE
     "gold.corebank_uc2": "transforms.gold.corebank_uc2",
+    # Ten da che + so tai khoan de nhan vien nhan ra khach tren portal
+    "gold.corebank_customer_card": "transforms.gold.corebank_customer_card",
     # Baseline the cho rule realtime ClickHouse (repo ha tang modules/kafka/realtime)
     "gold.card_baseline": "transforms.gold.card_baseline",
     # Precision/recall rule gian lan the: backtest tren silver + nhan chargeback (den tre 20 ngay)
