@@ -215,7 +215,7 @@ class Service:
         if left:
             print(f"[feedback] {left[0]['error']}", flush=True)
             raise ConnectionError("Chưa gửi được phản hồi.")
-        if event in self.cooldown():
+        if self.cooldown().get(event):
             self.recent[(cid, product)] = {"event_type": event, "date": dt.date.today().isoformat()}
         return {"ok": True}
 

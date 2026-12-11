@@ -27,6 +27,9 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inlin
 Cid = Annotated[str, Path(pattern=r"^\d{1,9}$")]
 User = Annotated[A.User, Depends(LG.current_user)]
 Approver = Annotated[A.User, Depends(LG.approver)]
+N = Annotated[int, Query(ge=10, le=5000)]
+Cost = Annotated[float, Query(ge=0, le=10000)]
+CONTACT_COST = 60.0                     # giả định, khớp recsys.v2.config.COREBANK.contact_cost (có test)
 
 
 class FeedbackIn(BaseModel):
@@ -117,15 +120,13 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             raise HTTPException(404, "Không có sản phẩm này trong danh mục chào.")
         return svc.campaign(product, n, cost)
 
-    N, Cost = Annotated[int, Query(ge=10, le=5000)], Annotated[float, Query(ge=0, le=10000)]
-
     @app.get("/api/campaign/{product}")
-    def campaign(user: User, product: str, n: N = 200, cost: Cost = 50.0):
+    def campaign(user: User, product: str, n: N = 200, cost: Cost = CONTACT_COST):
         c = _campaign(product, n, cost)
         return {**c, "rows": c["rows"][:200], "selected": len(c["rows"])}         # màn hình chỉ cần phần đầu, đủ danh sách ở CSV
 
     @app.get("/api/campaign/{product}/csv")
-    def campaign_csv(user: User, product: str, n: N = 200, cost: Cost = 50.0):
+    def campaign_csv(user: User, product: str, n: N = 200, cost: Cost = CONTACT_COST):
         c = _campaign(product, n, cost)
         A.audit(user, "campaign_export", product=product, rows=len(c["rows"]), app="web")
         buf = io.StringIO()

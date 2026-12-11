@@ -95,6 +95,7 @@ class MLOps:
     def run(self, run_id: str) -> Optional[Dict[str, Any]]:
         if not NAME.match(run_id):
             return None
+        self._target()
         d = self._json(f"{RUNS}/{run_id}/run.json")
         if d is None:
             return None
@@ -118,6 +119,7 @@ class MLOps:
                  "stopped": e["stopDate"].isoformat() if e.get("stopDate") else None} for e in ex]
 
     def overview(self) -> Dict[str, Any]:
+        self._target()                      # chưa cấu hình thì báo ngay, không chờ lỗi AWS
         with ThreadPoolExecutor(3) as ex:
             r, v, x = ex.submit(self.runs), ex.submit(self.versions), ex.submit(self.executions)
             runs, versions, execs = r.result(), v.result(), x.result()
@@ -149,6 +151,7 @@ class MLOps:
         return out
 
     def rollback(self, user: A.User, version: str) -> Dict[str, Any]:
+        self._target()
         with self.lock:
             v = next((x for x in self.versions() if x["version"] == version), None)
             if v is None:

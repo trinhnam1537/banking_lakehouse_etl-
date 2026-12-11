@@ -291,3 +291,29 @@ def test_gia_theo_model():
 
     assert R.price_for("global.anthropic.claude-opus-4-6-v1")["input_tokens"] == 5.0
     assert R.price_for("claude-opus-5-5")["output_tokens"] == 20.0
+
+
+def test_vong_lap_phat_tien_trinh_va_bo_nhap_khi_trich_sai(cat):
+    """on_event: báo tool, phát chữ nháp, "reset" khi bị chặn trích dẫn; câu trả lời cuối giống hệt đường không phát."""
+    class Stream:
+        def __init__(self, msg):
+            self.msg, self.text_stream = msg, [b.text for b in msg.content if b.type == "text"]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get_final_message(self):
+            return self.msg
+
+    def run(on_event=None):
+        be = FakeBackend()
+        c = FakeClient([_tool("customer_360", {"uid": U1, "as_of": None}, 1), _text(f"Sai [uid:{'9' * 32}]"), _text(f"Khách 2 [uid:{U1}]")])
+        c.stream = lambda **kw: Stream(c.create(**kw))
+        return L.ask("Khách 2 giữ gì?", TL.Tools(be, cat), c, L.MODEL, provider="bedrock", on_event=on_event)
+    ev = []
+    a, b = run(ev.append), run()
+    assert [e["type"] for e in ev] == ["reset", "tool", "text", "reset", "text"]
+    assert (a.text, a.grounded, a.retried, a.turns) == (b.text, b.grounded, b.retried, b.turns) and a.grounded and a.retried
