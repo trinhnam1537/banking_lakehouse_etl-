@@ -234,14 +234,18 @@ def collect_spark(spark, db: str, runs: List[Dict[str, Any]], log=print) -> int:
 def collect_cost(spark, db: str, df) -> int:
     from pyspark.sql import functions as F
 
-    comp = F.udf(component, "string")
+    # Phân loại ở driver rồi join: UDF gọi component() lỗi trên Glue, vì etl.zip chỉ nằm trên sys.path của driver
+    svc, use = F.coalesce("line_item_product_code", F.lit("")), F.coalesce("line_item_usage_type", F.lit(""))
+    pairs = df.select(svc.alias("service"), use.alias("usage_type")).distinct().collect()
+    comp = spark.createDataFrame([(r.service, r.usage_type, component(r.service, r.usage_type)) for r in pairs],
+                                 "service string, usage_type string, component string")
     out = (df.select(F.to_date("line_item_usage_start_date").alias("usage_date"),
-                     comp("line_item_product_code", "line_item_usage_type", "line_item_line_item_type").alias("component"),
-                     F.col("line_item_product_code").alias("service"), F.col("line_item_usage_type").alias("usage_type"),
+                     svc.alias("service"), use.alias("usage_type"),
                      F.coalesce("line_item_resource_id", F.lit("")).alias("resource_id"),
                      F.col("line_item_line_item_type").alias("item_type"),
                      F.col("line_item_usage_amount").cast("double").alias("usage_amount"),
                      F.col("line_item_unblended_cost").cast("double").alias("cost_usd"))
+           .join(F.broadcast(comp), ["service", "usage_type"])
            .groupBy("usage_date", "component", "service", "usage_type", "resource_id", "item_type")
            .agg(F.sum("usage_amount").alias("usage_amount"), F.sum("cost_usd").alias("cost_usd")))
     fq = f"{CATALOG}.{ident(db)}.cost_daily"

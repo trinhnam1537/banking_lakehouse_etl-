@@ -126,7 +126,15 @@ def test_ghi_iceberg_chay_lai_khong_trung(spark, monkeypatch):
     df = spark.createDataFrame([tuple(cols.values())] * 2, ", ".join(
         f"{k} {'double' if 'amount' in k or 'cost' in k else 'string'}" for k in cols))
     df = df.withColumn("line_item_usage_start_date", F.to_timestamp("line_item_usage_start_date"))
+    tax = (df.limit(1).withColumn("line_item_usage_type", F.lit(None).cast("string"))      # dòng thuế: không có usage_type
+           .withColumn("line_item_line_item_type", F.lit("Tax")).withColumn("line_item_unblended_cost", F.lit(0.1)))
+
+    def no_udf(*a, **k):
+        raise AssertionError("worker Glue khong import duoc module transforms: khong dung UDF")
+
+    monkeypatch.setattr(F, "udf", no_udf)
     for _ in range(2):
-        assert C.collect_cost(spark, "ops_t", df) == 1
-    c, = spark.table("glue_catalog.ops_t.cost_daily").collect()
+        assert C.collect_cost(spark, "ops_t", df.unionByName(tax)) == 2
+    assert spark.table("glue_catalog.ops_t.cost_daily").where("item_type = 'Tax'").first().cost_usd == pytest.approx(0.1)
+    c, = spark.table("glue_catalog.ops_t.cost_daily").where("item_type = 'Usage'").collect()
     assert (str(c.usage_date), c.component, c.resource_id) == ("2026-12-01", "Job Glue", "") and c.cost_usd == pytest.approx(0.88)
