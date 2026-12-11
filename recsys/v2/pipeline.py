@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import time
 from typing import Dict, Optional
@@ -50,9 +51,28 @@ def load_state() -> Dict:
     return _read(f"{RUNS}/state.json") or {"last_label_end": "2023-09-01", "scored_month": ""}
 
 
+def summary(d: Dict) -> str:
+    """Nội dung email tổng kết (không dấu: tiêu đề SNS chỉ nhận ASCII, giữ một kiểu cho cả thư)."""
+    L = [f"Vong {d['run_id']}: {d.get('status', '')}"]
+    if d.get("scored"):
+        x = d["scored"]
+        L.append(f"Dang phuc vu {x['version']}, thang {x['month']}, {x['clients']:,} khach co goi y.")
+    if d.get("candidate"):
+        m = d["map3"]
+        failed = [k for k, ok in d["checks"].items() if not ok]
+        L.append(f"Ung vien {d['candidate']} so voi champion {d['champion']}: MAP@3 {m[0]:+.4f} [{m[1]:+.4f}; {m[2]:+.4f}].")
+        L.append(f"Khong dat: {', '.join(failed)}. Giu champion." if failed else
+                 f"DAT, cho duyet. Xem bao cao roi duyet:\n  .\\scripts\\mlops.ps1 report {d['run_id']}\n"
+                 f"  .\\scripts\\mlops.ps1 approve {d['run_id']}")
+    elif d.get("status") == "da_cham":
+        L.append("Khong co thang nhan moi: khong train.")
+    return "\n".join(L)
+
+
 def save_run(run_id: str, **kw) -> Dict:
     key = f"{RUNS}/{run_id}/run.json"
-    doc = {**(_read(key) or {"run_id": run_id}), **kw}
+    doc = {**(_read(key) or {"run_id": run_id, "release": os.environ.get("FINGRAPH_RELEASE", "may ca nhan")}), **kw}
+    doc["summary"] = summary(doc)
     _write(key, doc)
     return doc
 
@@ -105,7 +125,8 @@ def score(run_id: str, log=print) -> None:
     if champ not in item.get("doc", "") or not str(item.get("scored_month", "")).startswith(month):
         raise SystemExit(f"bang phuc vu khong khop champion {champ} / thang {month}")
     _write(f"{RUNS}/state.json", {**load_state(), "scored_month": month, "serving_version": champ})
-    save_run(run_id, scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique())})
+    status = (_read(f"{RUNS}/{run_id}/run.json") or {}).get("status")
+    save_run(run_id, status="da_cham" if status in (None, "du_lieu_dat") else status, scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique())})
     log(f"  phuc vu dung champion {champ}, thang {month}")
 
 
@@ -134,7 +155,7 @@ def _who() -> str:
     return session(RF.OPS_PROFILE).client("sts").get_caller_identity()["Arn"]
 
 
-def approve(run_id: str, log=print) -> None:
+def approve(run_id: str, by: str = "", log=print) -> None:
     run = _read(f"{RUNS}/{run_id}/run.json") or {}
     if run.get("status") != PENDING:
         raise SystemExit(f"lan chay {run_id} khong cho duyet (trang thai {run.get('status')})")
@@ -143,14 +164,13 @@ def approve(run_id: str, log=print) -> None:
     if now != run["champion"]:
         raise SystemExit(f"champion da doi ({run['champion']} -> {now}) sau khi so sanh: chay lai train")
     _set_champion(run["candidate"], log)
-    save_run(run_id, status="da_duyet", approved_by=_who(), approved_at=dt.datetime.now().isoformat(timespec="seconds"))
+    save_run(run_id, status="da_duyet", approved_by=by or _who(), approved_at=dt.datetime.now().isoformat(timespec="seconds"))
     score(run_id, log)
 
 
-def rollback(version: str, log=print) -> None:
+def rollback(run_id: str, version: str, by: str = "", log=print) -> None:
     _set_champion(version, log)
-    run_id = new_run_id("rollback")
-    save_run(run_id, status="lui_phien_ban", version=version, by=_who())
+    save_run(run_id, status="lui_phien_ban", version=version, by=by or _who())
     score(run_id, log)
 
 
@@ -169,8 +189,6 @@ def weekly(run_id: str, advance: bool, log=print) -> None:
     score(run_id, log)            # phục vụ trước: train lỗi không làm khách mất gợi ý mới
     if c["need_train"]:
         train(run_id, log=log)
-    else:
-        save_run(run_id, status="khong_co_nhan_moi")
 
 
 def new_run_id(kind: str = "weekly") -> str:
@@ -183,6 +201,7 @@ def main(argv=None) -> int:
     ap.add_argument("cmd", choices=["weekly", "ingest", "check", "score", "train", "approve", "rollback"])
     ap.add_argument("--run-id", default="")
     ap.add_argument("--version", default="")
+    ap.add_argument("--by", default="", help="nguoi duyet (container chay bang role cua task nen phai noi ro)")
     ap.add_argument("--advance", action="store_true", help="tua simulator toi ngay 1 thang nghiep vu ke tiep")
     ap.add_argument("--no-glue", action="store_true", help="train tren bang pre-train live da co")
     a = ap.parse_args(argv)
@@ -197,9 +216,9 @@ def main(argv=None) -> int:
     elif a.cmd == "train":
         train(run_id, glue=not a.no_glue)
     elif a.cmd == "approve":
-        approve(run_id)
+        approve(run_id, a.by)
     elif a.cmd == "rollback":
-        rollback(a.version)
+        rollback(run_id, a.version, a.by)
     else:
         {"check": check, "score": score}[a.cmd](run_id)
     return 0

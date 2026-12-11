@@ -54,7 +54,8 @@ def s3(monkeypatch, tmp_path):
     reg = f"{P.RF.REGISTRY_S3}/corebank"
     fake = FakeS3({f"{reg}/CHAMPION": b"old", f"{reg}/new/model.lgb.txt": b"x", f"{reg}/new/model_card.json": b"{}",
                    f"{P.RUNS}/r1/run.json": json.dumps({"run_id": "r1", "status": P.PENDING, "champion": "old",
-                                                        "candidate": "new"}).encode()})
+                                                        "candidate": "new", "map3": [0.01, 0.002, 0.018],
+                                                        "checks": {"map3_tot_hon": True}}).encode()})
     (tmp_path / "corebank").mkdir()
 
     def pull(**_):
@@ -85,5 +86,14 @@ def test_khong_duyet_khi_champion_da_doi(s3):
 
 def test_lui_ve_ban_thieu_file_thi_giu_nguyen(s3):
     with pytest.raises(KeyError):
-        P.rollback("khong-co")
+        P.rollback("r2", "khong-co")
     assert s3.files[s3.champion] == b"old"
+
+
+def test_email_noi_ro_ket_qua():
+    d = {"run_id": "r1", "status": P.PENDING, "champion": "old", "candidate": "new", "map3": [0.01, 0.002, 0.018],
+         "checks": {"map3_tot_hon": True, "hieu_chinh": True}}
+    assert "approve r1" in P.summary(d)
+    d["checks"]["hieu_chinh"] = False
+    assert "approve" not in P.summary(d) and "hieu_chinh" in P.summary(d)
+    assert "khong train" in P.summary({"run_id": "r2", "status": "da_cham"})
