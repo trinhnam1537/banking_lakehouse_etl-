@@ -1,0 +1,7 @@
+# App nhân viên (FastAPI). Chung image với portal Streamlit: pandas, boto3, anthropic lấy từ apps/portal/requirements.txt
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+authlib>=1.6,<2
+httpx2>=2
+itsdangerous>=2.1
+numpy>=1.26

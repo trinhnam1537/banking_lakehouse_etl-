@@ -1,0 +1,275 @@
+"""Dữ liệu cho app nhân viên: gọi lại apps.portal (data, reco) dưới role persona, có cache trong bộ nhớ dùng chung mọi người."""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import threading
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from apps.portal import auth as A
+from apps.portal import data as D
+from apps.portal import reco as RC
+
+
+class TTL:
+    """Cache theo khoá; hai người cùng mở một trang thì chỉ một người chờ truy vấn. Lỗi không được nhớ."""
+
+    def __init__(self, max_items: int = 2000):
+        self.max, self.items, self.locks, self.guard = max_items, {}, {}, threading.Lock()
+
+    def get(self, key: Tuple, ttl: float, fn: Callable[[], Any]) -> Any:
+        hit = self.items.get(key)
+        if hit and hit[0] > time.monotonic():
+            return hit[1]
+        with self.guard:
+            lock = self.locks.setdefault(key, threading.Lock())
+        with lock:
+            hit = self.items.get(key)
+            if hit and hit[0] > time.monotonic():
+                return hit[1]
+            val = fn()
+            with self.guard:
+                if len(self.items) >= self.max:
+                    now = time.monotonic()
+                    self.items = {k: v for k, v in self.items.items() if v[0] > now} if any(
+                        v[0] <= now for v in self.items.values()) else {}
+                    self.locks = {k: v for k, v in self.locks.items() if k in self.items or k == key}
+                self.items[key] = (time.monotonic() + ttl, val)
+            return val
+
+
+def fold(s: Any) -> str:
+    """Bỏ dấu + chữ thường để tìm 'đenisa' ra 'Denisa'."""
+    t = unicodedata.normalize("NFD", str(s or "").lower().replace("đ", "d"))
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def flag(v: Any) -> bool:
+    return str(v).lower() in ("true", "1")
+
+
+def fnum(v: Any) -> Optional[float]:
+    try:
+        return None if v in (None, "") else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+class Service:
+    """Một bản cho cả tiến trình. Persona nghiệp vụ duy nhất là analyst; quyền xem cột / dòng do Lake Formation quyết."""
+
+    def __init__(self):
+        self.cache = TTL()
+        self.p = D.personas()["analyst"]
+        self.labels = {c: D.PRODUCTS[c][1] for c in D.RECO_PRODUCTS}
+        self.recent: Dict[Tuple[str, str], Dict[str, str]] = {}       # phản hồi vừa ghi, chưa kịp vào lake
+        self._sessions: Dict[str, Any] = {}
+        self._slock = threading.Lock()
+
+    # ---------------------------------------------------------------- nền
+    def session(self, profile: Optional[str] = None):
+        import boto3
+
+        name = profile or self.p.profile
+        with self._slock:
+            if name not in self._sessions:
+                self._sessions[name] = boto3.Session(profile_name=name, region_name=D.REGION)
+            return self._sessions[name]
+
+    def q(self, sql: str, max_rows: int = 1000, ttl: float = 600) -> List[Dict[str, Any]]:
+        return self.cache.get(("sql", sql, max_rows), ttl,
+                              lambda: D.run_sql(self.session(), self.p.workgroup, sql, max_rows=max_rows))
+
+    def warm(self) -> None:
+        """Chạy nền lúc khởi động: lần mở trang đầu không phải chờ Athena."""
+        for f in (self.cards, self.past_events, self.health):
+            try:
+                f()
+            except Exception as e:  # noqa: BLE001
+                print(f"[warm] {f.__name__}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+
+    def health(self) -> Optional[Dict[str, Any]]:
+        api = D.reco_api(self.p)
+        return self.cache.get(("health",), 300, api.health) if api is not None else None
+
+    # ---------------------------------------------------------------- khách
+    def cards(self) -> Dict[str, Dict[str, Any]]:
+        def load():
+            try:
+                rows = D.run_sql(self.session(), self.p.workgroup, D.SQL_CUSTOMER_CARDS, max_rows=D.CAMPAIGN_MAX)
+            except D.QueryError as e:          # chưa có bảng: tìm theo mã khách vẫn chạy
+                print(f"[cards] {e}", flush=True)
+                return {}
+            return {str(r["client_id"]): {**r, "_find": fold(f"{r.get('display_name')} {r.get('region')} {r.get('district_name')}")}
+                    for r in rows}
+        return self.cache.get(("cards",), 900, load)
+
+    @staticmethod
+    def _card(c: Dict[str, Any], cid: str) -> Dict[str, Any]:
+        return {"client_id": cid, "name": c.get("display_name"), "account_no": c.get("account_no"), "region": c.get("region"),
+                "district": c.get("district_name"), "opened": str(c["account_opened"])[:10] if c.get("account_opened") else None}
+
+    def card(self, cid: str) -> Dict[str, Any]:
+        try:
+            return self._card(self.cards().get(cid) or {}, cid)
+        except Exception as e:  # noqa: BLE001  (thẻ nhận diện là phần thêm, không làm hỏng trang)
+            print(f"[cards] {type(e).__name__}: {str(e)[:160]}", flush=True)
+            return self._card({}, cid)
+
+    def search(self, text: str, limit: int = 12) -> List[Dict[str, Any]]:
+        """Tìm theo mã khách, số tài khoản hoặc tên. Mã khách khớp đúng luôn đứng đầu."""
+        cards, t = self.cards(), fold(text).strip()
+        if not t:
+            return [self._card(c, i) for i, c in list(cards.items())[:limit]]
+        words, digits = t.split(), re.sub(r"\D", "", t) if re.fullmatch(r"[\d\s.-]+", t) else ""
+        hits = []
+        for i, c in cards.items():
+            if digits:
+                acc = str(c.get("account_no") or "")
+                rank = 0 if i == digits.lstrip("0") else 1 if acc.lstrip("0") == digits.lstrip("0") else (
+                    2 if i.startswith(digits) else 3 if digits in acc else None)
+            else:
+                rank = None if not all(w in c["_find"] for w in words) else 0 if c["_find"].startswith(t) else 1
+            if rank is not None:
+                hits.append((rank, int(i), i))
+        out = [self._card(cards[i], i) for _, _, i in sorted(hits)[:limit]]
+        if digits and len(digits) <= 9 and not any(o["client_id"] == str(int(digits)) for o in out) and not cards:
+            out.insert(0, self._card({}, str(int(digits))))
+        return out
+
+    def customer(self, cid: str) -> Optional[Dict[str, Any]]:
+        h = self.q(D.sql_client_history(cid))
+        if not h:
+            return None
+        r = h[-1]
+        return {**self.card(cid), "month": str(r["month"])[:7], "age": r["age"], "gender": "Nam" if r["gender"] == "M" else "Nữ",
+                "region": r["region"], "tenure_months": r["tenure_months"], "balance": fnum(r["end_balance"]),
+                "owned": [n for f, n in D.PRODUCTS.values() if flag(r.get(f))],
+                "history": [{"month": str(x["month"])[:7], "balance": fnum(x["end_balance"]), "inflow": fnum(x["inflow"]),
+                             "outflow": fnum(x["outflow"])} for x in h]}
+
+    def graph(self, cid: str) -> Dict[str, Any]:
+        u = self.q(D.sql_customer_uid(cid))
+        if not u:
+            return {"found": False, "rows": []}
+        from apps.web.assistant import StaffTools
+        from agent.tools import AthenaBackend
+
+        def load():
+            out = StaffTools(AthenaBackend(self.p.workgroup, session=self.session())).call(
+                "customer_360", {"uid": u[0]["uid"], "as_of": None})
+            if out.get("_is_error"):
+                raise D.QueryError(str(out.get("error")))
+            return out.get("rows", [])
+        return {"found": True, "rows": self.cache.get(("graph", cid), 600, load)}
+
+    # ---------------------------------------------------------------- gợi ý + phản hồi
+    def view(self, cid: str) -> Dict[str, Any]:
+        def load():
+            api = D.reco_api(self.p)
+            if api is not None:
+                return RC.from_api(api, cid, self.labels).to_dict()
+            rows = D.run_sql(self.session(), self.p.workgroup, D.sql_reco_client(cid))
+            why = D.run_sql(self.session(), self.p.workgroup, D.sql_reco_reasons(cid))
+            return RC.from_tables(rows, why, cid, self.labels).to_dict()
+        return self.cache.get(("reco", cid), 300, load)
+
+    def past_events(self) -> List[Dict[str, Any]]:
+        return self.cache.get(("events",), 600, lambda: D.reco_event_log(self.p).read())
+
+    def cooldown(self) -> Dict[str, int]:
+        from recsys.v2.config import COREBANK
+
+        return COREBANK.cooldown_days
+
+    def responded(self) -> Dict[Tuple[str, str], Dict[str, str]]:
+        """(khách, sản phẩm) -> phản hồi còn trong thời gian chờ: từ lake + vừa ghi trên app."""
+        return {**D.recent_feedback(self.past_events(), self.cooldown()), **self.recent}
+
+    def reco(self, cid: str) -> Dict[str, Any]:
+        with ThreadPoolExecutor(2) as ex:
+            fv, fr = ex.submit(self.view, cid), ex.submit(self.responded)
+            v, done = fv.result(), fr.result()
+        cool = self.cooldown()
+        fb = {p: {"event": e["event_type"], "label": RC.EVENT_VI[e["event_type"]], "date": e["date"],
+                  "days": cool.get(e["event_type"], 0)} for (c, p), e in done.items() if c == cid}
+        return {**v, "feedback": fb, "customer": self.card(cid)}
+
+    def feedback(self, user: A.User, cid: str, product: str, event: str, event_id: str) -> Dict[str, Any]:
+        """Ghi phản hồi theo lời chào MÁY CHỦ đang giữ (không tin số liệu trình duyệt gửi). event_id do trình duyệt tạo và giữ
+        nguyên khi gửi lại nên không đếm hai lần."""
+        v = self.view(cid)
+        offers = list(v["items"]) + ([v["fallback"]] if v["fallback"] and not v["items"] else [])
+        item = next((i for i in offers if i["product"] == product), None)
+        if item is None:
+            raise LookupError("Lời chào này không còn hiệu lực. Hãy tải lại trang.")
+        rec = RC.make_event(v, item, event, "portal_rm", self.p.key)
+        rec["event"].event_id = event_id
+        left = RC.flush(D.reco_event_log(self.p), [rec])
+        if event != "impression":
+            A.audit(user, "feedback", client_id=cid, product=product, event=event, event_id=event_id, sent=not left, app="web")
+        if left:
+            print(f"[feedback] {left[0]['error']}", flush=True)
+            raise ConnectionError("Chưa gửi được phản hồi.")
+        if event in self.cooldown():
+            self.recent[(cid, product)] = {"event_type": event, "date": dt.date.today().isoformat()}
+        return {"ok": True}
+
+    # ---------------------------------------------------------------- chiến dịch, rủi ro
+    def campaign(self, product: str, n: int, cost: float) -> Dict[str, Any]:
+        from recsys.v2.config import COREBANK as DOM
+
+        raw = self.q(D.sql_campaign(product, D.CAMPAIGN_MAX), max_rows=D.CAMPAIGN_MAX)
+        pool = RC.campaign_pool(raw, set(self.responded()), product)
+        ok, top = pool["rows"], pool["rows"][:n]
+        exp = sum(r["p_calibrated"] for r in top)
+        rnd = sum(r["p_calibrated"] for r in ok) / len(ok) * len(top) if ok else 0.0
+        value, spend = DOM.product(product).value, len(top) * cost
+        return {"product": product, "label": self.labels[product], "currency": DOM.currency, "available": len(ok),
+                "holdout": pool["holdout"], "cooldown": pool["cooldown"], "expected": exp, "lift": exp / rnd - 1 if rnd else None,
+                "value": exp * value, "roi": (exp * value - spend) / spend if spend else None,
+                "rows": [{**self.card(str(r["client_id"])), "p": r["p_calibrated"], "expected_value": r["expected_value"],
+                          "month": str(r["scored_month"])[:7], "model_version": r["model_version"]} for r in top]}
+
+    def sanctions(self, min_confidence: float) -> List[Dict[str, Any]]:
+        from agent.tools import AthenaBackend, Tools
+
+        def load():
+            out = Tools(AthenaBackend(self.p.workgroup, session=self.session())).call(
+                "sanctions_review", {"uid": None, "min_confidence": min_confidence, "limit": 100})
+            if out.get("_is_error"):
+                raise D.QueryError(str(out.get("error")))
+            return [{"customer": r["Khách"], "matched": r["Trùng tên với"], "confidence": r["Độ tin cậy"], "basis": r["Căn cứ"],
+                     "source": r["Nguồn khách"], "customer_uid": r["uid khách"], "matched_uid": r["uid đối tượng"]}
+                    for r in D.review_rows(out.get("rows", []))]
+        return self.cache.get(("aml", min_confidence), 600, load)
+
+    def fraud(self) -> Dict[str, Any]:
+        nums = ("n", "n_fraud", "tp", "fp", "fn", "precision", "recall", "f1", "alert_rate")
+        s = [{**r, **{k: fnum(r.get(k)) for k in nums}, "label": D.RULE_VI.get(r["rule"], r["rule"])} for r in self.q(D.SQL_FRAUD_SUMMARY)]
+        d = [{"date": str(r["txn_date"])[:10], "rule": r["rule"], "label": D.RULE_VI.get(r["rule"], r["rule"]),
+              "precision": fnum(r["precision"]), "recall": fnum(r["recall"])} for r in self.q(D.SQL_FRAUD_DAILY, max_rows=5000)]
+        return {"summary": s, "daily": d}
+
+    def online(self) -> Dict[str, Any]:
+        """Phản hồi của khách theo hai cách xếp hạng; chỉ so sánh khi mỗi nhóm đủ 100 khách."""
+        from recsys.v2.online import online_metrics, srm, two_proportion
+
+        ev = self.past_events()
+        if not ev:
+            return {"rows": [], "test": None}
+        om = online_metrics(ev)
+        names = {"*": "Tất cả", **{k: v[1] for k, v in D.PRODUCTS.items()}}
+        rows = [{"variant": {"control": "Theo độ phổ biến", "treatment": "Theo mô hình"}.get(r["variant"], r["variant"]),
+                 "product": names.get(r["product"], r["product"]), **{k: r[k] for k in ("impression", "click", "accept", "dismiss")}}
+                for r in om["rows"]]
+        a, b = om["per_user"].get("control", {}), om["per_user"].get("treatment", {})
+        test = None
+        if min(a.get("users", 0), b.get("users", 0)) >= 100:
+            z = two_proportion(a["users_accept"], a["users"], b["users_accept"], b["users"])
+            test = {"control": z["rate_a"], "treatment": z["rate_b"], "p_value": z["p_value"], "split_ok": bool(srm(a["users"], b["users"])["ok"])}
+        return {"rows": rows, "test": test}

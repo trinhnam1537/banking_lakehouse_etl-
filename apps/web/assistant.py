@@ -1,0 +1,144 @@
+"""Trợ lý AI của app: chạy agent/loop.py, phát tiến trình bằng SSE, ẩn khách nhóm đối chứng và dịch trích dẫn thành nguồn đọc được."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import threading
+from typing import Any, AsyncIterator, Callable, Dict, List
+
+from agent.grounding import CITE
+from agent.tools import AthenaBackend, ToolError, Tools
+from apps.portal import auth as A
+from recsys.v2.online import in_holdout
+
+HEARTBEAT_S = 10                       # CloudFront cắt kết nối sau 60 giây im lặng
+MAX_PARALLEL = 4
+TOOL_VI = {"describe": "Tra định nghĩa trong ontology", "find_entity": "Tìm trên đồ thị", "customer_360": "Đọc hồ sơ khách trên đồ thị",
+           "neighborhood": "Xem các quan hệ liền kề", "count_holders": "Đếm khách giữ sản phẩm", "query": "Truy vấn bảng dữ liệu",
+           "explain_link": "Tìm đường liên hệ", "aml_subgraph": "Đọc vùng điều tra AML", "sanctions_review": "Đọc hàng đợi cấm vận",
+           "recommend": "Đọc gợi ý và lý do", "why_not": "Kiểm điều kiện chào", "product_catalog": "Đọc danh mục sản phẩm",
+           "metric": "Tính chỉ số"}
+HOLDOUT_NOTE = ("Khach thuoc nhom doi chung (10% khach, de do hieu qua that cua goi y): KHONG duoc chao san pham nao. Noi ro dieu "
+                "nay va khong neu san pham hay xac suat. Khach tu hoi thi phuc vu binh thuong.")
+_RECO_SQL = re.compile(r"reco_(topk|reason|score)|recommendation|hasreason", re.IGNORECASE)
+_RECO_CLASS = ("fin:Recommendation", "fin:Reason")
+
+
+class StaffTools(Tools):
+    """Tool của agent cho nhân viên: khách nhóm đối chứng không lộ lời chào qua bất kỳ đường nào (tool gợi ý, hồ sơ, đồ thị, SQL)."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.sources: Dict[str, Dict[str, str]] = {}
+
+    def _dispatch(self, name: str, a: Dict[str, Any]) -> Dict[str, Any]:
+        if name == "query" and _RECO_SQL.search(str(a.get("sql") or "")):
+            raise ToolError("bang goi y chi doc qua tool recommend / why_not")
+        out = super()._dispatch(name, a)
+        if name in ("recommend", "why_not") and in_holdout(out["client_id"]):
+            out = {"client_id": out["client_id"], "holdout": True, "rows": [], "note": HOLDOUT_NOTE}
+        elif name == "customer_360":
+            nk = str((out.get("entity") or {}).get("natural_key") or "")
+            if nk.startswith("client_id=") and in_holdout(nk.split("=", 1)[1]):
+                out.pop("recommendations", None)
+                out["note"] = HOLDOUT_NOTE
+        elif name in ("neighborhood", "find_entity"):
+            out["rows"] = [r for r in out["rows"] if r.get("class_iri") not in _RECO_CLASS]
+        self._remember(name, out)
+        return out
+
+    def _remember(self, tool: str, out: Dict[str, Any]) -> None:
+        """id trích dẫn -> một dòng mô tả, để người đọc bấm vào biết câu trả lời dựa trên gì."""
+        tables = ", ".join(out.get("source_tables") or []) or str(out.get("source") or "")
+
+        def walk(o: Any) -> None:
+            if isinstance(o, list):
+                for x in o:
+                    walk(x)
+            if not isinstance(o, dict):
+                return
+            for key, text in (
+                    ("triple_id", " · ".join(str(x) for x in (o.get("item_label") or o.get("label") or o.get("predicate_iri"), o.get("detail"),
+                                                             f"từ {str(o['valid_from'])[:10]}" if o.get("valid_from") else None) if x)),
+                    ("evidence_triple_id", f"Đang giữ từ {str(o.get('held_since') or '')[:10]}"),
+                    ("item_uid", o.get("item_label")), ("other_uid", o.get("label")), ("uid", o.get("label")),
+                    ("uid_a", o.get("label_a")), ("uid_b", o.get("label_b")),
+                    ("rec_uid", o.get("product_label") and f"Gợi ý: {o['product_label']}"), ("reason_uid", o.get("text_vi"))):
+                if o.get(key) and text:
+                    src = str(o.get("source_dataset") or o.get("source_system") or tables or "track_a_onto")
+                    self.sources.setdefault(str(o[key]), {"text": str(text), "tool": TOOL_VI.get(tool, tool), "source": src})
+            for v in o.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
+        walk(out)
+        if out.get("cite_id"):
+            self.sources[out["cite_id"]] = {"text": str(out.get("definition") or out.get("metric") or "Danh mục sản phẩm chào"),
+                                            "tool": TOOL_VI.get(tool, tool), "source": tables}
+
+
+class Cancelled(Exception):
+    pass
+
+
+def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
+    from agent import loop as L
+
+    provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
+    client, model = L.make_client(provider)
+
+    def on_event(ev: Dict[str, Any]) -> None:
+        emit({**ev, "label": TOOL_VI.get(ev["name"], ev["name"])} if ev["type"] == "tool" else ev)
+    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event)
+    ids: List[str] = list(dict.fromkeys(m.group(2) for m in CITE.finditer(ans.text)))
+    return {"type": "done", "text": ans.text, "grounded": ans.grounded, "turns": ans.turns, "model": model, "usage": ans.usage,
+            "sources": [{"id": i, **tools.sources.get(i, {"text": "Bản ghi trong kho dữ liệu", "tool": "", "source": ""})} for i in ids]}
+
+
+class Assistant:
+    def __init__(self, svc):
+        self.svc = svc
+        self.quota = A.DailyQuota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
+        self.slots = threading.BoundedSemaphore(MAX_PARALLEL)
+
+    def tools(self, user: A.User) -> StaffTools:
+        return StaffTools(AthenaBackend(self.svc.p.workgroup, session=self.svc.session()), asker=user.id)
+
+    async def stream(self, user: A.User, question: str) -> AsyncIterator[str]:
+        """SSE. Người dùng đóng trang thì lần phát kế tiếp dừng agent, không trả tiền cho câu không ai đọc."""
+        loop, q, gone = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
+
+        def emit(ev: Dict[str, Any]) -> None:
+            if gone.is_set():
+                raise Cancelled
+            loop.call_soon_threadsafe(q.put_nowait, ev)
+
+        def work() -> None:
+            try:
+                out = answer(question, self.tools(user), emit)
+                A.audit(user, "assistant", grounded=out["grounded"], turns=out["turns"], model=out.pop("model"), usage=out.pop("usage"), app="web")
+                emit(out)
+            except Cancelled:
+                print("[assistant] nguoi dung dong trang", flush=True)
+            except Exception as e:  # noqa: BLE001  (chi tiết ở log máy chủ)
+                print(f"[assistant] {type(e).__name__}: {e}", flush=True)
+                if not gone.is_set():
+                    loop.call_soon_threadsafe(q.put_nowait, {
+                        "type": "error", "text": f"Trợ lý đang không trả lời được, hãy thử lại sau ít phút. (Mã lỗi: {type(e).__name__})"})
+            finally:
+                self.slots.release()
+        try:
+            threading.Thread(target=work, daemon=True).start()
+            while True:
+                try:
+                    ev = await asyncio.wait_for(q.get(), HEARTBEAT_S)
+                except asyncio.TimeoutError:
+                    yield ": cho\n\n"
+                    continue
+                yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+                if ev["type"] in ("done", "error"):
+                    return
+        finally:
+            gone.set()
