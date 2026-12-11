@@ -146,7 +146,7 @@ jobs:
           docker push "$IMG:latest"
 
   # Image vong MLOps goi y (repo ha tang modules/recsys_train): ECS Fargate x86, task lay tag "latest".
-  # PR: chi build va kiem import. main: day len ECR khi da dat VARIABLE RECSYS_ECR_REPO = fingraph-dev-recsys.
+  # PR: chi build va kiem import. main: day len ECR (VARIABLE RECSYS_ECR_REPO, mac dinh fingraph-dev-recsys).
   recsys-image:
     name: Recsys image
     needs: pytest
@@ -164,7 +164,7 @@ jobs:
             "import recsys.v2.pipeline, recsys.v2.cycle, recsys.v2.kge, agent.tools; from transforms.onto import tbox; assert tbox.offers()"
 
       - name: Dang nhap AWS
-        if: vars.RECSYS_ECR_REPO != '' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -172,11 +172,11 @@ jobs:
           role-session-name: etl-recsys-image
 
       - id: ecr
-        if: vars.RECSYS_ECR_REPO != '' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Push
-        if: vars.RECSYS_ECR_REPO != '' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         run: |
-          IMG="${{ steps.ecr.outputs.registry }}/${{ vars.RECSYS_ECR_REPO }}"
+          IMG="${{ steps.ecr.outputs.registry }}/${{ vars.RECSYS_ECR_REPO || 'fingraph-dev-recsys' }}"
           for t in "$GITHUB_SHA" latest; do docker tag recsys:ci "$IMG:$t"; docker push "$IMG:$t"; done
