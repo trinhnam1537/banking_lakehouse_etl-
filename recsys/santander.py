@@ -160,19 +160,23 @@ def repeat_score(d: pd.DataFrame) -> np.ndarray:
     return np.column_stack([100 * d[f"{p}_lag1"].fillna(0) + 10 * d[f"{p}_cnt"] for p in PRODUCTS]).astype(float)
 
 
-def multiclass_score(tr: pd.DataFrame, va: pd.DataFrame, te: pd.DataFrame, rounds: int = 600, log=print) -> np.ndarray:
+MC_COLS = FEATURES + [f"{p}_{s}" for p in PRODUCTS for s in ("lag1", "cnt", "since", "adds")]
+
+
+def _mc_x(d: pd.DataFrame) -> np.ndarray:
+    return np.ascontiguousarray(d[MC_COLS].to_numpy(np.float32))
+
+
+def multiclass_fit(tr: pd.DataFrame, va: pd.DataFrame, rounds: int = 600, log=print):
     """Công thức của các lời giải đầu bảng Kaggle: chỉ lấy dòng có mua, mỗi lượt thêm là một mẫu, softmax trên mọi sản phẩm."""
     import lightgbm as lgb
 
-    cols = FEATURES + [f"{p}_{s}" for p in PRODUCTS for s in ("lag1", "cnt", "since", "adds")]
-    X = lambda d: np.ascontiguousarray(d[cols].to_numpy(np.float32))  # noqa: E731
-
     def expand(d):
         r, k = np.nonzero(d[[f"y_{p}" for p in PRODUCTS]].to_numpy())
-        return X(d.iloc[r]), k
+        return _mc_x(d.iloc[r]), k
 
     (Xt, yt), (Xv, yv) = expand(tr), expand(va)
-    cat = [cols.index(f"{c}_code") for c in CATS]
+    cat = [MC_COLS.index(f"{c}_code") for c in CATS]
     dt = lgb.Dataset(Xt, yt, categorical_feature=cat)
     m = lgb.train({"objective": "multiclass", "num_class": len(PRODUCTS), "learning_rate": 0.07, "num_leaves": 31,
                    "min_data_in_leaf": 50, "feature_fraction": 0.6, "bagging_fraction": 0.8, "bagging_freq": 1,
@@ -180,7 +184,15 @@ def multiclass_score(tr: pd.DataFrame, va: pd.DataFrame, te: pd.DataFrame, round
                   valid_sets=[lgb.Dataset(Xv, yv, reference=dt, categorical_feature=cat)],
                   callbacks=[lgb.early_stopping(40, verbose=False)])
     log(f"  kaggle_multiclass: {len(yt):,} mau, best_iter={m.best_iteration}")
-    return m.predict(X(te), num_iteration=m.best_iteration)
+    return m
+
+
+def multiclass_predict(m, d: pd.DataFrame) -> np.ndarray:
+    return m.predict(_mc_x(d), num_iteration=m.best_iteration)
+
+
+def multiclass_score(tr: pd.DataFrame, va: pd.DataFrame, te: pd.DataFrame, log=print) -> np.ndarray:
+    return multiclass_predict(multiclass_fit(tr, va, log=log), te)
 
 
 # ---------------------------------------------------------------------------------------------- đánh giá dữ liệu

@@ -83,14 +83,15 @@ def load_berka(use_cache: bool = True) -> Dataset:
     return _finish_uc2(BERKA, athena_df(berka.SQL, use_cache=use_cache))
 
 
-def load_corebank(use_cache: bool = True, table: str = "track_a_pretrain.uc2_next_product_corebank") -> Dataset:
+def load_corebank(use_cache: bool = True, table: str = "track_a_pretrain.uc2_next_product_corebank",
+                  region_categories=None) -> Dataset:
     """Core banking (Berka dời +24 năm + simulator): huấn luyện / đánh giá trên lịch sử tới 2022-12 (pre-train cắt
     nhãn ở LABEL_END, transforms/pretrain/uc2_next_product_corebank.py)."""
     from recsys import berka
     from recsys.data import athena_df
 
-    return _finish_uc2(COREBANK, athena_df(berka.wide_sql(table),
-                                           use_cache=use_cache))
+    return _finish_uc2(COREBANK, athena_df(berka.wide_sql(table), use_cache=use_cache),
+                       region_categories)
 
 
 def load_santander(use_cache: bool = True) -> Dataset:

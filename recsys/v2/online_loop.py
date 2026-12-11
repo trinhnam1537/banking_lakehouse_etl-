@@ -16,9 +16,9 @@ from .run import REPORTS
 
 
 def load_offer_history(profile: str = "fg-analyst-mcp", region: str = "ap-southeast-1", latest_only: bool = True):
-    import boto3
+    from recsys.aws import session
 
-    sess = boto3.Session(profile_name=profile, region_name=region)
+    sess = session(profile, region)
     loc = sess.client("glue").get_database(Name="track_a_gold")["Database"]["LocationUri"].rstrip("/")
     bucket, _, prefix = loc.removeprefix("s3://").partition("/")
     s3 = sess.client("s3")

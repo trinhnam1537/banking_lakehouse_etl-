@@ -191,9 +191,9 @@ def export_offers(topk: pd.DataFrame, profile: str = "fg-analyst-mcp", database:
                   region: str = "ap-southeast-1", log=print) -> str:
     """Ghi danh sách chào lên S3 dưới gold (persona analyst có quyền ghi): latest.json (simulator / CRM đọc) +
     history/ (mỗi lần chấm một file, để đánh giá vòng phản hồi về sau)."""
-    import boto3
+    from recsys.aws import session
 
-    sess = boto3.Session(profile_name=profile, region_name=region)
+    sess = session(profile, region)
     loc = sess.client("glue").get_database(Name=database)["Database"]["LocationUri"].rstrip("/")
     bucket, _, prefix = loc.removeprefix("s3://").partition("/")
     doc = offers_doc(topk)
@@ -213,9 +213,9 @@ def publish(df: pd.DataFrame, table: str = "reco_topk", profile: str = "fg-analy
     """Ghi bảng gợi ý vào track_a_gold dưới persona analyst (staging parquet -> CTAS lần đầu, sau đó DELETE + INSERT)."""
     import io
 
-    import boto3
+    from recsys.aws import session
 
-    sess = boto3.Session(profile_name=profile, region_name=region)
+    sess = session(profile, region)
     glue, s3 = sess.client("glue"), sess.client("s3")
     loc = glue.get_database(Name=database)["Database"]["LocationUri"].rstrip("/")
     bucket, _, prefix = loc.removeprefix("s3://").partition("/")
@@ -334,12 +334,12 @@ def push_serving(topk: pd.DataFrame, reasons: pd.DataFrame, fb: Optional[pd.Data
                  table: str = SERVING_TABLE, region: str = "ap-southeast-1", log=print) -> int:
     """Ghi bảng phục vụ DynamoDB cho Reco API (persona data engineer). Xoá khách không còn trong lần chấm này để API
     không trả gợi ý cũ."""
-    import boto3
+    from recsys.aws import session
 
     from transforms.onto import tbox as TB
 
     docs = serving_docs(topk, reasons, TB.offers(), fb)
-    t = boto3.Session(profile_name=profile, region_name=region).resource("dynamodb").Table(table)
+    t = session(profile, region).resource("dynamodb").Table(table)
     old = set()
     kw: Dict = {"ProjectionExpression": "client_id"}
     while True:

@@ -688,7 +688,7 @@ Có 702 lượt mua trong cửa sổ 2 tháng.
   Lỗi này làm ước lượng nhỏ đi, không làm nó phóng đại.
 
 **Trôi tháng 2023-04** (`drift.md`): PSI điểm vay 0,84, thẻ classic 0,40; `tenure_months` 1,34; `avg_balance_3m` 0,53.
-Mức này vượt ngưỡng 0,25, đủ căn cứ để kích hoạt huấn luyện lại (`refresh --retrain`).
+Mức này vượt ngưỡng 0,25, đủ căn cứ để huấn luyện lại (vòng hằng tuần: [MLOPS.md](MLOPS.md)).
 
 ### 13.4 Agent trên câu hỏi gợi ý (`agent/eval/results/aggregate-reco-1206.md`; bằng chứng E6)
 
@@ -789,7 +789,8 @@ Vòng chạy bằng persona data engineer, không cần TerraformAdmin.
 - **Dữ liệu:** challenger học thêm các tháng live.
 - **Chống thiên lệch phản hồi:** bỏ mọi cặp (khách, tháng, sản phẩm) đã được chào trong cửa sổ nhãn, vì lượt mua ở đó
   do chính lời chào gây ra.
-- **Thăng hạng:** chỉ khi cận dưới CI 95% của chênh lệch MAP@3 > 0.
+- **Thăng hạng:** chỉ khi cận dưới CI 95% của chênh lệch MAP@3 > 0. Từ 12-11 thêm điều kiện hiệu chỉnh, từng nhóm khách và
+  người duyệt ([MLOPS.md](MLOPS.md)).
 - **`Ranker.save` không còn tự ghi CHAMPION.**
 
 **Kết quả vòng hằng tháng (12-06, 7 lần chào 2023-02 → 2023-09, simulator tới 2023-10-01).**

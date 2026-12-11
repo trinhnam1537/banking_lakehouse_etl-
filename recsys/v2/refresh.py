@@ -11,6 +11,8 @@ import time
 import lightgbm  # noqa: F401  (import trước numpy/pandas trên Windows)
 import numpy as np
 
+from recsys.aws import session
+
 from . import evaluate as EV
 from .data import load, matrices, serving_frame
 from .model import Ranker
@@ -36,9 +38,7 @@ def _fallback():
 
 
 def run_glue(transform: str, job: str, release: str = "", profile: str = "", log=print, extra=None) -> str:
-    import boto3
-
-    glue = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1").client("glue")
+    glue = session(profile or OPS_PROFILE).client("glue")
     args = {"--TRANSFORM": transform, **(extra or {})}
     if release:
         args["--ETL_RELEASE"] = release
@@ -61,9 +61,7 @@ SILVER_OF = {"src.reco_events": "slv-corebank_reco_event"}   # job sourcing -> t
 def run_sourcing(jobs=COREBANK_JOBS, profile: str = "", log=print) -> None:
     """Kích sourcing -> silver (chain) qua Lambda trigger, CHỜ mọi Step Functions xong (lịch tự động đang tắt để tiết
     kiệm; chạy tay khi cần dữ liệu mới). Lỗi một job thì dừng."""
-    import boto3
-
-    sess = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1")
+    sess = session(profile or OPS_PROFILE)
     lam, sfn = sess.client("lambda"), sess.client("stepfunctions")
     started = time.time()
     arns = []
@@ -123,21 +121,20 @@ REGISTRY_S3 = "_ops/recsys/registry"
 
 
 def _bucket(profile: str):
-    import boto3
-
-    sess = boto3.Session(profile_name=profile or OPS_PROFILE, region_name="ap-southeast-1")
+    sess = session(profile or OPS_PROFILE)
     loc = sess.client("glue").get_database(Name="track_a_gold")["Database"]["LocationUri"]
     return sess.client("s3"), loc.removeprefix("s3://").split("/", 1)[0]
 
 
-def push_registry(domain: str = "corebank", profile: str = "", log=print) -> str:
+def push_registry(domain: str = "corebank", profile: str = "", log=print, version: str = "") -> str:
     """Đẩy registry (model.lgb.txt, model_card.json, adopter_profile.json, CHAMPION) lên S3: mô hình không chỉ nằm
-    trên một máy; người khác tải về bằng pull_registry để tái lập đúng phiên bản đang phục vụ."""
+    trên một máy; người khác tải về bằng pull_registry để tái lập đúng phiên bản đang phục vụ. Có `version`: chỉ đẩy
+    phiên bản đó, KHÔNG đụng CHAMPION (đẩy ứng viên không được làm đổi mô hình đang phục vụ)."""
     s3, bucket = _bucket(profile)
     root = REGISTRY / domain
     n = 0
     for f in root.rglob("*"):
-        if f.is_file():
+        if f.is_file() and (not version or f.parent.name == version):
             s3.upload_file(str(f), bucket, f"{REGISTRY_S3}/{domain}/{f.relative_to(root).as_posix()}")
             n += 1
     log(f"  registry {domain}: {n} file -> s3://{bucket}/{REGISTRY_S3}/{domain}/")
@@ -151,7 +148,7 @@ def pull_registry(domain: str = "corebank", profile: str = "", log=print) -> int
     for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=pre):
         for o in page.get("Contents", []):
             dst = REGISTRY / domain / o["Key"][len(pre):]
-            if not dst.exists():
+            if not dst.exists() or dst.name == "CHAMPION":     # CHAMPION trên S3 là bản gốc
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 s3.download_file(bucket, o["Key"], str(dst))
                 n += 1
@@ -206,7 +203,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Lam moi goi y corebank: [gold] [retrain] score publish drift")
     ap.add_argument("--source", action="store_true", help="keo du lieu core banking moi: sourcing -> silver (chain)")
     ap.add_argument("--gold", action="store_true", help="chay Glue gold.corebank_uc2 truoc")
-    ap.add_argument("--retrain", action="store_true", help="+ pretrain + huan luyen lai + danh gia")
+    ap.add_argument("--retrain", action="store_true", help="+ huan luyen ung vien va so voi champion (khong tu thay champion)")
     ap.add_argument("--release", default="", help="sha ban code cho Glue (mac dinh: con tro SSM)")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--serving-only", action="store_true", help="chi day bang phuc vu DynamoDB tu ban cham cuc bo")
@@ -231,11 +228,11 @@ def main(argv=None) -> int:
         run_sourcing()
     if a.gold or a.retrain:
         run_glue("gold.corebank_uc2", "fingraph-dev-gold-spark", a.release)
-    if a.retrain:
-        run_glue("pretrain.uc2_next_product_corebank", "fingraph-dev-pretrain-spark", a.release)
-        RUN.main(["all", "--domain", "corebank"])
-    else:
-        RUN.main(["score", "--domain", "corebank"])
+    if a.retrain:                  # chỉ tạo ứng viên và so với champion; thay champion: recsys.v2.pipeline approve
+        from . import retrain as RT
+
+        RT.run()
+    RUN.main(["score", "--domain", "corebank"])
     if not a.no_publish:
         import pandas as pd
 
@@ -247,7 +244,7 @@ def main(argv=None) -> int:
         SV.push_serving(topk, pd.read_parquet(REPORTS / "corebank" / "reco_reason.parquet"),
                         _fallback())
     drift_report()
-    if a.push_registry or a.retrain:
+    if a.push_registry:
         push_registry()
     print(f"refresh xong [{time.time() - t0:.0f}s]")
     return 0

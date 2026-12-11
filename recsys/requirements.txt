@@ -4,3 +4,4 @@ scikit-learn>=1.5
 lightgbm>=4.5
 matplotlib>=3.9
 boto3
+pyarrow>=15

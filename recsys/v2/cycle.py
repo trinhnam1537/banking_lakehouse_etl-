@@ -33,11 +33,11 @@ def kafka_instance(sess) -> str:
 
 def sim_forward(days: int, profile: str, instance: str = "", log=print) -> str:
     """Tua simulator `days` ngày nghiệp vụ qua SSM; trả về dòng log cuối (ngày nghiệp vụ mới nhất)."""
-    import boto3
+    from recsys.aws import session
 
     if not 1 <= int(days) <= 120:
         raise ValueError("days phai trong 1..120")
-    sess = boto3.Session(profile_name=profile, region_name="ap-southeast-1")
+    sess = session(profile)
     instance = instance or kafka_instance(sess)
     ssm = sess.client("ssm")
     wait_off_timer(log)
