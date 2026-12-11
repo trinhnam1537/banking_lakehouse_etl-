@@ -130,3 +130,16 @@ def test_bao_cao_du_lieu():
     md = S.data_report(st, q)
     assert "25.00%" in md and "| 2015-01-01 | 10 | 8 | 2 | 4 | 25.00% |" in md and "TỔNG HỢP" not in md
     assert "TỔNG HỢP" in S.data_report(st, q, synthetic=True)
+
+
+def test_file_nop_kaggle():
+    from recsys import santander_submit as U
+
+    K = len(S.PRODUCTS)
+    score, elig = np.arange(K, 0, -1.0)[None].repeat(2, 0), np.ones((2, K), bool)
+    elig[0, 0] = False                               # đang giữ sản phẩm điểm cao nhất -> không được đề xuất
+    elig[1, 3:] = False                              # chỉ còn 3 sản phẩm -> xuất đúng 3
+    a, b = U.top_products(score, elig)
+    assert a.split() == [source_column(p) for p in S.PRODUCTS[1:8]] and len(b.split()) == 3
+    truth = [{S.PRODUCTS[2]}, set()]                 # đúng ở vị trí 2 -> AP 0,5; khách không mua tính 0
+    assert U.apk_from_strings([a, b], truth) == pytest.approx(0.25)
