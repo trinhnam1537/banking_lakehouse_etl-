@@ -20,3 +20,5 @@ orchestrator
 deploy
 scripts
 **/*.lgb.txt
+**/node_modules
+apps/web/ui/dist

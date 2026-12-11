@@ -374,6 +374,11 @@ def locked() -> bool:
     return bool(os.environ.get("FINGRAPH_PERSONAS"))
 
 
+def internal() -> bool:
+    """Cổng nội bộ của máy chủ: không có đăng nhập, chỉ vào được bằng SSM port forward (IAM kiểm soát)."""
+    return os.environ.get("FINGRAPH_INTERNAL") == "1"
+
+
 def reco_report(name: str, domain: str = RECO_DOMAIN) -> Optional[str]:
     p = Path(__file__).resolve().parents[2] / "recsys" / "v2" / "reports" / domain / f"{name}.md"
     return p.read_text(encoding="utf-8") if p.exists() else None

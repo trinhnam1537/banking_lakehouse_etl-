@@ -42,6 +42,7 @@ jobs:
             sourcing/requirements.txt
             recsys/requirements.txt
             apps/portal/requirements.txt
+            apps/web/requirements.txt
 
       - name: Cai thu vien
         run: pip install -r requirements-dev.txt
@@ -49,14 +50,40 @@ jobs:
       # recsys/ chi chay may ca nhan / portal, khong tren Glue 3.9: chi test o 3.12
       - name: Cai thu vien recsys + portal (3.12)
         if: matrix.python == '3.12'
-        run: pip install -r recsys/requirements.txt -r apps/portal/requirements.txt
+        run: pip install -r recsys/requirements.txt -r apps/portal/requirements.txt -r apps/web/requirements.txt
 
       - name: pytest
         run: python -m pytest -q
 
+  web-ui:
+    name: Web UI (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/ui/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build   # gom kiem kieu TypeScript
+
+  # Dung image that va chay ca hai giao dien (khong can AWS), truoc khi merge
+  portal-smoke:
+    name: Portal image (chay thu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/portal/docker/Dockerfile -t portal:ci .
+      - run: bash apps/portal/docker/smoke.sh portal:ci
+
   deploy-dev:
     name: Deploy dev
-    needs: pytest
+    needs: [pytest, web-ui, portal-smoke]
     if: >-
       github.ref == 'refs/heads/main' && (
         github.event_name == 'push' ||
@@ -101,7 +128,7 @@ jobs:
   # May portal tu keo image dung con tro release. Repo ECR: VARIABLE PORTAL_ECR_REPO, mac dinh fingraph-dev-portal.
   portal-image:
     name: Portal image
-    needs: pytest
+    needs: [pytest, web-ui, portal-smoke]
     if: >-
       github.ref == 'refs/heads/main' && (
         github.event_name == 'push' ||
@@ -138,7 +165,7 @@ jobs:
       - name: Kiem import trong image
         run: |
           docker run --rm --platform linux/arm64 --entrypoint python "$IMG:$GITHUB_SHA" -c \
-            "import apps.portal.data as D, apps.portal.reco, apps.portal.auth, apps.portal.ops_page, authlib, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
+            "import apps.portal.data as D, apps.portal.reco, apps.portal.auth, apps.portal.ops_page, apps.web.main, authlib, agent.loop, agent.customer, recsys.v2.online, recsys.v2.config, recsys.v2.api_client; assert list(D.personas()) == ['analyst']"
 
       - name: Push
         run: |

@@ -794,8 +794,9 @@ else:
 
     if _PL.TASKS.exists():                         # chỉ hiện khi đã dựng bài đánh giá (máy chủ không có)
         pages["Đánh giá mù (pilot)"] = page_reco_pilot
-    # Trang vận hành: chỉ nhóm data-platform. Máy chủ chưa bật đăng nhập thì không biết ai là ai nên không hiện.
-    if USER.data_platform and (A.required() or not D.locked()):
+    # Trang vận hành: chỉ nhóm data-platform. Máy chủ chưa bật đăng nhập thì không biết ai là ai nên không hiện,
+    # trừ cổng nội bộ: vào được bằng SSM nghĩa là đã có quyền kỹ thuật trên AWS.
+    if USER.data_platform and (A.required() or D.internal() or not D.locked()):
         pages[OPS] = page_ops
         WORK["Nền tảng dữ liệu"] = (OPS, "Danh mục dữ liệu", "Truy vấn SQL")
 # Chỉ chạy trang đang mở: st.tabs chạy MỌI tab mỗi lần tương tác (≈ 10 truy vấn Athena, 30 s).

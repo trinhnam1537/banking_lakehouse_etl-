@@ -233,6 +233,11 @@ def test_may_chu_khoa_persona_chua_bat_dang_nhap_thi_khong_co_van_hanh(app):
     assert "Vận hành hệ thống" not in app.radio(key="page_analyst").options
 
 
+def test_cong_noi_bo_qua_ssm_thay_trang_van_hanh(monkeypatch):
+    at = build(monkeypatch, None, FINGRAPH_INTERNAL="1")
+    assert "Vận hành hệ thống" in at.radio(key="page_analyst").options
+
+
 def test_nhom_du_lieu_thay_trang_van_hanh_va_tung_phan(monkeypatch):
     from apps.portal import ops as O
 
