@@ -97,3 +97,11 @@ def test_email_noi_ro_ket_qua():
     d["checks"]["hieu_chinh"] = False
     assert "approve" not in P.summary(d) and "hieu_chinh" in P.summary(d)
     assert "khong train" in P.summary({"run_id": "r2", "status": "da_cham"})
+
+
+def test_email_canh_bao_khi_mat_do_thi():
+    d = {"run_id": "r1", "status": "da_cham", "scored": {"version": "v", "month": "2023-11-01", "clients": 10,
+                                                         "fallback": {"popularity": 5}}}
+    assert "CANH BAO" in P.summary(d)
+    d["scored"]["fallback"] = {"kg": 4, "popularity": 1}
+    assert "CANH BAO" not in P.summary(d)

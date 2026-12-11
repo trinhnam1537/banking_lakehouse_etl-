@@ -57,6 +57,8 @@ def summary(d: Dict) -> str:
     if d.get("scored"):
         x = d["scored"]
         L.append(f"Dang phuc vu {x['version']}, thang {x['month']}, {x['clients']:,} khach co goi y.")
+        if x.get("fallback") and "kg" not in x["fallback"]:
+            L.append("CANH BAO: goi y du phong khong dung duoc do thi tri thuc, chi con do pho bien. Xem log buoc score.")
     if d.get("candidate"):
         m = d["map3"]
         failed = [k for k, ok in d["checks"].items() if not ok]
@@ -124,9 +126,15 @@ def score(run_id: str, log=print) -> None:
     item = session(RF.OPS_PROFILE).resource("dynamodb").Table(SV.SERVING_TABLE).get_item(Key={"client_id": cid}).get("Item", {})
     if champ not in item.get("doc", "") or not str(item.get("scored_month", "")).startswith(month):
         raise SystemExit(f"bang phuc vu khong khop champion {champ} / thang {month}")
+    fb = pd.read_parquet(REPORTS / "corebank" / "reco_fallback.parquet")
+    sources = {str(k): int(v) for k, v in fb["source"].value_counts().items()}
+    s3, bucket = RF._bucket("")
+    for f in ("drift.md", "drift.json"):
+        s3.upload_file(str(REPORTS / "corebank" / f), bucket, f"{RUNS}/{run_id}/{f}")
     _write(f"{RUNS}/state.json", {**load_state(), "scored_month": month, "serving_version": champ})
     status = (_read(f"{RUNS}/{run_id}/run.json") or {}).get("status")
-    save_run(run_id, status="da_cham" if status in (None, "du_lieu_dat") else status, scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique())})
+    save_run(run_id, status="da_cham" if status in (None, "du_lieu_dat") else status, scored={"version": champ, "month": month, "clients": int(topk.client_id.nunique()),
+                                                                                             "fallback": sources})
     log(f"  phuc vu dung champion {champ}, thang {month}")
 
 
