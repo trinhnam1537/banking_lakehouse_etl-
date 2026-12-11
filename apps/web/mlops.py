@@ -13,6 +13,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
+from botocore.exceptions import ClientError
+
 from apps.portal import auth as A
 from apps.portal import data as D
 
@@ -54,10 +56,14 @@ class MLOps:
         return self.svc.session(self.profile).client(name, region_name=D.REGION)
 
     def _text(self, key: str) -> Optional[str]:
-        s3 = self._client("s3")
         try:
-            return s3.get_object(Bucket=self._target()["bucket"], Key=key)["Body"].read().decode("utf-8")
-        except s3.exceptions.NoSuchKey:
+            return self._client("s3").get_object(Bucket=self._target()["bucket"], Key=key)["Body"].read().decode("utf-8")
+        except ClientError as e:
+            # Role duyệt chỉ được liệt kê theo tiền tố, khi đó S3 trả AccessDenied cho file KHÔNG TỒN TẠI
+            code = e.response["Error"]["Code"]
+            if code not in ("NoSuchKey", "AccessDenied"):
+                raise
+            print(f"[mlops] {code}: {key}", flush=True)
             return None
 
     def _json(self, key: str) -> Optional[Dict[str, Any]]:

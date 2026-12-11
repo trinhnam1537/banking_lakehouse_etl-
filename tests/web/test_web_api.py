@@ -332,3 +332,20 @@ def test_duong_dan_s3_khop_pipeline():
     from recsys.v2.config import COREBANK
 
     assert W.CONTACT_COST == COREBANK.contact_cost
+
+
+@pytest.mark.parametrize("code", ["NoSuchKey", "AccessDenied"])
+def test_bao_cao_khong_ton_tai_thi_khong_phai_loi(monkeypatch, code):
+    from types import SimpleNamespace
+
+    from botocore.exceptions import ClientError
+
+    from apps.web.mlops import MLOps
+
+    def get_object(**kw):
+        raise ClientError({"Error": {"Code": code, "Message": ""}}, "GetObject")
+
+    ml = MLOps(None)
+    monkeypatch.setattr(ml, "_target", lambda: {"arn": "a", "bucket": "b"})
+    monkeypatch.setattr(ml, "_client", lambda name: SimpleNamespace(get_object=get_object))
+    assert ml._text("_ops/recsys/runs/x/retrain.md") is None
