@@ -371,7 +371,10 @@ def main(argv=None) -> int:
     _keep_synthetic_apart(a.domain)
     ds = load(a.domain)
     print(f"{a.domain}: {len(ds.df):,} dong, {ds.df[ds.id_col].nunique():,} khach [{time.time() - t0:.0f}s]")
-    m = cmd_train(ds) if a.cmd in ("train", "all") else Ranker.load(REGISTRY, a.domain, a.version)
+    # corebank đang phục vụ khách: bản train mới chỉ là ứng viên, thay champion qua retrain / pipeline approve
+    served = a.domain == "corebank" and (REGISTRY / a.domain / "CHAMPION").exists()
+    m = (cmd_train(ds, promote=not served) if a.cmd in ("train", "all")
+         else Ranker.load(REGISTRY, a.domain, a.version))
     if a.cmd in ("evaluate", "all"):
         r = cmd_evaluate(ds, m)
         card = REGISTRY / a.domain / m.meta["version"] / "model_card.json"

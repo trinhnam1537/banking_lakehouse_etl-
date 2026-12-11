@@ -193,12 +193,19 @@ def off_policy(Y: np.ndarray, E: np.ndarray, target: np.ndarray, reward_model: n
 
 
 # ---------------------------------------------------------------------------------------------- CI
-def bootstrap_diff(Y, Sa, Sb, E=None, n: int = 1000, seed: int = 0) -> Dict[str, tuple]:
+def bootstrap_diff(Y, Sa, Sb, E=None, n: int = 1000, seed: int = 0, groups=None) -> Dict[str, tuple]:
+    """groups = mã khách của từng dòng: rút lại theo KHÁCH, vì các tháng của một khách không độc lập (rút theo dòng thì CI hẹp giả)."""
     rows = np.flatnonzero((Y * (E if E is not None else 1)).sum(1) > 0)
     rng = np.random.default_rng(seed)
+    if groups is not None:
+        _, code = np.unique(np.asarray(groups)[rows].astype(str), return_inverse=True)
+        members = np.split(rows[np.argsort(code, kind="stable")], np.cumsum(np.bincount(code))[:-1])
     acc = {"hit@1": [], "map@3": [], "ndcg@3": []}
     for _ in range(n):
-        r = rows[rng.integers(0, len(rows), len(rows))]
+        if groups is None:
+            r = rows[rng.integers(0, len(rows), len(rows))]
+        else:
+            r = np.concatenate([members[i] for i in rng.integers(0, len(members), len(members))])
         Ee = E[r] if E is not None else None
         a, b = ranking(Y[r], Sa[r], Ee), ranking(Y[r], Sb[r], Ee)
         for k in acc:

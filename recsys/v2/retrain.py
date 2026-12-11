@@ -1,4 +1,4 @@
-"""Huấn luyện lại có kiểm soát: challenger học tháng live (bỏ cặp đã được chào), chỉ thay champion khi CI 95% MAP@3 > 0."""
+"""Huấn luyện lại có kiểm soát: challenger học tháng live (bỏ cặp đã được chào), qua cổng `decide` mới thành ứng viên chờ duyệt."""
 
 from __future__ import annotations
 
@@ -19,7 +19,11 @@ from .run import REGISTRY, REPORTS
 
 LIVE_TABLE = "uc2_next_product_corebank_live"
 HORIZON = 3
-SPLITS = {"COREBANK_VALID_START": "2022-07-01", "COREBANK_TEST_START": "2023-01-01"}
+VALID_MONTHS = TEST_MONTHS = 6
+# Cổng thay champion: MAP@3 phải tốt hơn thật; hiệu chỉnh và từng nhóm khách không được xấu đi quá mức này
+MAX_ECE_INCREASE = 0.005
+MAX_SEGMENT_DROP = 0.02
+MIN_SEGMENT_ROWS = 100
 
 
 def _month(s) -> dt.date:
@@ -30,6 +34,54 @@ def _month(s) -> dt.date:
 def _add(m: dt.date, k: int) -> dt.date:
     y, mm = divmod(m.month - 1 + k, 12)
     return dt.date(m.year + y, mm + 1, 1)
+
+
+def windows(label_end: str) -> Dict[str, str]:
+    """Mốc chia tập trượt theo tháng cuối có đủ nhãn: 6 tháng test mới nhất, 6 tháng valid ngay trước đó."""
+    last_feature_month = _add(_month(label_end), -HORIZON)
+    test = _add(last_feature_month, 1 - TEST_MONTHS)
+    return {"COREBANK_VALID_START": str(_add(test, -VALID_MONTHS)), "COREBANK_TEST_START": str(test)}
+
+
+def embargo(ds: Dataset, splits: Dict[str, str], horizon: int = HORIZON) -> Dict[str, int]:
+    """Bỏ các tháng cuối của train / valid có cửa sổ nhãn (m, m + horizon] lấn sang tập kế tiếp."""
+    m = ds.df[ds.month_col].map(_month)
+    cut = {"train": _add(_month(splits["COREBANK_VALID_START"]), -horizon),
+           "valid": _add(_month(splits["COREBANK_TEST_START"]), -horizon)}
+    drop = np.zeros(len(ds.df), dtype=bool)
+    n = {}
+    for name, last in cut.items():
+        hit = ((ds.df["split"] == name) & (m > last)).to_numpy()
+        n[name] = int(hit.sum())
+        drop |= hit
+    ds.df = ds.df[~drop].reset_index(drop=True)
+    return n
+
+
+def mean_ece(ds: Dataset, d: pd.DataFrame, model) -> float:
+    """Sai số hiệu chỉnh trung bình các sản phẩm, trên dòng đủ điều kiện."""
+    Y, E = matrices(ds, d)
+    P = model.predict(ds, d)
+    return float(np.mean([EV.calibration(Y[E[:, j], j], P[E[:, j], j])["ece"] for j in range(Y.shape[1]) if E[:, j].any()]))
+
+
+def segment_drops(ds: Dataset, te: pd.DataFrame, Y, E, S_new, S_old) -> List[Dict]:
+    """MAP@3 ứng viên trừ champion trong từng nhóm khách đủ lớn (thâm niên, giới tính, vùng, số dư)."""
+    out = []
+    for name, col in ds.segments.items():
+        seg = te[col].astype(str).to_numpy()
+        old = {r["segment"]: r["map@3"] for r in EV.by_segment(seg, Y, S_old, E, MIN_SEGMENT_ROWS)["rows"]}
+        for r in EV.by_segment(seg, Y, S_new, E, MIN_SEGMENT_ROWS)["rows"]:
+            out.append({"segment": f"{name}: {r['segment']}", "rows": r["rows"], "diff": r["map@3"] - old[r["segment"]]})
+    return sorted(out, key=lambda x: x["diff"])
+
+
+def decide(map3_ci_low: float, ece_new: float, ece_old: float, segments: List[Dict]) -> Dict:
+    """Cổng thay champion: trả từng điều kiện để báo cáo nói rõ trượt ở đâu."""
+    worst = segments[0]["diff"] if segments else 0.0
+    checks = {"map3_tot_hon": map3_ci_low > 0, "hieu_chinh": ece_new <= ece_old + MAX_ECE_INCREASE,
+              "nhom_khach": worst >= -MAX_SEGMENT_DROP}
+    return {"checks": checks, "decision": "candidate" if all(checks.values()) else "keep_champion"}
 
 
 def treated_index(docs: Iterable[Dict]) -> Dict[Tuple[str, str], List[dt.date]]:
@@ -73,7 +125,8 @@ def label_end_from_data() -> str:
     return str(_add(last.replace(day=1), -1))
 
 
-def run(label_end: str = "", glue: bool = True, promote_if_better: bool = False, log=print) -> dict:
+def run(label_end: str = "", glue: bool = True, push: bool = True, log=print) -> dict:
+    """Train ứng viên, so với champion, ghi báo cáo. KHÔNG thay champion: việc đó của `recsys.v2.pipeline approve`."""
     from . import online_loop as OL
     from . import refresh as RF
     from .model import Ranker
@@ -81,65 +134,80 @@ def run(label_end: str = "", glue: bool = True, promote_if_better: bool = False,
 
     t0 = time.time()
     label_end = label_end or label_end_from_data()
-    log(f"LABEL_END {label_end}; train < {SPLITS['COREBANK_VALID_START']} <= valid < {SPLITS['COREBANK_TEST_START']} <= test")
+    splits = windows(label_end)
+    log(f"LABEL_END {label_end}; train < {splits['COREBANK_VALID_START']} <= valid < {splits['COREBANK_TEST_START']} <= test")
     if glue:
         RF.run_glue("pretrain.uc2_next_product_corebank", "fingraph-dev-pretrain-spark",
                     extra={"--COREBANK_OUT_TABLE": LIVE_TABLE, "--COREBANK_LABEL_END": label_end,
-                           **{f"--{k}": v for k, v in SPLITS.items()}})
-    ds = load_corebank(use_cache=False, table=f"track_a_pretrain.{LIVE_TABLE}")
+                           **{f"--{k}": v for k, v in splits.items()}})
+    champ = Ranker.load(REGISTRY, "corebank")
+    ds = load_corebank(use_cache=False, table=f"track_a_pretrain.{LIVE_TABLE}",
+                       region_categories=champ.meta.get("region_categories"))
+    first_test = str(ds.split("test")[ds.month_col].min())[:10]
+    if first_test != splits["COREBANK_TEST_START"]:
+        raise SystemExit(f"bang {LIVE_TABLE} chia tap tu {first_test}, can {splits['COREBANK_TEST_START']}: chay lai pre-train")
     docs = OL.load_offer_history(latest_only=False)
     masked = mask_treated(ds, docs)
     log(f"  bo cap da duoc chao trong cua so nhan: {masked} ({len(docs)} lan cham co danh sach chao)")
+    gap = embargo(ds, splits)
+    log(f"  bo thang co nhan lan sang tap sau: {gap}")
     te = ds.split("test")
-    if not len(te):
-        raise SystemExit("tap test live rong: chay them vong recsys.v2.cycle de co nhan")
     Y, E = matrices(ds, te)
-    champ = Ranker.load(REGISTRY, "corebank")
-    log(f"  champion {champ.meta.get('version')}; huan luyen challenger ...")
+    log(f"  champion {champ.meta.get('version')}; huan luyen ung vien ...")
     chal = cmd_train(ds, log=log, promote=False)
     S = {"champion": champ.rank_scores(ds, te), "challenger": chal.rank_scores(ds, te)}
     tr = ds.split("train")
     Ytr, Etr = matrices(ds, tr)
     pop = Ytr.sum(0) / np.maximum(Etr.sum(0), 1)
     S["popularity"] = np.tile(pop, (len(te), 1))
-    res = {"label_end": label_end, "splits": SPLITS, "masked": masked, "n_test": len(te),
+    segs = segment_drops(ds, te, Y, E, S["challenger"], S["champion"])
+    ece = {"champion": mean_ece(ds, te, champ), "challenger": mean_ece(ds, te, chal)}
+    res = {"label_end": label_end, "splits": splits, "masked": masked, "embargo": gap, "n_test": len(te),
            "test_months": sorted(map(str, set(te[ds.month_col]))), "positives": Y.sum(0).tolist(),
            "codes": list(ds.domain.codes), "champion": champ.meta.get("version"), "challenger": chal.meta.get("version"),
            "ranking": {k: EV.ranking(Y, s, E) for k, s in S.items()},
-           "diff": EV.bootstrap_diff(Y, S["challenger"], S["champion"], E),
+           "diff": EV.bootstrap_diff(Y, S["challenger"], S["champion"], E, groups=te[ds.id_col].to_numpy()),
+           "ece": ece, "segments": segs,
            "per_product": {k: EV.per_product(Y, s, E, ds.domain.codes) for k, s in S.items() if k != "popularity"}}
-    lo = res["diff"]["map@3"][1]
-    res["decision"] = "promote" if lo > 0 else "keep_champion"
-    res["promoted"] = False
-    if res["decision"] == "promote" and promote_if_better:
-        (REGISTRY / "corebank" / "CHAMPION").write_text(chal.meta["version"], encoding="utf-8")
-        RF.push_registry()
-        res["promoted"] = True
+    res.update(decide(res["diff"]["map@3"][1], ece["challenger"], ece["champion"], segs))
+    if push:
+        RF.push_registry(version=chal.meta["version"], log=log)
     res["seconds"] = time.time() - t0
     out = REPORTS / "corebank"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "retrain.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     (out / "retrain.md").write_text(to_md(res), encoding="utf-8")
-    log(f"  {res['decision']} (promoted={res['promoted']}); bao cao {out / 'retrain.md'} [{res['seconds']:.0f}s]")
+    log(f"  {res['decision']} {res['checks']}; bao cao {out / 'retrain.md'} [{res['seconds']:.0f}s]")
     return res
+
+
+CHECK_VI = {"map3_tot_hon": "MAP@3 tốt hơn champion (cận dưới CI 95% > 0)",
+            "hieu_chinh": f"Sai số hiệu chỉnh không tăng quá {MAX_ECE_INCREASE}",
+            "nhom_khach": f"Không nhóm khách nào giảm MAP@3 quá {MAX_SEGMENT_DROP}"}
 
 
 def to_md(r: dict) -> str:
     rk = r["ranking"]
     d = r["diff"]
-    L = [f"# Huấn luyện lại có kiểm soát: champion và challenger (corebank, {time.strftime('%Y-%m-%d')})", "",
-         f"Challenger học thêm các tháng live tới mốc nhãn {r['label_end']} (train < {r['splits']['COREBANK_VALID_START']} "
+    worst = r["segments"][0] if r["segments"] else None
+    seen = {"map3_tot_hon": f"{d['map@3'][0]:+.4f} [{d['map@3'][1]:+.4f}; {d['map@3'][2]:+.4f}]",
+            "hieu_chinh": f"{r['ece']['champion']:.4f} → {r['ece']['challenger']:.4f}",
+            "nhom_khach": f"xấu nhất {worst['segment']}: {worst['diff']:+.4f}" if worst else "không có nhóm đủ lớn"}
+    L = [f"# Huấn luyện lại có kiểm soát: champion và ứng viên (corebank, {time.strftime('%Y-%m-%d')})", "",
+         f"Ứng viên học thêm các tháng live tới mốc nhãn {r['label_end']} (train < {r['splits']['COREBANK_VALID_START']} "
          f"<= valid < {r['splits']['COREBANK_TEST_START']} <= test). Tập test live: {r['n_test']:,} dòng, tháng "
          f"{', '.join(r['test_months'])}; số lượt mua theo sản phẩm {dict(zip(r['codes'], r['positives']))}.", "",
-         f"Đã bỏ các cặp được chào trong cửa sổ nhãn (thiên lệch phản hồi): {r['masked']}. Sinh bởi `python -m recsys.v2.retrain`.", "",
+         f"Đã bỏ các cặp được chào trong cửa sổ nhãn (thiên lệch phản hồi): {r['masked']}; và các tháng có nhãn lấn sang tập "
+         f"sau: {r['embargo']}. Sinh bởi `python -m recsys.v2.retrain`.", "",
          "| Mô hình | Hit@1 | MAP@3 | NDCG@3 | Số dòng có mua |", "|---|---:|---:|---:|---:|"]
-    for k, name in (("champion", f"Champion `{r['champion']}`"), ("challenger", f"Challenger `{r['challenger']}`"),
+    for k, name in (("champion", f"Champion `{r['champion']}`"), ("challenger", f"Ứng viên `{r['challenger']}`"),
                     ("popularity", "Độ phổ biến")):
         x = rk[k]
         L.append(f"| {name} | {x.get('hit@1', 0):.4f} | {x.get('map@3', 0):.4f} | {x.get('ndcg@3', 0):.4f} | {x.get('rows', 0):,} |")
-    L += ["", f"Chênh lệch challenger − champion (bootstrap, CI 95%): MAP@3 {d['map@3'][0]:+.4f} "
-          f"[{d['map@3'][1]:+.4f}; {d['map@3'][2]:+.4f}], Hit@1 {d['hit@1'][0]:+.4f} [{d['hit@1'][1]:+.4f}; {d['hit@1'][2]:+.4f}].", "",
-          f"**Quyết định: {'thăng hạng challenger' if r['decision'] == 'promote' else 'giữ champion'}** "
-          f"(luật: cận dưới CI 95% MAP@3 > 0){'; đã ghi CHAMPION và đẩy registry lên S3' if r['promoted'] else ''}.", ""]
+    L += ["", "| Điều kiện thay champion | Đo được | Đạt |", "|---|---|---|"]
+    L += [f"| {CHECK_VI[k]} | {seen[k]} | {'Có' if ok else '**Không**'} |" for k, ok in r["checks"].items()]
+    L += ["", f"**Kết luận: {'ứng viên đạt, chờ người duyệt' if r['decision'] == 'candidate' else 'giữ champion'}.** "
+          "CI tính bằng bootstrap theo khách.", ""]
     return "\n".join(L)
 
 
@@ -148,9 +216,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--label-end", default="")
     ap.add_argument("--no-glue", action="store_true", help="dung bang pretrain live da co")
-    ap.add_argument("--promote-if-better", action="store_true")
+    ap.add_argument("--no-push", action="store_true", help="khong day ung vien len S3")
     a = ap.parse_args(argv)
-    run(a.label_end, not a.no_glue, a.promote_if_better)
+    run(a.label_end, not a.no_glue, not a.no_push)
     return 0
 
 

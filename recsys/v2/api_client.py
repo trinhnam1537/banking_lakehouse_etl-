@@ -24,9 +24,9 @@ class RecoAPIError(RuntimeError):
 class RecoAPI:
     def __init__(self, url: Optional[str] = None, profile: Optional[str] = None, region: str = REGION,
                  timeout: float = 10.0):
-        import boto3
+        from recsys.aws import session
 
-        self.session = boto3.Session(profile_name=profile, region_name=region)
+        self.session = session(profile, region)
         self.region, self.timeout = region, timeout
         self.url = (url or os.environ.get("FINGRAPH_RECO_API_URL") or self._discover()).rstrip("/")
 

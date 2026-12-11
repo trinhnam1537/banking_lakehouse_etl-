@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import os
 import pathlib
 import time
 
@@ -13,14 +12,15 @@ CACHE = pathlib.Path(__file__).resolve().parent / ".cache"
 
 def athena_df(sql: str, workgroup: str = "fingraph-dev-data-engineer", profile: str = "fg-de-mcp",
               region: str = "ap-southeast-1", use_cache: bool = True, timeout_s: int = 900):
-    import boto3
     import pandas as pd
+
+    from .aws import session
 
     key = hashlib.sha256(f"{workgroup}\n{sql}".encode()).hexdigest()[:16]
     path = CACHE / f"{key}.parquet"
     if use_cache and path.exists():
         return pd.read_parquet(path)
-    sess = boto3.Session(profile_name=profile or os.environ.get("AWS_PROFILE"))
+    sess = session(profile, region)
     ath = sess.client("athena", region_name=region)
     qid = ath.start_query_execution(QueryString=sql, WorkGroup=workgroup)["QueryExecutionId"]
     t0 = time.monotonic()
