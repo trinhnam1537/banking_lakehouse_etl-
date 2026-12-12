@@ -16,6 +16,17 @@ fin:LoanEligibilityShape a sh:NodeShape ;
                   sh:message "không thấu chi trong 3 tháng gần nhất"@vi ;
                   rdfs:seeAlso fin:rule_loan_no_overdraft ] .
 
+fin:ClassicCardEligibilityShape a sh:NodeShape ;
+    rdfs:label "Đủ điều kiện chào Thẻ classic"@vi ;
+    sh:target [ a sh:SPARQLTarget ;
+        sh:select """PREFIX fin: <https://fingraph.hust.edu.vn/ontology#> SELECT ?this WHERE { ?this fin:candidateFor fin:ClassicCard }""" ] ;
+    sh:property [ sh:path fin:has_card_gold ;
+                  sh:minCount 1 ;
+                  sh:datatype xsd:double ;
+                  sh:maxInclusive 0.0 ;
+                  sh:message "khách chưa giữ thẻ vàng (không chào hạng thấp hơn hạng đang có)"@vi ;
+                  rdfs:seeAlso fin:rule_classic_no_downgrade ] .
+
 fin:JuniorCardEligibilityShape a sh:NodeShape ;
     rdfs:label "Đủ điều kiện chào Thẻ junior"@vi ;
     sh:target [ a sh:SPARQLTarget ;

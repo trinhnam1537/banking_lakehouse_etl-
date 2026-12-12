@@ -21,7 +21,7 @@
 
 <https://fingraph.hust.edu.vn/ontology> a owl:Ontology ;
     rdfs:label "FinGraph ontology"@en , "Ontology FinGraph"@vi ;
-    owl:versionInfo "1.1.0" ;
+    owl:versionInfo "1.2.0" ;
     dcterms:description "Tu vung chung cho lakehouse ngan hang gia lap: ben tham gia, tai khoan, san pham, vi tri, AML, nguon goc du lieu."@vi .
 
 # ---------- annotation cua du an ----------
@@ -543,3 +543,12 @@ fin:rule_junior_age a fin:EligibilityRule , owl:NamedIndividual ;
     rdfs:label "Thẻ junior: độ tuổi"@vi , "Junior card: age band"@en ;
     skos:definition "khách từ 25 đến 60 tuổi (giả định có con nhỏ)"@vi ;
     fin:appliesTo fin:JuniorCard ; fin:onFeature "age" ; fin:minValue 25.0 ; fin:maxValue 60.0 .
+
+# 1.2.0: khong chao hang thap hon hang khach dang giu. Dien dat bang chinh khung min/max (dac trung has_<ma> la 0/1),
+# nen he goi y, SHACL va agent nhan luat ma khong sua code. Truoc 1.2.0 co 235 khach dang giu the vang van duoc chao
+# the classic (do 12-12-2026).
+fin:rule_classic_no_downgrade a fin:EligibilityRule , owl:NamedIndividual ;
+    rdfs:label "Thẻ classic: không chào khi đã có thẻ vàng"@vi , "Classic card: no downgrade from gold"@en ;
+    skos:definition "khách chưa giữ thẻ vàng (không chào hạng thấp hơn hạng đang có)"@vi ;
+    rdfs:comment "Luat thu tu hang: GoldCard cao hon ClassicCard cung nhanh the."@vi ;
+    fin:appliesTo fin:ClassicCard ; fin:onFeature "has_card_gold" ; fin:maxValue 0.0 .
