@@ -5,6 +5,16 @@ Bản phân tích ngày 2026-12-06, sau khi xong P0 và P1-5, P1-6 (`docs/KE-HOA
 - liệt kê thành phần nào đã có, thành phần nào còn thiếu để thành một sản phẩm hoàn chỉnh;
 - nêu việc cần làm trong thời gian còn lại.
 
+> **Cập nhật 12-12.** Các mục 2–7 bên dưới giữ nguyên bản phân tích 12-06 để làm lịch sử; trạng thái mới ở bảng mục 6.
+> Đã xong từ 12-06:
+> - **S2, S3:** Reco API (Lambda + DynamoDB, IAM) và sự kiện phản hồi lên lake (`silver_corebank.reco_event`).
+> - **R1:** so sánh họ mô hình, `recsys/v2/reports/corebank/compare.md`.
+> - **R2:** vòng huấn luyện lại hằng tuần trên Fargate, có cổng champion / challenger và người duyệt (`docs/MLOPS.md`).
+> - **S1:** portal chạy như production trên EC2 riêng, sau CloudFront + Cognito (MFA).
+> - **App nhân viên mới** (React + FastAPI, `apps/web`): cùng image và cùng link với portal; link phục vụ giao diện nào là do con trỏ SSM quyết định.
+> - **Trang demo "Ưu đãi cho bạn"** (kênh số) trong app web: mô phỏng app ngân hàng cho vài khách mẫu, ghi sự kiện kênh `customer_app`.
+> Checklist kiểm thủ công sau khi deploy: `docs/KIEM-THU-APP.md`.
+
 ## 1. Định nghĩa sản phẩm cuối
 
 > **FinGraph là nền tảng dữ liệu cho ngân hàng bán lẻ.** Lakehouse trên AWS cộng đồ thị tri thức có ontology.
@@ -33,7 +43,7 @@ Ba tính từ phải chứng minh được khi bảo vệ:
 | **Chuyên viên chống gian lận** | Thấy giao dịch nghi ngờ trong vài giây; xem chất lượng luật | Grafana realtime; Portal: Gian lận thẻ |
 | **Chuyên viên phân tích** | Hỏi đáp tự do, SQL có kiểm soát | Portal: Trợ lý AI, Truy vấn SQL; MCP trong Claude |
 | **Khách hàng** | Xem tài khoản và ưu đãi dành cho mình, kèm lý do | Portal persona khách: Tài khoản của tôi, Ưu đãi cho bạn |
-| **Kênh số** (app ngân hàng, tổng đài, email) | Lấy gợi ý theo khách, gửi lại sự kiện hiển thị / nhấp / chấp nhận | **Reco API (chưa có)** |
+| **Kênh số** (app ngân hàng, tổng đài, email) | Lấy gợi ý theo khách, gửi lại sự kiện hiển thị / nhấp / chấp nhận | **Reco API** (12-06: có); minh hoạ bằng trang demo "Ưu đãi cho bạn" của app web và `recsys/v2/api_client.py` |
 | **Data engineer** | Vận hành pipeline, theo dõi chi phí, trôi dữ liệu, nghiệm thu | Step Functions, `refresh.py`, `onto_acceptance.py`, `cost_report.py` |
 
 ## 3. Hiện trạng: đã có gì, chạy ở đâu, truy cập thế nào
@@ -172,10 +182,10 @@ Ký hiệu: ✅ có và đã kiểm · 🟡 có nhưng cần sửa · ⬜ chưa 
 | Lý do có cấu trúc, "vì sao không", không dùng đặc trưng nhạy cảm | ✅ | |
 | Đánh giá offline, công bằng, KGE, trôi, vòng phản hồi có holdout | ✅ | RECSYS-V2 mục 12–13 |
 | A/B gán theo băm, holdout 10% | ✅ | |
-| So sánh với họ mô hình chuẩn (lọc cộng tác, mô hình chuỗi, mô hình đồ thị) | ⬜ | **Cần cho báo cáo môn** |
-| Huấn luyện lại khi trôi + so champion / challenger | 🟡 | Có `--retrain`; chưa chạy sau khi phát hiện trôi 2023-04 |
-| **Phục vụ qua API** (mục 5.2) | ⬜ | |
-| **Sự kiện phản hồi lên lake** | ⬜ | Thay file jsonl cục bộ |
+| So sánh với họ mô hình chuẩn (lọc cộng tác, mô hình chuỗi, mô hình đồ thị) | ✅ | `reports/corebank/compare.md` (12-06) |
+| Huấn luyện lại khi trôi + so champion / challenger | ✅ | Vòng hằng tuần trên Fargate, cổng so sánh + người duyệt (12-11); lịch tạm tắt tới sau demo |
+| **Phục vụ qua API** (mục 5.2) | ✅ | Lambda + DynamoDB, IAM SigV4 (12-06) |
+| **Sự kiện phản hồi lên lake** | ✅ | `POST /v1/events` → S3 → `silver_corebank.reco_event` (12-06) |
 
 ### 6.4 Trợ lý AI
 
@@ -192,10 +202,13 @@ Ký hiệu: ✅ có và đã kiểm · 🟡 có nhưng cần sửa · ⬜ chưa 
 | Trang | TT | Ghi chú |
 |---|---|---|
 | Tổng quan, Khách hàng 360, Điều tra AML, Gian lận thẻ, Truy vấn SQL, Trợ lý AI | ✅ | |
-| Gợi ý cho khách (RM), Chiến dịch, Giám sát, Đánh giá mù (pilot) | ✅ | Giám sát đọc sự kiện từ file cục bộ, cần chuyển sang bảng `reco_event` |
+| Gợi ý cho khách (RM), Chiến dịch, Giám sát, Đánh giá mù (pilot) | ✅ | Có `FINGRAPH_RECO_API_URL` thì sự kiện ghi qua Reco API và đọc từ `reco_event` |
 | Khách: Tài khoản của tôi, Ưu đãi cho bạn | ✅ | |
 | `page_mbd_reco` (khách MBD) | 🟡 | Có hàm nhưng không còn trong menu: xoá, hoặc ghi rõ là phần cũ |
-| Chạy trên máy chủ, không phụ thuộc laptop | ⬜ | Việc S1 |
+| Chạy trên máy chủ, không phụ thuộc laptop | ✅ | EC2 t4g.small, CloudFront + Cognito MFA (12-07 / 12-10) |
+| Trợ lý AI ẩn khách nhóm đối chứng (dùng chung `StaffTools` với app web) | ✅ | 12-12 |
+| **App nhân viên React + FastAPI** (`apps/web`): tư vấn khách, trợ lý, chiến dịch, rủi ro, vòng đời mô hình (gồm báo cáo đánh giá / độ lệch) | ✅ code, ⬜ chuyển link | Chờ apply hạ tầng PR #43 rồi `portal.ps1 ui web` |
+| **Trang demo "Ưu đãi cho bạn"** (kênh số, app web) | ✅ code | Chỉ khách mẫu (`FINGRAPH_DEMO_CLIENTS`); không lộ xác suất, câu mở lời của RM hay "vì sao không" |
 
 ## 7. Việc cần làm (thứ tự theo hạn)
 

@@ -18,12 +18,16 @@ Kỹ thuật ─▶ SSM port forward ─▶ 127.0.0.1:8502 ─▶ Streamlit (SQL
 | Trợ lý AI | Câu trả lời hiện dần, trích dẫn bấm được về nguồn | `staff` |
 | Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV | `staff` |
 | Trùng tên cấm vận, Gian lận thẻ | Hàng đợi AML; chất lượng luật cảnh báo | `staff` |
-| Vòng đời mô hình | Đọc báo cáo từng lượt huấn luyện | `staff` |
+| Vòng đời mô hình | Đọc báo cáo từng lượt huấn luyện; báo cáo đánh giá và độ lệch của bản đang phục vụ | `staff` |
 | | Duyệt bản mới, quay về bản cũ | chỉ `data-platform` |
+| Ưu đãi cho bạn (demo) | Mô phỏng màn hình app ngân hàng của một khách mẫu: lời chào và lý do, nút Đăng ký / Tìm hiểu / Ẩn; mỗi lần bấm là sự kiện kênh `customer_app` | `staff` |
 
 ## Quy tắc giữ ở máy chủ, không dựa vào giao diện
 
-- **Khách nhóm đối chứng không bao giờ hiện lời chào**, kể cả khi hỏi trợ lý AI (`assistant.StaffTools`).
+- **Khách nhóm đối chứng không bao giờ hiện lời chào**, kể cả khi hỏi trợ lý AI (`assistant.StaffTools`) và ở trang demo.
+- **Trang demo chỉ mở khách mẫu.** `FINGRAPH_DEMO_CLIENTS` (ví dụ `2,19,25`); không đặt thì lấy 6 khách đầu không thuộc nhóm đối chứng.
+  Khách thấy lời chào và lý do; không thấy xác suất, giá trị kỳ vọng, câu mở lời của RM hay "vì sao không". Ẩn một ưu đãi thì không chào lại
+  trong thời gian chờ (cùng chính sách với trang tư vấn).
 - **Duyệt mô hình cần biết đích danh ai bấm.** Cổng nội bộ không có đăng nhập nên chỉ xem được. Từ chối khi lượt đó không chờ
   duyệt, khi bản đang phục vụ đã đổi từ lúc mở trang, hoặc khi có vòng khác đang chạy. Chỉ quay về được bản đã từng phục vụ.
 - **Bản nháp của trợ lý chưa được kiểm chứng.** Chữ hiện dần là nháp; câu cuối mới qua bước kiểm trích dẫn và thay nháp.
@@ -58,6 +62,8 @@ Sửa giao diện thì chạy thêm `npm run dev` trong `ui/` (tự chuyển `/a
 
 - `pytest tests/web`: API, phân quyền, ẩn khách đối chứng, luật duyệt mô hình; không cần AWS.
 - `npm test` trong `ui/`; `npm run build` gồm cả kiểm kiểu.
+- CI chạy `pip-audit` (thư viện app) và `npm audit --omit=dev --audit-level=high`; có lỗ hổng thì không merge được.
+- Kiểm thủ công sau khi deploy: [docs/KIEM-THU-APP.md](../../docs/KIEM-THU-APP.md).
 - `bash apps/portal/docker/smoke.sh <image>`: dựng image thật, chạy cả hai cách chọn giao diện (CI chạy ở mỗi PR).
 
 ## Deploy và chuyển link
