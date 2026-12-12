@@ -55,6 +55,13 @@ jobs:
       - name: pytest
         run: python -m pytest -q
 
+      # Lo hong da cong bo trong thu vien cua app (image portal / web); co lo hong thi khong merge duoc
+      - name: pip-audit (thu vien app)
+        if: matrix.python == '3.12'
+        run: |
+          pip install pip-audit
+          pip-audit -r apps/portal/requirements.txt -r apps/web/requirements.txt
+
   web-ui:
     name: Web UI (React)
     runs-on: ubuntu-latest
@@ -69,6 +76,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/ui/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high   # chi thu vien vao ban build; muc cao tro len thi chan
       - run: npm test
       - run: npm run build   # gom kiem kieu TypeScript
 
