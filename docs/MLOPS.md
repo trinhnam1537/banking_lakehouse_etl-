@@ -3,7 +3,9 @@
 Tài liệu cho người vận hành: vòng hằng tuần làm gì, khi nào cần người, và xử lý ra sao khi có lỗi.
 Mã: `recsys/v2/pipeline.py`. Hạ tầng: repo hạ tầng, `terraform/modules/recsys_train`.
 
-> **Trạng thái (11-12-2026):** đã chạy thật trên máy hai bước `check` và `train`. Hạ tầng Fargate đã viết và plan, **chưa apply**.
+> **Trạng thái (11-12-2026):** đang chạy trên Fargate, lịch Chủ nhật 22:00 đã bật. Vòng đầu `weekly-20261211-143503` mất 16,5 phút,
+> ứng viên không đạt cổng nên giữ champion. `rollback` đã chạy thật (về chính champion hiện tại); `approve` chưa chạy thật.
+> Vòng tuần chưa dựng lại đồ thị `onto`: khách mới chưa có trong đồ thị nhận gợi ý dự phòng theo độ phổ biến.
 
 ## 1. Một vòng
 
