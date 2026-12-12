@@ -397,10 +397,11 @@ def page_assistant():
         return
     st.chat_message("user").markdown(qn)
     from agent import loop as L
-    from agent.tools import AthenaBackend, NeptuneBackend, Tools
+    from agent.tools import AthenaBackend, NeptuneBackend
+    from apps.web.assistant import StaffTools      # cùng bộ lọc với app web: khách nhóm đối chứng không lộ lời chào qua trợ lý
 
     s, used = session_for(P.profile), []
-    tools = Tools(AthenaBackend(P.workgroup, session=s), graph=NeptuneBackend(session=s) if P.graph else None)
+    tools = StaffTools(AthenaBackend(P.workgroup, session=s), graph=NeptuneBackend(session=s) if P.graph else None)
     with st.chat_message("assistant"):
         try:
             with st.spinner("Đang tra dữ liệu…"):

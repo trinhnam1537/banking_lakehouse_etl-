@@ -18,7 +18,7 @@ Nhân viên ──(SSM port forward)──▶ Portal trên EC2 (container, chỉ
 
 | Công việc | Trang | Làm được gì |
 |---|---|---|
-| Mọi người | Trang chủ, Trợ lý AI | Tình trạng bộ gợi ý, lối tắt; hỏi đáp có trích dẫn (mỗi câu độc lập) |
+| Mọi người | Trang chủ, Trợ lý AI | Tình trạng bộ gợi ý, lối tắt; hỏi đáp có trích dẫn (mỗi câu độc lập), dùng chung bộ lọc khách đối chứng với app web (`StaffTools`) |
 | Quan hệ khách hàng | Gợi ý cho khách | Nên chào gì, lý do, vì sao không chào sản phẩm khác; ghi phản hồi của khách |
 | | Khách hàng 360 | Hồ sơ, số dư, dòng tiền, gợi ý, quan hệ trên đồ thị (bấm mới tải) |
 | Marketing | Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV |
@@ -30,7 +30,7 @@ Nhân viên ──(SSM port forward)──▶ Portal trên EC2 (container, chỉ
 
 ## Quy tắc nghiệp vụ
 
-- **Khách nhóm đối chứng (holdout, 10%) không bao giờ hiện lời chào**: ở trang gợi ý, 360 và danh sách chiến dịch. Định nghĩa
+- **Khách nhóm đối chứng (holdout, 10%) không bao giờ hiện lời chào**: ở trang gợi ý, 360, danh sách chiến dịch và trợ lý AI. Định nghĩa
   duy nhất: `recsys.v2.online.in_holdout`.
 - **Một bộ gợi ý.** Có `FINGRAPH_RECO_API_URL` thì đọc Reco API, không có thì đọc `reco_topk` / `reco_reason`; hai đường cho
   cùng nội dung (`apps/portal/reco.py`, có test).
@@ -64,6 +64,5 @@ Biến môi trường: `FINGRAPH_PERSONAS` (khoá persona), `FINGRAPH_RECO_API_U
 ## Hạn chế
 
 - Cổng nội bộ (SSM) không có đăng nhập: phản hồi ghi ở đó không biết ai bấm. Link công khai thì có, qua Cognito.
-- Trợ lý AI đọc thẳng `reco_topk`, **chưa ẩn khách holdout** như các trang khác (bản ở app mới đã ẩn).
 - Dữ liệu các tháng gần đây do hệ thống mô phỏng sinh ra; giá trị sản phẩm và chi phí liên hệ là giả định.
 - Trang khách hàng (persona customer) chỉ chạy trên máy cá nhân.

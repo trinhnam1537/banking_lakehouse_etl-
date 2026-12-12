@@ -285,6 +285,22 @@ def test_han_muc_tro_ly_ai(monkeypatch):
     assert "hết 0 câu hỏi hôm nay" in texts(at) and not at.exception
 
 
+def test_tro_ly_ai_dung_tool_an_khach_doi_chung(monkeypatch):
+    from agent import loop as L
+
+    seen = []
+
+    def ask(q, tools, client, model, provider=None, **kw):
+        seen.append(type(tools).__name__)
+        return L.Answer("Xong", True, turns=1)
+    monkeypatch.setattr(L, "make_client", lambda p: (None, "m"))
+    monkeypatch.setattr(L, "ask", ask)
+    at = build(monkeypatch, who("staff"), **AUTH)
+    open_page(at, "Trợ lý AI")
+    at.chat_input[0].set_value("Khách 3 nên chào gì?").run()
+    assert seen == ["StaffTools"] and not at.exception
+
+
 def test_dang_xuat(monkeypatch):
     at = build(monkeypatch, who("staff"), **AUTH)
     next(b for b in at.sidebar.button if b.label == "Đăng xuất").click().run()
