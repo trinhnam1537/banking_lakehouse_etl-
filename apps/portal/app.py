@@ -311,6 +311,12 @@ def page_aml():
         st.json(out)
 
 
+def page_compliance():
+    from apps.portal import compliance_page
+
+    compliance_page.render(lambda sql: query(P, sql))
+
+
 def page_fraud():
     st.header("Gian lận thẻ: chất lượng luật cảnh báo")
     s = query(P, D.SQL_FRAUD_SUMMARY)
@@ -780,7 +786,7 @@ def page_reco_pilot():
 
 
 WORK = {"Tất cả": None, "Quan hệ khách hàng": ("Gợi ý cho khách", "Khách hàng 360"),
-        "Marketing": ("Chiến dịch", "Giám sát gợi ý"), "Rủi ro": ("Điều tra AML", "Gian lận thẻ", "Khách hàng 360"),
+        "Marketing": ("Chiến dịch", "Giám sát gợi ý"), "Rủi ro": ("Tuân thủ", "Điều tra AML", "Gian lận thẻ", "Khách hàng 360"),
         "Phân tích dữ liệu": ("Danh mục dữ liệu", "Truy vấn SQL", "Giám sát gợi ý")}
 OPS = "Vận hành hệ thống"
 
@@ -788,7 +794,8 @@ if P.customer:
     pages = {"Tài khoản của tôi": page_my_account, "Ưu đãi cho bạn": page_my_offers}
 else:
     pages = {"Trang chủ": page_home, "Gợi ý cho khách": page_reco_rm, "Khách hàng 360": page_customer360,
-             "Chiến dịch": page_reco_campaign, "Giám sát gợi ý": page_reco_monitor, "Điều tra AML": page_aml,
+             "Chiến dịch": page_reco_campaign, "Giám sát gợi ý": page_reco_monitor, "Tuân thủ": page_compliance,
+             "Điều tra AML": page_aml,
              "Gian lận thẻ": page_fraud, "Danh mục dữ liệu": page_overview, "Truy vấn SQL": page_sql,
              "Trợ lý AI": page_assistant}
     from recsys.v2 import pilot as _PL

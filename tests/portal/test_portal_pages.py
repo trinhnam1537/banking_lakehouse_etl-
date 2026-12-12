@@ -13,7 +13,8 @@ from recsys.v2.online import in_holdout     # noqa: E402
 APP = str(Path(__file__).resolve().parents[2] / "apps" / "portal" / "app.py")
 HOLD = next(str(i) for i in range(3, 500) if in_holdout(i))
 UID = "a" * 32
-PAGES = ["Trang chủ", "Gợi ý cho khách", "Khách hàng 360", "Chiến dịch", "Giám sát gợi ý", "Điều tra AML", "Gian lận thẻ",
+PAGES = ["Trang chủ", "Gợi ý cho khách", "Khách hàng 360", "Chiến dịch", "Giám sát gợi ý", "Tuân thủ", "Điều tra AML",
+         "Gian lận thẻ",
          "Danh mục dữ liệu", "Truy vấn SQL", "Trợ lý AI"]
 
 
@@ -62,7 +63,22 @@ def fake_sql(session, workgroup, sql, timeout_s=90, max_rows=1000):
     if "reco_score" in sql:
         return [{"client_id": str(i), "p_calibrated": "0.1", "expected_value": "5", "scored_month": "2023-10-01",
                  "model_version": "v"} for i in range(1, 1501)][:max_rows]
+    for key, rows in COMPLIANCE.items():
+        if key in sql:
+            return rows
     return []
+
+
+# Trang Tuân thủ: mỗi câu SQL nhận ra bằng một chuỗi riêng của nó
+COMPLIANCE = {
+    "review_queue": [{"cases": "2756", "accounts": "22279", "sanctioned": "66435", "review_queue": "19", "ownership": "4081"}],
+    "AS typology": [{"typology": "CYCLE", "cases": "367", "txn": "3000"}, {"typology": "FAN-IN", "cases": "355", "txn": "2900"}],
+    "AS day": [{"day": "2023-01-05", "cases": "12"}, {"day": "2023-01-06", "cases": "30"}],
+    "AS bank": [{"bank": "Ngân hàng AML 0", "accounts": "257", "cases": "257"}],
+    "AS band": [{"band": "0,6 – 0,7", "pairs": "17"}, {"band": "0,8 – 0,9", "pairs": "1"}],
+    "severity = 'any'": [{"rule": "MULTI_RULE_2", "n": "102630", "tp": "442", "fp": "12", "fn": "2", "precision": "0.97",
+                          "recall": "0.99", "alert_rate": "0.004", "eval_from": "2026-11-30", "eval_to": "2027-02-02"}],
+}
 
 
 def build(monkeypatch, user=None, **env):
@@ -197,6 +213,20 @@ def test_chien_dich_hien_ten_va_so_tai_khoan(named):
     df = next(d.value for d in named.dataframe if "Mã khách" in d.value)
     assert list(df.columns[:3]) == ["Khách hàng", "Số tài khoản", "Mã khách"]
     assert df.set_index("Mã khách").loc["2", "Khách hàng"] == "Denisa D."
+
+
+def test_trang_tuan_thu(app):
+    open_page(app, "Tuân thủ")
+    assert not app.exception and not app.error
+    assert [m.value for m in app.metric][:2] == ["2.756", "22.279"]
+    assert "Kết hợp ≥ 2 luật" in app.dataframe[-1].value["Luật"].tolist()
+    assert "102.630 giao dịch" in texts(app)
+
+
+def test_menu_rui_ro_co_trang_tuan_thu(app):
+    app.selectbox(key="work").set_value("Rủi ro").run()
+    assert app.radio(key="page_analyst").options == ["Trang chủ", "Tuân thủ", "Điều tra AML", "Gian lận thẻ",
+                                                    "Khách hàng 360", "Trợ lý AI"] and not app.exception
 
 
 def test_menu_theo_cong_viec(app):
