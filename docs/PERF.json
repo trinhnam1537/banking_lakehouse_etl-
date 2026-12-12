@@ -1,0 +1,169 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "profile": "fg-de-mcp"
+ },
+ "latency": [
+  {
+   "name": "Reco API (Lambda URL + DynamoDB), máy cá nhân → AWS",
+   "n": 30,
+   "p50_ms": 250.8,
+   "p95_ms": 307.3,
+   "max_ms": 503.9,
+   "mean_ms": 266.2,
+   "kind": "lookup",
+   "first_call_ms": 369.9
+  },
+  {
+   "name": "DynamoDB GetItem, máy cá nhân → AWS",
+   "n": 30,
+   "p50_ms": 57.5,
+   "p95_ms": 79.3,
+   "max_ms": 79.5,
+   "mean_ms": 61.1,
+   "kind": "lookup"
+  },
+  {
+   "name": "Athena: Tra gợi ý 1 khách (Iceberg, gold)",
+   "n": 8,
+   "p50_ms": 1057.4,
+   "p95_ms": 1894.7,
+   "max_ms": 1894.7,
+   "mean_ms": 1205.0,
+   "kind": "lookup",
+   "key": "point_reco",
+   "engine_p50_ms": 657,
+   "engine_p95_ms": 1404,
+   "queue_p50_ms": 54,
+   "scanned_mb": 0.05
+  },
+  {
+   "name": "Athena: Hồ sơ 360 một khách trên đồ thị (entity + triple)",
+   "n": 8,
+   "p50_ms": 2176.6,
+   "p95_ms": 6130.5,
+   "max_ms": 6130.5,
+   "mean_ms": 2937.9,
+   "kind": "lookup",
+   "key": "point_customer360",
+   "engine_p50_ms": 1779,
+   "engine_p95_ms": 5738,
+   "queue_p50_ms": 57,
+   "scanned_mb": 131.93
+  },
+  {
+   "name": "Athena: Đồ thị 2 bước: vụ rửa tiền → tài khoản → chủ sở hữu",
+   "n": 8,
+   "p50_ms": 1998.8,
+   "p95_ms": 2733.4,
+   "max_ms": 2733.4,
+   "mean_ms": 2171.5,
+   "kind": "analytic",
+   "key": "graph_2hop",
+   "engine_p50_ms": 1542,
+   "engine_p95_ms": 2274,
+   "queue_p50_ms": 53,
+   "scanned_mb": 69.52
+  },
+  {
+   "name": "Athena: Tổng hợp toàn đồ thị: số đỉnh nguồn khác nhau theo quan hệ (8,4 triệu cạnh)",
+   "n": 8,
+   "p50_ms": 1894.7,
+   "p95_ms": 3601.5,
+   "max_ms": 3601.5,
+   "mean_ms": 2262.6,
+   "kind": "analytic",
+   "key": "agg_graph",
+   "engine_p50_ms": 1370,
+   "engine_p95_ms": 3237,
+   "queue_p50_ms": 53,
+   "scanned_mb": 124.44
+  },
+  {
+   "name": "Athena: Tổng hợp bảng lớn: Santander theo tháng × phân khúc (13,6 triệu dòng)",
+   "n": 8,
+   "p50_ms": 1926.3,
+   "p95_ms": 2199.1,
+   "max_ms": 2199.1,
+   "mean_ms": 1947.3,
+   "kind": "analytic",
+   "key": "agg_santander",
+   "engine_p50_ms": 1377,
+   "engine_p95_ms": 1744,
+   "queue_p50_ms": 54,
+   "scanned_mb": 21.11
+  }
+ ],
+ "glue": [
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.build_graph",
+   "worker": "2 × G.1X",
+   "runs": 1,
+   "median_s": 267,
+   "dates": "06-11..06-11",
+   "dpu_hours": 0.148,
+   "usd": 0.065
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.build_graph",
+   "worker": "4 × G.2X",
+   "runs": 6,
+   "median_s": 608,
+   "dates": "22-11..06-12",
+   "dpu_hours": 1.352,
+   "usd": 0.595
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.build_graph",
+   "worker": "10 × G.1X",
+   "runs": 4,
+   "median_s": 457,
+   "dates": "07-11..07-11",
+   "dpu_hours": 1.269,
+   "usd": 0.559
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.derive",
+   "worker": "4 × G.1X",
+   "runs": 4,
+   "median_s": 110,
+   "dates": "07-11..07-11",
+   "dpu_hours": 0.122,
+   "usd": 0.054
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.derive",
+   "worker": "4 × G.2X",
+   "runs": 5,
+   "median_s": 77,
+   "dates": "22-11..06-12",
+   "dpu_hours": 0.171,
+   "usd": 0.075
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.export_neptune",
+   "worker": "2 × G.1X",
+   "runs": 3,
+   "median_s": 188,
+   "dates": "07-11..22-11",
+   "dpu_hours": 0.104,
+   "usd": 0.046
+  },
+  {
+   "job": "fingraph-dev-onto-spark",
+   "task": "onto.export_neptune",
+   "worker": "10 × G.1X",
+   "runs": 1,
+   "median_s": 143,
+   "dates": "07-11..07-11",
+   "dpu_hours": 0.397,
+   "usd": 0.175
+  }
+ ]
+}
