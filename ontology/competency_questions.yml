@@ -27,7 +27,8 @@
   # 1.1.0: trả lời bằng lý do có cấu trúc (fin:hasReason -> fin:Reason, fin:supportedBy -> bằng chứng trên đồ thị)
   # và luật đủ điều kiện (fin:EligibilityRule). frequentlyFollowedBy chỉ dùng khi có lift đủ lớn (hiện chưa có cạnh).
   concepts: [fin:Recommendation, fin:recommends, fin:forCustomer, fin:hasReason, fin:Reason, fin:supportedBy,
-             fin:EligibilityRule, fin:frequentlyFollowedBy, fin:Loan]
+             fin:EligibilityRule, fin:Loan]
+  optional_concepts: [fin:frequentlyFollowedBy]
 
 - id: CQ5
   question: "Tiền gửi có kỳ hạn ở Bank Marketing và ở Santander có phải cùng một sản phẩm?"

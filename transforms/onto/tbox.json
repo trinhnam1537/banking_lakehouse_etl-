@@ -1004,7 +1004,16 @@
    ],
    "pitch_vi": "Khách rút tiền mặt thường xuyên; thẻ giúp thanh toán không tiền mặt, miễn phí năm đầu.",
    "rank": 2,
-   "rules": [],
+   "rules": [
+    {
+     "feature": "has_card_gold",
+     "id": "fin:rule_classic_no_downgrade",
+     "label_vi": "Thẻ classic: không chào khi đã có thẻ vàng",
+     "max": 0.0,
+     "min": null,
+     "text_vi": "khách chưa giữ thẻ vàng (không chào hạng thấp hơn hạng đang có)"
+    }
+   ],
    "value": 1500.0
   },
   {
@@ -1498,5 +1507,5 @@
    "transitive": false
   }
  ],
- "version": "1.1.0"
+ "version": "1.2.0"
 }

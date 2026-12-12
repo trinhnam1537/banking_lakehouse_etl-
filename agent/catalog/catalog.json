@@ -190,7 +190,8 @@
    "definition": "The co han muc chi tieu.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:CreditCard",
    "label_en": "Credit card",
@@ -213,7 +214,8 @@
    "definition": "San pham ngan hang cap von / han muc cho khach.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:CreditProduct",
    "label_en": "Credit product",
@@ -235,7 +237,8 @@
    "definition": "Tai khoan giao dich hang ngay.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:CurrentAccount",
    "label_en": "Current account",
@@ -266,7 +269,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "mbd"
+    "mbd",
+    "santander"
    ],
    "iri": "fin:Customer",
    "label_en": "Customer",
@@ -285,7 +289,8 @@
     "silver_corebank.account",
     "silver_corebank.client",
     "silver_corebank.disp",
-    "silver_mbd.target_month"
+    "silver_mbd.target_month",
+    "silver_santander.customer_month"
    ]
   },
   {
@@ -313,7 +318,8 @@
    "graph_sources": [
     "bank_marketing",
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:DepositProduct",
    "label_en": "Deposit product",
@@ -335,7 +341,9 @@
   {
    "children": [],
    "definition": "Hop dong phai sinh.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:Derivative",
    "label_en": "Derivative",
    "label_vi": "Phái sinh",
@@ -371,7 +379,9 @@
   {
    "children": [],
    "definition": "Tai khoan chi giao dich tren kenh so.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:EAccount",
    "label_en": "e-account",
    "label_vi": "Tài khoản điện tử",
@@ -399,7 +409,9 @@
   {
    "children": [],
    "definition": "Chung chi quy.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:Fund",
    "label_en": "Fund",
    "label_vi": "Quỹ đầu tư",
@@ -449,7 +461,9 @@
   {
    "children": [],
    "definition": "Cam ket thanh toan thay khach.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:Guarantee",
    "label_en": "Guarantee",
    "label_vi": "Bảo lãnh",
@@ -490,7 +504,9 @@
     "fin:Securities"
    ],
    "definition": "San pham dau tu cua khach qua ngan hang.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:InvestmentProduct",
    "label_en": "Investment product",
    "label_vi": "Sản phẩm đầu tư",
@@ -504,7 +520,9 @@
   {
    "children": [],
    "definition": "Tai khoan cho nguoi chua thanh nien.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:JuniorAccount",
    "label_en": "Junior account",
    "label_vi": "Tài khoản trẻ em",
@@ -561,7 +579,8 @@
    "definition": "Khoan vay tra gop.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:Loan",
    "label_en": "Loan",
@@ -608,7 +627,9 @@
   {
    "children": [],
    "definition": "Tien gui co ky han dai.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:LongTermDeposit",
    "label_en": "Long-term deposit",
    "label_vi": "Tiền gửi dài hạn",
@@ -624,7 +645,9 @@
   {
    "children": [],
    "definition": "Tien gui co ky han trung binh.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:MediumTermDeposit",
    "label_en": "Medium-term deposit",
    "label_vi": "Tiền gửi trung hạn",
@@ -652,7 +675,9 @@
   {
    "children": [],
    "definition": "Khoan vay co the chap bat dong san.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:Mortgage",
    "label_en": "Mortgage",
    "label_vi": "Vay thế chấp",
@@ -709,7 +734,8 @@
     "berka",
     "corebank",
     "mbd",
-    "opensanctions"
+    "opensanctions",
+    "santander"
    ],
    "iri": "fin:Party",
    "label_en": "Party",
@@ -732,7 +758,8 @@
     "silver_corebank.disp",
     "silver_corebank.trans",
     "silver_mbd.target_month",
-    "silver_opensanctions.entity"
+    "silver_opensanctions.entity",
+    "silver_santander.customer_month"
    ]
   },
   {
@@ -745,7 +772,8 @@
    "definition": "Dich vu chuyen / thu tien dinh ky.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:PaymentService",
    "label_en": "Payment service",
@@ -760,7 +788,9 @@
   {
    "children": [],
    "definition": "Tai khoan nhan luong.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:PayrollAccount",
    "label_en": "Payroll account",
    "label_vi": "Tài khoản nhận lương",
@@ -776,7 +806,9 @@
   {
    "children": [],
    "definition": "Nhan luong qua ngan hang.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:PayrollService",
    "label_en": "Payroll service",
    "label_vi": "Dịch vụ chi lương",
@@ -792,7 +824,9 @@
   {
    "children": [],
    "definition": "Quy huu tri tu nguyen.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:PensionPlan",
    "label_en": "Pension plan",
    "label_vi": "Kế hoạch hưu trí",
@@ -809,7 +843,8 @@
    "children": [],
    "definition": "Nhan luong huu qua ngan hang.",
    "graph_sources": [
-    "berka"
+    "berka",
+    "santander"
    ],
    "iri": "fin:PensionReceipt",
    "label_en": "Pension receipt",
@@ -831,7 +866,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "opensanctions"
+    "opensanctions",
+    "santander"
    ],
    "iri": "fin:Person",
    "label_en": "Person",
@@ -850,7 +886,8 @@
     "silver_corebank.account",
     "silver_corebank.client",
     "silver_corebank.disp",
-    "silver_opensanctions.entity"
+    "silver_opensanctions.entity",
+    "silver_santander.customer_month"
    ]
   },
   {
@@ -867,7 +904,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "mbd"
+    "mbd",
+    "santander"
    ],
    "iri": "fin:Product",
    "label_en": "Product",
@@ -893,7 +931,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "mbd"
+    "mbd",
+    "santander"
    ],
    "iri": "fin:ProductHolding",
    "label_en": "Product holding",
@@ -917,7 +956,8 @@
     "silver_corebank.disp",
     "silver_corebank.loan",
     "silver_corebank.trans",
-    "silver_mbd.target_month"
+    "silver_mbd.target_month",
+    "silver_santander.customer_month"
    ]
   },
   {
@@ -959,7 +999,8 @@
    "definition": "Thanh toan hoa don ho gia dinh dinh ky.",
    "graph_sources": [
     "berka",
-    "corebank"
+    "corebank",
+    "santander"
    ],
    "iri": "fin:RecurringPayment",
    "label_en": "Recurring payment",
@@ -1016,7 +1057,9 @@
   {
    "children": [],
    "definition": "Tai khoan tiet kiem khong ky han.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:SavingsAccount",
    "label_en": "Savings account",
    "label_vi": "Tài khoản tiết kiệm",
@@ -1033,7 +1076,9 @@
   {
    "children": [],
    "definition": "Co phieu, trai phieu luu ky qua ngan hang.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:Securities",
    "label_en": "Securities",
    "label_vi": "Chứng khoán",
@@ -1049,7 +1094,9 @@
   {
    "children": [],
    "definition": "Tien gui co ky han ngan.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:ShortTermDeposit",
    "label_en": "Short-term deposit",
    "label_vi": "Tiền gửi ngắn hạn",
@@ -1065,7 +1112,9 @@
   {
    "children": [],
    "definition": "Nop thue qua ngan hang.",
-   "graph_sources": [],
+   "graph_sources": [
+    "santander"
+   ],
    "iri": "fin:TaxPayment",
    "label_en": "Tax payment",
    "label_vi": "Nộp thuế",
@@ -1086,7 +1135,8 @@
    ],
    "definition": "Tien gui co ky han, lai suat co dinh.",
    "graph_sources": [
-    "bank_marketing"
+    "bank_marketing",
+    "santander"
    ],
    "iri": "fin:TermDeposit",
    "label_en": "Term deposit",
@@ -1120,7 +1170,7 @@
    "silver_tables": []
   }
  ],
- "ontology_version": "1.1.0",
+ "ontology_version": "1.2.0",
  "properties": [
   {
    "definition": "So tien goc cua san pham / canh.",
@@ -1209,7 +1259,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "mbd"
+    "mbd",
+    "santander"
    ],
    "iri": "fin:hasHolding",
    "kind": "object",
@@ -1361,7 +1412,8 @@
     "bank_marketing",
     "berka",
     "corebank",
-    "mbd"
+    "mbd",
+    "santander"
    ],
    "iri": "fin:ofProduct",
    "kind": "object",
@@ -1531,6 +1583,7 @@
   "berka",
   "corebank",
   "mbd",
-  "opensanctions"
+  "opensanctions",
+  "santander"
  ]
 }
