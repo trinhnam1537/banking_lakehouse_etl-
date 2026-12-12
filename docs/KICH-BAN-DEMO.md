@@ -1,7 +1,7 @@
-# Kịch bản demo FinGraph (bản 11-12-2026)
+# Kịch bản demo FinGraph (bản 12-12-2026)
 
-Khoảng 25 phút, 6 phần: luồng dữ liệu, phân quyền, streaming, gợi ý, trợ lý AI, giám sát. Số liệu kỳ vọng đo lại trên hệ thống thật tối
-10-12-2026. Cột **Dự phòng** là việc làm ngay khi bước đó hỏng, không dừng lại sửa trước khán giả.
+Khoảng 25 phút, 6 phần: luồng dữ liệu, phân quyền, streaming, gợi ý, trợ lý AI, giám sát. Số liệu kỳ vọng đo lại trên hệ thống thật trưa
+12-12-2026 (sau vòng gợi ý hằng tuần 11-12, champion `v2-20261205-1600`, tháng chấm 2023-11). Cột **Dự phòng** là việc làm ngay khi bước đó hỏng, không dừng lại sửa trước khán giả.
 
 ## 0. Chuẩn bị
 
@@ -12,18 +12,19 @@ Khoảng 25 phút, 6 phần: luồng dữ liệu, phân quyền, streaming, gợ
 | Tạo bảng nhận diện khách | `aws glue start-job-run --job-name fingraph-dev-gold-spark --arguments '{\"--TRANSFORM\":\"gold.corebank_customer_card\"}'` sau khi CI deploy xong | Portal có ô chọn khách theo tên / số tài khoản |
 | Chốt bản portal | Không merge thêm vào `main` của repo ETL sau giờ chốt: merge là deploy | Phiên bản ở cuối thanh bên không đổi |
 | Đóng portal cũ chạy trên máy cá nhân | Tắt cửa sổ `streamlit` đang giữ cổng 8501 | `localhost:8501` không còn mở bản cũ |
+| Không chạy vòng gợi ý trước demo | Không gọi `mlops.ps1 run` / `approve` / `rollback`. Lịch tự chạy **Chủ nhật 22:00**: demo sau giờ đó thì số ở mục 4 sẽ đổi | Gợi ý khách 14624 vẫn là khoản vay 13,3% |
 
 ### Trước giờ demo 45 phút
 
 ```powershell
 cd D:\hust_materials\Do_an_Trinh_hai_nam\Hai_nam_graduation_project
 git pull
-. .\docs\iam\assume-all.ps1 -NewMfa              # persona chỉ sống 1 giờ; chạy lại (không cần mã) ngay trước giờ demo
+. .\docs\iam\assume-all.ps1                      # 4 mã MFA (mỗi role một mã), credential sống 12 giờ: chạy một lần buổi chiều là đủ
 ..\portal-venv\Scripts\python.exe scripts\lf-check.py    # 17/17
 .\scripts\portal.ps1 open                        # cửa sổ A: portal trên EC2 (vai trò nhân viên)
 
 # Cửa sổ B: portal trên máy, có đủ 3 vai trò để demo phân quyền
-cd ..\wt-santander
+cd ..\banking_lakehouse_etl                       # nhánh main (cùng bản với máy portal); wt-santander là nhánh cũ
 ..\portal-venv-168\Scripts\streamlit.exe run apps\portal\app.py --server.port 8503
 
 # Streaming đang TẮT: bật trước ít nhất 30 phút để dashboard có số liệu
@@ -47,7 +48,7 @@ Ví dụ xuyên suốt: **Santander**, bộ dữ liệu ngân hàng thật 13,6 
 |---|---|---|---|
 | 1.1 | Chiếu sơ đồ kiến trúc (README repo ETL) | | Nguồn → raw → silver → pre-train / gold → ứng dụng |
 | 1.2 | Step Functions `fingraph-dev-job-runner`, lần chạy `src-santander_train` rồi `slv-santander_customer_month` | Cả hai SUCCEEDED, bước sau tự kích | "Chỉ kích bước đầu. Silver tự chạy khi raw có dữ liệu mới" |
-| 1.3 | Glue `slv-spark`, lần chạy 22:21 ngày 10-12 | 401 giây, 5 máy | "13.647.309 dòng, 0 trùng khoá, 0 giá trị sai kiểu. Nạp nhầm file cắt bớt thì job tự dừng" |
+| 1.3 | Glue `slv-spark`, lần chạy 22:21 ngày 10-12 | Console Glue ghi 474 giây, 5 máy | "13.647.309 dòng, 0 trùng khoá, 0 giá trị sai kiểu. Nạp nhầm file cắt bớt thì job tự dừng" |
 | 1.4 | Portal B, vai trò Data engineer, trang Truy vấn SQL: `SELECT split, count(*) FROM track_a_pretrain.uc2_next_product_santander GROUP BY 1` | train 10.832.344; valid 923.414; test 926.663; live 931.453; unlabeled 33.435 | "Chia theo thời gian, nên mô hình không được nhìn tương lai" |
 
 **Dự phòng:** chiếu `docs/RECSYS-SANTANDER.md` mục 3 và 6.1. Không chạy lại job trước khán giả: mất khoảng 10 phút.
@@ -67,7 +68,7 @@ Portal B (cổng 8503), trang Truy vấn SQL.
 Muốn nói ý quản trị hạ tầng bị từ chối thì phải chạy `lf-check.py` **khi phiên TerraformAdmin còn hạn**. Hết hạn thì script vẫn báo đạt vì
 nhầm "không có credential" với "bị từ chối".
 
-**Dự phòng:** báo hết phiên thì chạy lại `assume-all.ps1` (10 giây, không cần mã).
+**Dự phòng:** báo hết phiên thì chạy lại `assume-all.ps1 -Only fg-de-mcp,fg-analyst-mcp,fg-client2-mcp` (mỗi profile một mã MFA, khoảng 1 phút).
 
 ## 3. Streaming: gian lận thẻ (4 phút)
 
@@ -89,13 +90,13 @@ này được che ngay ở pipeline, nhân viên vẫn nhận ra khách mà khô
 
 | # | Làm | Kỳ vọng | Nói |
 |---|---|---|---|
-| 4.1 | Khách **14624** | **Khoản vay**, 22,7%. Lý do: gắn bó 5 tháng, rút tiền mặt nhiều hơn 85% khách, không thấu chi | "Mỗi lý do là một con số kiểm chứng được" |
-| 4.2 | Cùng khách, mở "Vì sao chưa chào" | Thẻ vàng: cần số dư ≥ 50.000 CZK, hiện 30.379. Thẻ junior: chưa đủ điều kiện tuổi | "Luật nằm trong ontology. Sửa luật là mọi kênh đổi theo, không sửa code" |
-| 4.3 | Khách **2** | **Thẻ vàng**, 3,9%; số dư 69.665 CZK, đủ điều kiện. Khoản vay và thẻ classic: đã có | "Khách khác, gợi ý khác, lý do khác" |
+| 4.1 | Khách **14624** | **Khoản vay**, 13,3%. Lý do: gắn bó 6 tháng (thấp hơn 84% khách), rút tiền mặt 11 lần / 3 tháng (cao hơn 71% khách), không thấu chi | "Mỗi lý do là một con số kiểm chứng được" |
+| 4.2 | Cùng khách, mở "Vì sao chưa chào" | Thẻ vàng: cần số dư ≥ 50.000 CZK, hiện 37.812. Thẻ junior: cần 25–60 tuổi, khách 21 tuổi. Thẻ classic: đã có | "Luật nằm trong ontology. Sửa luật là mọi kênh đổi theo, không sửa code" |
+| 4.3 | Khách **2** | **Thẻ vàng**, 3,9%; số dư 74.949 CZK (cao hơn 58% khách), đủ điều kiện. Khoản vay, thẻ classic, thẻ junior: đã có | "Khách khác, gợi ý khác, lý do khác" |
 | 4.4 | Trang Chiến dịch, sản phẩm khoản vay | Danh sách khách và ước tính kết quả | "Chiều ngược lại: có sản phẩm, tìm khách" |
 | 4.5 | Chiếu `docs/RECSYS-SANTANDER.md` mục 6.2 | Gợi ý đầu đúng 81% trong khoảng 20 sản phẩm; cách phổ biến nhất 45% | "Cùng kiến trúc, kiểm trên bộ chuẩn quốc tế, Kaggle chấm độc lập: 0,0283" |
 
-**Không dùng khách 3757:** đã có thẻ vàng mà vẫn được chào thẻ classic (237 khách bị như vậy). Nếu bị hỏi: thiếu luật "không chào hạng thấp hơn",
+**Không dùng khách 3757:** đã có thẻ vàng mà vẫn được chào thẻ classic (235 khách bị như vậy, đo 12-12). Nếu bị hỏi: thiếu luật "không chào hạng thấp hơn",
 sẽ thêm vào ontology.
 
 **Dự phòng:** Reco API lỗi thì trợ lý AI và trang 360 vẫn đọc được gợi ý từ bảng gold.
@@ -149,6 +150,6 @@ Phần này **không cần Neptune**. Neptune chỉ cần nếu muốn demo tìm
 
 ```powershell
 .\scripts\portal.ps1 stop                                    # repo hạ tầng
-.\scripts\neptune-session.ps1 stop -Profile fingraph-mcp      # nếu đã bật; AWS tự bật lại sau 7 ngày
+.\scripts\neptune-session.ps1 stop -Profile fingraph-mcp      # nếu đã bật; AWS tự bật lại sau 7 ngày: dừng lần cuối 11-12, chạy lại stop trước 18-12
 aws ssm send-command --profile fingraph-mcp --instance-ids $K --document-name AWS-RunShellScript --parameters 'commands=["sudo /opt/fingraph/bin/streaming.sh stop"]'
 ```
