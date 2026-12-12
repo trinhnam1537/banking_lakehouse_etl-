@@ -517,3 +517,45 @@ def test_goi_y_corebank_cung_uid_voi_gold_va_ly_do_co_bang_chung(corebank):
     assert (rec, "fin:recommends", ids.product_uid("fin:ClassicCard")) in t
     assert (rsn, "fin:supportedBy", ids.product_uid("fin:RecurringPayment")) in t
     assert (rsn, "fin:reasonType", "holding") in t
+
+
+# ------------------------------------------------------------------ Santander (12-12): khách + 24 sản phẩm qua skos:notation
+
+SANTANDER_CODES = ["ind_ahor_fin_ult1", "ind_aval_fin_ult1", "ind_cco_fin_ult1", "ind_cder_fin_ult1", "ind_cno_fin_ult1",
+                   "ind_ctju_fin_ult1", "ind_ctma_fin_ult1", "ind_ctop_fin_ult1", "ind_ctpp_fin_ult1", "ind_deco_fin_ult1",
+                   "ind_deme_fin_ult1", "ind_dela_fin_ult1", "ind_ecue_fin_ult1", "ind_fond_fin_ult1", "ind_hip_fin_ult1",
+                   "ind_plan_fin_ult1", "ind_pres_fin_ult1", "ind_reca_fin_ult1", "ind_tjcr_fin_ult1", "ind_valo_fin_ult1",
+                   "ind_viv_fin_ult1", "ind_nomina_ult1", "ind_nom_pens_ult1", "ind_recibo_ult1"]
+
+
+def test_santander_khach_va_san_pham_qua_notation(silver):
+    spark = silver
+    spark.sql("CREATE NAMESPACE IF NOT EXISTS glue_catalog.silver_santander")
+
+    def row(cid, month, segment, *held):
+        return (cid, month, segment, "MADRID", *[c in held for c in SANTANDER_CODES])
+
+    # khách 1: tài khoản vãng lai cả 3 tháng (còn giữ), thẻ tín dụng tháng 1-2 rồi bỏ; khách 2: không giữ gì
+    _table(spark, "silver_santander.customer_month", [
+        row(1, D(2015, 1, 28), "02 - PARTICULARES", "ind_cco_fin_ult1", "ind_tjcr_fin_ult1"),
+        row(1, D(2015, 2, 28), "02 - PARTICULARES", "ind_cco_fin_ult1", "ind_tjcr_fin_ult1"),
+        row(1, D(2015, 3, 28), "01 - TOP", "ind_cco_fin_ult1"),
+        row(2, D(2015, 3, 28), "03 - UNIVERSITARIO"),
+    ], "client_id bigint, report_month date, segment string, province_name string, "
+       + ", ".join(f"{c} boolean" for c in SANTANDER_CODES))
+    tb = T.load()
+    entity, triple, exp = B.build(spark, M.load_all(["santander"]), tb)
+    report = B.check_invariants(spark, entity, triple, exp, tb)
+    assert all(r["expected"] == r["got"] for r in report["reconciliation"])
+    entity.createOrReplaceTempView("s_entity")
+    triple.createOrReplaceTempView("s_triple")
+    cust = {r[0]: r[1] for r in spark.sql(
+        "SELECT natural_key, attributes['segment'] FROM s_entity WHERE class_iri = 'fin:Customer'").collect()}
+    assert cust == {"client_id=1": "01 - TOP", "client_id=2": "03 - UNIVERSITARIO"}      # phân khúc tháng mới nhất
+    rows = spark.sql("""
+      SELECT p.class_iri, o.valid_from, o.valid_to, e.attributes['held_months'] FROM s_triple o
+      JOIN s_entity e ON e.uid = o.subject_uid
+      JOIN s_entity p ON p.uid = o.object_uid
+      WHERE o.predicate_iri = 'fin:ofProduct' ORDER BY 1""").collect()
+    assert [tuple(r) for r in rows] == [("fin:CreditCard", D(2015, 1, 28), D(2015, 2, 28), "2"),
+                                        ("fin:CurrentAccount", D(2015, 1, 28), None, "3")]
