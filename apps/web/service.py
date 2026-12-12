@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import threading
 import time
@@ -202,22 +203,75 @@ class Service:
     def feedback(self, user: A.User, cid: str, product: str, event: str, event_id: str) -> Dict[str, Any]:
         """Ghi phản hồi theo lời chào MÁY CHỦ đang giữ (không tin số liệu trình duyệt gửi). event_id do trình duyệt tạo và giữ
         nguyên khi gửi lại nên không đếm hai lần."""
+        return self._record(user, cid, product, event, event_id, "portal_rm", self.p.key)
+
+    def _record(self, user: A.User, cid: str, product: str, event: str, event_id: str, surface: str, actor: str,
+                **audit: Any) -> Dict[str, Any]:
         v = self.view(cid)
-        offers = list(v["items"]) + ([v["fallback"]] if v["fallback"] and not v["items"] else [])
-        item = next((i for i in offers if i["product"] == product), None)
+        item = next((i for i in self._offers(v) if i["product"] == product), None)
         if item is None:
             raise LookupError("Lời chào này không còn hiệu lực. Hãy tải lại trang.")
-        rec = RC.make_event(v, item, event, "portal_rm", self.p.key)
+        rec = RC.make_event(v, item, event, surface, actor)
         rec["event"].event_id = event_id
         left = RC.flush(D.reco_event_log(self.p), [rec])
         if event != "impression":
-            A.audit(user, "feedback", client_id=cid, product=product, event=event, event_id=event_id, sent=not left, app="web")
+            A.audit(user, "feedback", client_id=cid, product=product, event=event, event_id=event_id, sent=not left, app="web",
+                    surface=surface, **audit)
         if left:
             print(f"[feedback] {left[0]['error']}", flush=True)
             raise ConnectionError("Chưa gửi được phản hồi.")
         if self.cooldown().get(event):
             self.recent[(cid, product)] = {"event_type": event, "date": dt.date.today().isoformat()}
         return {"ok": True}
+
+    @staticmethod
+    def _offers(v: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Lời chào đang có hiệu lực: gợi ý của mô hình, không có thì gợi ý dự phòng. Khách đối chứng: không có gì."""
+        if v.get("holdout"):
+            return []
+        return list(v["items"]) + ([v["fallback"]] if v.get("fallback") and not v["items"] else [])
+
+    # ---------------------------------------------------------------- kênh số (demo): mô phỏng app ngân hàng của khách
+    DEMO_LIMIT = 2                      # như trang "Ưu đãi cho bạn" của portal: khách chỉ thấy tối đa 2 lời chào
+
+    def demo_ids(self) -> List[str]:
+        """Khách mẫu: FINGRAPH_DEMO_CLIENTS (vd "2,19,25"); không đặt thì 6 khách đầu không thuộc nhóm đối chứng."""
+        from recsys.v2.online import in_holdout
+
+        raw = os.environ.get("FINGRAPH_DEMO_CLIENTS", "").strip()
+        if raw:
+            return list(dict.fromkeys(str(int(x)) for x in re.findall(r"\d{1,9}", raw)))
+        try:
+            ids = self.cards().keys()
+        except Exception as e:  # noqa: BLE001
+            print(f"[demo] {type(e).__name__}: {str(e)[:160]}", flush=True)
+            return []
+        return sorted((i for i in ids if i.isdigit() and not in_holdout(i)), key=int)[:6]
+
+    def demo_clients(self) -> List[Dict[str, Any]]:
+        return [{"client_id": i, "name": self.card(i)["name"]} for i in self.demo_ids()]
+
+    def demo_offers(self, cid: str) -> Dict[str, Any]:
+        """Bản khách thấy: không xác suất, không giá trị kỳ vọng, không "vì sao không", không mã mô hình. Sản phẩm khách đã ẩn
+        hay đã đăng ký trong thời gian chờ thì không chào lại (cùng chính sách với gợi ý cho nhân viên)."""
+        if cid not in self.demo_ids():
+            raise LookupError("Không có khách mẫu này.")
+        v, done = self.view(cid), self.responded()
+        out = []
+        for i in self._offers(v):
+            state = (done.get((cid, i["product"])) or {}).get("event_type")
+            if state == "dismiss":
+                continue
+            out.append({"product": i["product"], "label": i.get("label") or self.labels.get(i["product"], i["product"]),
+                        "headline": i.get("headline") or None, "pitch": i.get("pitch") or None,
+                        "reasons": [str(r["text"]) for r in (i.get("reasons") or []) if r.get("text")][:3],
+                        "accepted": state == "accept"})
+        return {"client_id": cid, "name": self.card(cid)["name"], "offers": out[:self.DEMO_LIMIT]}
+
+    def demo_event(self, user: A.User, cid: str, product: str, event: str, event_id: str) -> Dict[str, Any]:
+        if cid not in self.demo_ids():
+            raise LookupError("Không có khách mẫu này.")
+        return self._record(user, cid, product, event, event_id, "portal_customer", "customer_demo", demo=True)
 
     # ---------------------------------------------------------------- chiến dịch, rủi ro
     def campaign(self, product: str, n: int, cost: float) -> Dict[str, Any]:

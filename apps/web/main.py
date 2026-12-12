@@ -114,6 +114,19 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def feedback(user: User, cid: Cid, body: FeedbackIn):
         return svc.feedback(user, str(int(cid)), body.product, body.event, body.event_id)
 
+    # ------------------------------------------------------------ kênh số (demo): mô phỏng app ngân hàng, chỉ khách mẫu
+    @app.get("/api/demo/clients")
+    def demo_clients(user: User):
+        return svc.demo_clients()
+
+    @app.get("/api/demo/offers/{cid}")
+    def demo_offers(user: User, cid: Cid):
+        return svc.demo_offers(str(int(cid)))
+
+    @app.post("/api/demo/offers/{cid}/event")
+    def demo_event(user: User, cid: Cid, body: FeedbackIn):
+        return svc.demo_event(user, str(int(cid)), body.product, body.event, body.event_id)
+
     # ------------------------------------------------------------ chiến dịch, rủi ro
     def _campaign(product: str, n: int, cost: float):
         if product not in svc.labels:
@@ -164,6 +177,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.get("/api/mlops/online")
     def mlops_online(user: User):
         return svc.online()
+
+    @app.get("/api/mlops/reports")
+    def mlops_reports(user: User):
+        """Báo cáo đánh giá và độ lệch của bản đang phục vụ (đi kèm image, như trang Giám sát của portal)."""
+        return {"offline": D.reco_report("offline"), "drift": D.reco_report("drift")}
 
     @app.get("/api/mlops/runs/{run_id}")
     def mlops_run(user: User, run_id: str):

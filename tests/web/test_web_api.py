@@ -76,7 +76,7 @@ def test_moi_api_du_lieu_deu_doi_dang_nhap(env):
     assert len(paths) >= 14
     for p in sorted(paths):
         url = (p.replace("{cid}", "3").replace("{product}", "loan").replace("{run_id}", "r").replace("{version}", "v"))
-        post = p.endswith(("/feedback", "/approve", "/rollback", "/assistant"))
+        post = p.endswith(("/feedback", "/event", "/approve", "/rollback", "/assistant"))
         r = c.post(url, headers=H, json={"question": "abc", "product": "loan", "event": "click", "event_id": EID}) if post else c.get(url)
         assert r.status_code == 401, p
 
@@ -170,6 +170,62 @@ def test_loi_he_thong_khong_lo_chi_tiet(env):
     env.api.down = True
     r = client(env).get(f"/api/customers/{FREE}/reco")
     assert r.status_code == 500 and "mat mang" not in r.text
+
+
+# ------------------------------------------------------------------ kênh số (demo)
+class SurfaceLog(Log):
+    def write(self, ev, rec_uid=None):
+        super().write(ev, rec_uid)
+        self.surfaces = getattr(self, "surfaces", []) + [(ev.surface, ev.actor)]
+
+
+def test_demo_chi_khach_mau_va_khong_lo_so_lieu_noi_bo(env):
+    env.mp.setenv("FINGRAPH_DEMO_CLIENTS", f"{FREE}, {HOLD}")
+    c = client(env)
+    assert [x["client_id"] for x in c.get("/api/demo/clients").json()] == [FREE, HOLD]
+    d = c.get(f"/api/demo/offers/{FREE}").json()
+    assert [o["label"] for o in d["offers"]] == ["Thẻ vàng"] and d["offers"][0]["reasons"] == ["Số dư cao"]
+    text = json.dumps(d, ensure_ascii=False)
+    for secret in ('"p"', "expected_value", "model_version", "variant", "rec_uid", "Khách đã có", "blocked"):
+        assert secret not in text, secret
+    assert c.get(f"/api/demo/offers/{HOLD}").json()["offers"] == []                      # nhóm đối chứng: không chào
+    other = next(str(i) for i in range(int(FREE) + 1, 900) if not in_holdout(i))
+    assert c.get(f"/api/demo/offers/{other}").status_code == 404                          # không phải khách mẫu
+    r = c.post(f"/api/demo/offers/{other}/event", headers=H, json={"product": "card_gold", "event": "click", "event_id": EID})
+    assert r.status_code == 404 and env.log.sent == []
+
+
+def test_demo_tu_chon_khach_khong_thuoc_doi_chung(env):
+    cards = {str(i): {"display_name": f"K{i}"} for i in range(1, 60)}
+    env.mp.setattr(Service, "cards", lambda self: cards)
+    ids = [x["client_id"] for x in client(env).get("/api/demo/clients").json()]
+    assert len(ids) == 6 and not any(in_holdout(i) for i in ids) and ids == sorted(ids, key=int)
+
+
+def test_demo_ghi_su_kien_kenh_khach_mot_lan_va_an_san_pham_da_bo_qua(env):
+    env.mp.setenv("FINGRAPH_DEMO_CLIENTS", FREE)
+    log = SurfaceLog()
+    env.mp.setattr(D, "reco_event_log", lambda p=None: log)
+    c, body = client(env), {"product": "card_gold", "event": "dismiss", "event_id": EID}
+    assert c.post(f"/api/demo/offers/{FREE}/event", json=body).status_code == 403              # thiếu header chống giả mạo
+    log.down = True
+    assert c.post(f"/api/demo/offers/{FREE}/event", headers=H, json=body).status_code == 503
+    log.down = False
+    assert c.post(f"/api/demo/offers/{FREE}/event", headers=H, json=body).status_code == 200
+    assert log.sent == [(FREE, "dismiss", EID, UID)] and log.surfaces == [("portal_customer", "customer_demo")]
+    assert c.get(f"/api/demo/offers/{FREE}").json()["offers"] == []                         # đã ẩn: không chào lại
+
+
+def test_demo_da_dang_ky_thi_hien_trang_thai(env):
+    env.mp.setenv("FINGRAPH_DEMO_CLIENTS", FREE)
+    c = client(env)
+    c.post(f"/api/demo/offers/{FREE}/event", headers=H, json={"product": "card_gold", "event": "accept", "event_id": EID})
+    assert c.get(f"/api/demo/offers/{FREE}").json()["offers"][0]["accepted"] is True
+
+
+def test_bao_cao_danh_gia_va_do_lech(env):
+    env.mp.setattr(D, "reco_report", lambda name, domain="corebank": f"# {name}" if name == "offline" else None)
+    assert client(env).get("/api/mlops/reports").json() == {"offline": "# offline", "drift": None}
 
 
 # ------------------------------------------------------------------ chiến dịch
