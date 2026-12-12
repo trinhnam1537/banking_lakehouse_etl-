@@ -1,0 +1,776 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "profile": "fg-de-mcp",
+  "run_id": "jr_5b792d9958e8fd1bd96bedb5b99e299d71a1ebc94a59aaddab8f4d3743a6d013",
+  "ontology": "TBox 1.2.0, dữ liệu 1.1.0"
+ },
+ "results": [
+  {
+   "id": "CQ1",
+   "question": "Khách X đang giữ những sản phẩm nào tại ngày D?",
+   "phase": 2,
+   "purpose": [
+    "M",
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:Customer",
+     "kind": "lớp",
+     "declared": true,
+     "n": 198723,
+     "where": "node"
+    },
+    {
+     "concept": "fin:ProductHolding",
+     "kind": "lớp",
+     "declared": true,
+     "n": 46572,
+     "where": "node"
+    },
+    {
+     "concept": "fin:hasHolding",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 46572,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:ofProduct",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 46572,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Product",
+     "kind": "lớp",
+     "declared": true,
+     "n": 46572,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ2",
+   "question": "Bao nhiêu khách giữ sản phẩm tín dụng (mọi loại thẻ, khoản vay) ở vùng R?",
+   "phase": 3,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:CreditProduct",
+     "kind": "lớp",
+     "declared": true,
+     "n": 6428,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:Location",
+     "kind": "lớp",
+     "declared": true,
+     "n": 172,
+     "where": "node"
+    },
+    {
+     "concept": "fin:locatedIn",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 22462,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:partOf",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 170,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Region",
+     "kind": "lớp",
+     "declared": true,
+     "n": 16,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ3",
+   "question": "Sau khi có thẻ classic, khách thường mua sản phẩm gì tiếp trong 3 tháng?",
+   "phase": 3,
+   "purpose": [
+    "M"
+   ],
+   "verdict": "thiếu dữ liệu",
+   "missing_declared": [],
+   "missing_data": [
+    "fin:frequentlyFollowedBy"
+   ],
+   "concepts": [
+    {
+     "concept": "fin:ClassicCard",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2728,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:frequentlyFollowedBy",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 0,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:ProductHolding",
+     "kind": "lớp",
+     "declared": true,
+     "n": 46572,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ4",
+   "question": "Vì sao hệ thống gợi ý Khoản vay cho khách X?",
+   "phase": 4,
+   "purpose": [
+    "M",
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:Recommendation",
+     "kind": "lớp",
+     "declared": true,
+     "n": 9781,
+     "where": "node"
+    },
+    {
+     "concept": "fin:recommends",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 9781,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:forCustomer",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 9781,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:hasReason",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 14979,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Reason",
+     "kind": "lớp",
+     "declared": true,
+     "n": 14979,
+     "where": "node"
+    },
+    {
+     "concept": "fin:supportedBy",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 3596,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:EligibilityRule",
+     "kind": "lớp",
+     "declared": true,
+     "n": 4,
+     "where": "cá thể trong TBox"
+    },
+    {
+     "concept": "fin:Loan",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2215,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:frequentlyFollowedBy",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 0,
+     "where": "cạnh",
+     "optional": true
+    }
+   ]
+  },
+  {
+   "id": "CQ5",
+   "question": "Tiền gửi có kỳ hạn ở Bank Marketing và ở Santander có phải cùng một sản phẩm?",
+   "phase": 1,
+   "purpose": [
+    "M",
+    "A"
+   ],
+   "verdict": "trả lời bằng TBox",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:TermDeposit",
+     "kind": "lớp",
+     "declared": true,
+     "n": 9929,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:ShortTermDeposit",
+     "kind": "lớp",
+     "declared": true,
+     "n": 0,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ6",
+   "question": "Ai được uỷ quyền giao dịch trên tài khoản của khách X?",
+   "phase": 2,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:isAuthorizedOn",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 1738,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:holdsAccount",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 10362,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Account",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2263609,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ7",
+   "question": "Khách X chi tiêu bằng thẻ chủ yếu ở nhóm merchant nào?",
+   "phase": 5,
+   "purpose": [
+    "A",
+    "M"
+   ],
+   "verdict": "thiếu dữ liệu",
+   "missing_declared": [],
+   "missing_data": [
+    "fin:spendsAt",
+    "fin:MerchantCategory"
+   ],
+   "concepts": [
+    {
+     "concept": "fin:spendsAt",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 0,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:MerchantCategory",
+     "kind": "lớp",
+     "declared": true,
+     "n": 0,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ8",
+   "question": "Khách X có khả năng trùng với đối tượng bị cấm vận nào, độ tin cậy bao nhiêu?",
+   "phase": 5,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:SanctionedEntity",
+     "kind": "lớp",
+     "declared": true,
+     "n": 66435,
+     "where": "node"
+    },
+    {
+     "concept": "fin:sameAs",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 5369,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:isDirectlyOwnedBy",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 4081,
+     "where": "cạnh"
+    }
+   ]
+  },
+  {
+   "id": "CQ9",
+   "question": "Tài khoản Y có tham gia vụ rửa tiền kiểu FAN-OUT nào không?",
+   "phase": 5,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:LaunderingAttempt",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2756,
+     "where": "node"
+    },
+    {
+     "concept": "fin:involvedIn",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 26424,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:hasTypology",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 2756,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Typology",
+     "kind": "lớp",
+     "declared": true,
+     "n": 8,
+     "where": "node"
+    },
+    {
+     "concept": "fin:transfersTo",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 3747741,
+     "where": "cạnh"
+    }
+   ]
+  },
+  {
+   "id": "CQ10",
+   "question": "Pháp nhân sở hữu tài khoản Y còn có những tài khoản nào, ở ngân hàng nào?",
+   "phase": 5,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:isHeldBy",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 2087786,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:atBank",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 2253247,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Bank",
+     "kind": "lớp",
+     "declared": true,
+     "n": 122359,
+     "where": "node"
+    },
+    {
+     "concept": "fin:Party",
+     "kind": "lớp",
+     "declared": true,
+     "n": 1398498,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ11",
+   "question": "Dữ liệu về lớp Khoản vay đến từ bảng nguồn nào, cập nhật lần cuối khi nào?",
+   "phase": 4,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "thiếu dữ liệu",
+   "missing_declared": [],
+   "missing_data": [
+    "fin:Dataset",
+    "fin:derivedFrom"
+   ],
+   "concepts": [
+    {
+     "concept": "fin:Dataset",
+     "kind": "lớp",
+     "declared": true,
+     "n": 0,
+     "where": "node"
+    },
+    {
+     "concept": "fin:derivedFrom",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 0,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Loan",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2215,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ12",
+   "question": "Tỉ lệ đăng ký tiền gửi có kỳ hạn theo nghề nghiệp?",
+   "phase": 2,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:TermDeposit",
+     "kind": "lớp",
+     "declared": true,
+     "n": 9929,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:occupation",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 85781,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Customer",
+     "kind": "lớp",
+     "declared": true,
+     "n": 198723,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ13",
+   "question": "Khách X là cá nhân hay tổ chức, năm sinh, giới tính?",
+   "phase": 2,
+   "purpose": [
+    "A",
+    "M"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:Person",
+     "kind": "lớp",
+     "declared": true,
+     "n": 141217,
+     "where": "node"
+    },
+    {
+     "concept": "fin:Organization",
+     "kind": "lớp",
+     "declared": true,
+     "n": 251925,
+     "where": "node"
+    },
+    {
+     "concept": "fin:birthYear",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 12100,
+     "where": "attributes.birth_year"
+    },
+    {
+     "concept": "fin:gender",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 12100,
+     "where": "attributes.gender"
+    }
+   ]
+  },
+  {
+   "id": "CQ14",
+   "question": "Khoản vay nào của khách X đang quá hạn?",
+   "phase": 2,
+   "purpose": [
+    "A",
+    "M"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:Loan",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2215,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:holdingStatus",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 2215,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:viaAccount",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 24573,
+     "where": "cạnh"
+    }
+   ]
+  },
+  {
+   "id": "CQ15",
+   "question": "Những sản phẩm nào thuộc nhóm thanh toán?",
+   "phase": 1,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời bằng TBox",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:PaymentService",
+     "kind": "lớp",
+     "declared": true,
+     "n": 6740,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:RecurringPayment",
+     "kind": "lớp",
+     "declared": true,
+     "n": 6740,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:PensionReceipt",
+     "kind": "lớp",
+     "declared": true,
+     "n": 0,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ16",
+   "question": "Mã Santander ind_tjcr_fin_ult1 là sản phẩm gì?",
+   "phase": 1,
+   "purpose": [
+    "A",
+    "M"
+   ],
+   "verdict": "trả lời bằng TBox",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:CreditCard",
+     "kind": "lớp",
+     "declared": true,
+     "n": 4213,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ17",
+   "question": "Tài khoản Y chuyển tiền tới những tài khoản nào, tổng bao nhiêu?",
+   "phase": 5,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:transfersTo",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 3747741,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:amount",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 2215,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:Account",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2263609,
+     "where": "node"
+    }
+   ]
+  },
+  {
+   "id": "CQ18",
+   "question": "Sản phẩm ẩn danh của MBD có học chéo được với các bộ khác không?",
+   "phase": 1,
+   "purpose": [
+    "M"
+   ],
+   "verdict": "trả lời bằng TBox",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:AnonymousProduct",
+     "kind": "lớp",
+     "declared": true,
+     "n": 12070,
+     "where": "ProductHolding → ofProduct"
+    },
+    {
+     "concept": "fin:AnonymousProduct_1",
+     "kind": "lớp",
+     "declared": true,
+     "n": 4902,
+     "where": "ProductHolding → ofProduct"
+    }
+   ]
+  },
+  {
+   "id": "CQ19",
+   "question": "Gợi ý cho khách X được sinh bởi phiên bản model nào, lúc nào?",
+   "phase": 4,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:Recommendation",
+     "kind": "lớp",
+     "declared": true,
+     "n": 9781,
+     "where": "node"
+    },
+    {
+     "concept": "fin:modelVersion",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 9781,
+     "where": "cạnh"
+    },
+    {
+     "concept": "fin:score",
+     "kind": "thuộc tính",
+     "declared": true,
+     "n": 9781,
+     "where": "cạnh"
+    }
+   ]
+  },
+  {
+   "id": "CQ20",
+   "question": "Quận huyện D thuộc vùng nào, quốc gia nào?",
+   "phase": 2,
+   "purpose": [
+    "A"
+   ],
+   "verdict": "trả lời được",
+   "missing_declared": [],
+   "missing_data": [],
+   "concepts": [
+    {
+     "concept": "fin:District",
+     "kind": "lớp",
+     "declared": true,
+     "n": 154,
+     "where": "node"
+    },
+    {
+     "concept": "fin:Region",
+     "kind": "lớp",
+     "declared": true,
+     "n": 16,
+     "where": "node"
+    },
+    {
+     "concept": "fin:Country",
+     "kind": "lớp",
+     "declared": true,
+     "n": 2,
+     "where": "node"
+    },
+    {
+     "concept": "fin:partOf",
+     "kind": "quan hệ",
+     "declared": true,
+     "n": 170,
+     "where": "cạnh"
+    }
+   ]
+  }
+ ]
+}
