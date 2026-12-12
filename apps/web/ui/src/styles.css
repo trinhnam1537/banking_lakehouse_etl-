@@ -197,3 +197,21 @@ dialog .actions { justify-content: end; }
   .hero { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
+
+/* ---- kênh số (demo): khung màn hình điện thoại ---- */
+.demo { display: grid; gap: 16px; justify-items: start; }
+.demo label { display: grid; gap: 4px; font-weight: 500; }
+.phone { width: min(100%, 380px); display: grid; gap: 14px; align-content: start; min-height: 560px; padding: 18px 16px 22px;
+  background: var(--bg); border: 10px solid var(--ink); border-radius: 34px; }
+.phone-bar { display: flex; justify-content: space-between; font-size: .8rem; font-weight: 600; color: var(--ink-2); }
+.phone h2 { font-size: 1.2rem; }
+.phone .hello { margin: 0; color: var(--ink-2); }
+.phone small { color: var(--ink-2); }
+.tile { display: grid; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.tile h3 { font-size: 1.08rem; color: var(--brand); }
+.tile p { margin: 0; }
+.tile .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.because { padding: 10px 12px; background: var(--brand-soft); border-radius: 10px; }
+.because ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.report summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
+.report[open] summary { margin-bottom: 8px; }

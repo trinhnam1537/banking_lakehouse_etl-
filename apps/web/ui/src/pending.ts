@@ -1,7 +1,8 @@
 // Phản hồi chưa gửi được: giữ trong trình duyệt theo người dùng, tự gửi lại. event_id cố định nên máy chủ không đếm hai lần.
 import { ApiError, post, type EventType } from "./api";
 
-export type Pending = { cid: string; product: string; event: EventType; event_id: string };
+/** demo: sự kiện từ trang mô phỏng app ngân hàng (kênh khách), ghi qua địa chỉ riêng. */
+export type Pending = { cid: string; product: string; event: EventType; event_id: string; demo?: boolean };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 let key = "fingraph-pending";
@@ -26,7 +27,8 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16))
 
 /** Lỗi nên thử lại: mất mạng hoặc máy chủ lỗi. 4xx (trừ hết phiên) là lời chào đã đổi, gửi lại cũng vậy. */
 export const retryable = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status === 401 || e.status >= 500;
-const push = (p: Pending) => post(`/api/customers/${p.cid}/feedback`, { product: p.product, event: p.event, event_id: p.event_id });
+export const target = (p: Pick<Pending, "cid" | "demo">) => p.demo ? `/api/demo/offers/${p.cid}/event` : `/api/customers/${p.cid}/feedback`;
+const push = (p: Pending) => post(target(p), { product: p.product, event: p.event, event_id: p.event_id });
 
 /** true: đã ghi. false: đang giữ để gửi lại. Ném lỗi khi lời chào không còn hiệu lực. */
 export async function record(p: Omit<Pending, "event_id">, send = push): Promise<boolean> {

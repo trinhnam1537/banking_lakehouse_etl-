@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMe } from "../app";
-import { get, post, type Online, type Overview, type Run } from "../api";
+import { get, post, type Online, type Overview, type Reports, type Run } from "../api";
 import { day, dec, int, pct, signed, when } from "../format";
 import { Confirm, Load, Md, Notice, Page, Stat, Tag } from "../ui";
 
@@ -78,6 +78,20 @@ function OnlineResult() {
   );
 }
 
+/** Báo cáo của bản đang phục vụ, đi kèm bản phát hành của app (như trang Giám sát gợi ý của portal). */
+function ServingReports() {
+  const q = useQuery({ queryKey: ["mlops-reports"], queryFn: () => get<Reports>("/api/mlops/reports"), staleTime: Infinity });
+  const parts: [string, string | null | undefined][] = [["Báo cáo đánh giá mô hình", q.data?.offline], ["Báo cáo độ lệch dữ liệu", q.data?.drift]];
+  if (q.isSuccess && !parts.some(([, t]) => t)) return null;
+  return (
+    <section className="panel"><h2>Đánh giá và độ lệch của bản đang phục vụ</h2>
+      <Load q={q}>{() => <>{parts.filter(([, t]) => t).map(([title, t]) =>
+        <details key={title} className="report"><summary>{title}</summary><Md text={t!.replace(/^\s*# .*\s+/, "")} /></details>)}
+        <p className="note">Báo cáo đi kèm bản phát hành của app. Báo cáo của từng vòng huấn luyện mới nằm ở danh sách vòng chạy phía trên.</p></>}</Load>
+    </section>
+  );
+}
+
 function Everything({ o, busy, onAsk }: { o: Overview; busy: boolean; onAsk: (a: Ask) => void }) {
   const me = useMe();
   const back = (version: string) => onAsk({
@@ -103,6 +117,7 @@ function Everything({ o, busy, onAsk }: { o: Overview; busy: boolean; onAsk: (a:
         <p className="note">Mỗi lần huấn luyện đo trên một tập kiểm tra riêng nên không so trực tiếp các dòng với nhau. So sánh đúng nằm trong báo cáo của từng vòng. Các tháng gần đây do hệ thống mô phỏng sinh ra.</p>
       </section>
       <OnlineResult />
+      <ServingReports />
       {o.executions.length > 0 && <section className="panel"><h2>Lịch sử chạy trên hệ thống</h2>
         <div className="scroll"><table><thead><tr><th>Việc</th><th>Trạng thái</th><th>Bắt đầu</th><th>Kết thúc</th></tr></thead>
           <tbody>{o.executions.map((e) => <tr key={e.name}><td>{kind(e.name)}<small>{e.name}</small></td><td><Tag tone={EXEC[e.status]?.[1]}>{EXEC[e.status]?.[0] ?? e.status}</Tag></td>

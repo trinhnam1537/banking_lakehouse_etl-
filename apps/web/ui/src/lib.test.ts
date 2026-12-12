@@ -44,6 +44,10 @@ describe("phản hồi chờ gửi", () => {
     P.init("v", store);
     expect(P.snapshot()).toEqual([]);
   });
+  it("sự kiện của trang demo đi đường kênh khách, không lẫn phản hồi của nhân viên", () => {
+    expect(P.target({ cid: "7", demo: true })).toBe("/api/demo/offers/7/event");
+    expect(P.target({ cid: "7" })).toBe("/api/customers/7/feedback");
+  });
 });
 
 it("trục số tròn và phủ hết dữ liệu", () => {

@@ -252,7 +252,7 @@ class Service:
         return [{"client_id": i, "name": self.card(i)["name"]} for i in self.demo_ids()]
 
     def demo_offers(self, cid: str) -> Dict[str, Any]:
-        """Bản khách thấy: không xác suất, không giá trị kỳ vọng, không "vì sao không", không mã mô hình. Sản phẩm khách đã ẩn
+        """Bản khách thấy: không xác suất, không giá trị kỳ vọng, không "vì sao không", không mã mô hình, không câu mở lời của RM. Sản phẩm khách đã ẩn
         hay đã đăng ký trong thời gian chờ thì không chào lại (cùng chính sách với gợi ý cho nhân viên)."""
         if cid not in self.demo_ids():
             raise LookupError("Không có khách mẫu này.")
@@ -263,8 +263,8 @@ class Service:
             if state == "dismiss":
                 continue
             out.append({"product": i["product"], "label": i.get("label") or self.labels.get(i["product"], i["product"]),
-                        "headline": i.get("headline") or None, "pitch": i.get("pitch") or None,
-                        "reasons": [str(r["text"]) for r in (i.get("reasons") or []) if r.get("text")][:3],
+                        "headline": i.get("headline") or None,
+                        "reasons": [str(r["text"]) for r in (i.get("reasons") or []) if r.get("text") and r.get("type") != "rule_pass"][:3],
                         "accepted": state == "accept"})
         return {"client_id": cid, "name": self.card(cid)["name"], "offers": out[:self.DEMO_LIMIT]}
 

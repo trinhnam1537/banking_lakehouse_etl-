@@ -9,6 +9,7 @@ import { Campaign } from "./pages/campaign";
 import { CustomerPage } from "./pages/customer";
 import { HomePage } from "./pages/home";
 import { Models } from "./pages/models";
+import { Offers } from "./pages/offers";
 import { Fraud, Sanctions } from "./pages/risk";
 
 const MeCtx = createContext<Me>(null!);
@@ -18,6 +19,7 @@ const NAV = [
   { group: "Khách hàng", items: [["/", "Trang chủ"], ["/khach", "Tư vấn khách"], ["/tro-ly", "Trợ lý AI"]] },
   { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"]] },
   { group: "Rủi ro", items: [["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
+  { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ] as const;
 
 function SignIn({ why }: { why: string }) {
@@ -74,7 +76,7 @@ export function App() {
         </nav>
         <div className="main">
           <div className="topbar"><button type="button" className="burger" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
-            {pathname !== "/" && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
+            {pathname !== "/" && !pathname.startsWith("/uu-dai") && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
           <main id="noi-dung">
             <PendingBar />
             <Routes>
@@ -88,6 +90,8 @@ export function App() {
               <Route path="/chien-dich" element={<Campaign />} />
               <Route path="/aml" element={<Sanctions />} />
               <Route path="/gian-lan" element={<Fraud />} />
+              <Route path="/uu-dai" element={<Offers />} />
+              <Route path="/uu-dai/:cid" element={<Offers />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

@@ -20,6 +20,10 @@ export type Reco = {
   fallback: Offer | null; blocked: { product: string; label: string; text: string }[]; feedback: Record<string, Feedback>; customer: Card;
 };
 export type EventType = "impression" | "click" | "accept" | "dismiss";
+export type DemoClient = { client_id: string; name?: string | null };
+export type DemoOffer = { product: string; label: string; headline?: string | null; reasons: string[]; accepted: boolean };
+export type DemoOffers = { client_id: string; name?: string | null; offers: DemoOffer[] };
+export type Reports = { offline: string | null; drift: string | null };
 export type GraphRow = { kind: string; item_class: string; item_label: string; valid_from?: string; valid_to?: string; detail?: string; source_dataset?: string };
 export type Campaign = {
   label: string; currency: string; available: number; holdout: number; cooldown: number; expected: number; lift: number | null;

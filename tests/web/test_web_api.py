@@ -186,7 +186,7 @@ def test_demo_chi_khach_mau_va_khong_lo_so_lieu_noi_bo(env):
     d = c.get(f"/api/demo/offers/{FREE}").json()
     assert [o["label"] for o in d["offers"]] == ["Thẻ vàng"] and d["offers"][0]["reasons"] == ["Số dư cao"]
     text = json.dumps(d, ensure_ascii=False)
-    for secret in ('"p"', "expected_value", "model_version", "variant", "rec_uid", "Khách đã có", "blocked"):
+    for secret in ('"p"', "expected_value", "model_version", "variant", "rec_uid", "Khách đã có", "blocked", "pitch"):
         assert secret not in text, secret
     assert c.get(f"/api/demo/offers/{HOLD}").json()["offers"] == []                      # nhóm đối chứng: không chào
     other = next(str(i) for i in range(int(FREE) + 1, 900) if not in_holdout(i))
