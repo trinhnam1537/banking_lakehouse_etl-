@@ -1,0 +1,103 @@
+// Gọi API: mọi lỗi thành một câu tiếng Việt; 401 đưa về màn đăng nhập.
+
+export type Me = {
+  id: string; name: string; data_platform: boolean; can_approve: boolean; signed_in: boolean; release: string;
+  ai_left: number; ai_limit: number; products: { code: string; label: string }[];
+};
+export type Home = { month: string; clients?: number; recommendations?: number; published: string; model_version?: string };
+export type Card = { client_id: string; name?: string; account_no?: string; region?: string; district?: string; opened?: string };
+export type Month = { month: string; balance: number | null; inflow: number | null; outflow: number | null };
+export type Customer = Card & {
+  month: string; age: string; gender: string; tenure_months: string; balance: number | null; owned: string[]; history: Month[];
+};
+export type Offer = {
+  rank?: number; product: string; label: string; p?: number; headline?: string; pitch?: string; text?: string; rec_uid?: string;
+  reasons?: { type: string; text: string }[];
+};
+export type Feedback = { event: EventType; label: string; date: string; days: number };
+export type Reco = {
+  client_id: string; known: boolean; holdout: boolean; scored_month: string; model_version: string; items: Offer[];
+  fallback: Offer | null; blocked: { product: string; label: string; text: string }[]; feedback: Record<string, Feedback>; customer: Card;
+};
+export type EventType = "impression" | "click" | "accept" | "dismiss";
+export type GraphRow = { kind: string; item_class: string; item_label: string; valid_from?: string; valid_to?: string; detail?: string; source_dataset?: string };
+export type Campaign = {
+  label: string; currency: string; available: number; holdout: number; cooldown: number; expected: number; lift: number | null;
+  value: number; roi: number | null; selected: number; rows: (Card & { p: number; expected_value: number; month: string })[];
+};
+export type Match = { customer: string; matched: string; confidence: number; basis: string; source: string; customer_uid: string; matched_uid: string };
+export type Rule = {
+  rule: string; label: string; level: string; severity: string; n: number; n_fraud: number; tp: number; fp: number; fn: number;
+  precision: number | null; recall: number | null; eval_from: string; eval_to: string;
+};
+export type Fraud = { summary: Rule[]; daily: { date: string; rule: string; label: string; precision: number | null; recall: number | null }[] };
+export type Run = {
+  run_id: string; status: string; status_label: string; updated: string | null; champion?: string; candidate?: string; version?: string;
+  by?: string; scored?: { version: string; month: string; clients: number };
+  data: { month?: string; clients?: number; prev_clients?: number; errors: string[] };
+  checks: { key: string; label: string; ok: boolean }[]; map3: { diff: number; low: number; high: number } | null;
+  report?: string | null; ready?: boolean;
+};
+export type Version = { version: string; serving: boolean; can_return: boolean; trained_at: string; rows?: number; hit1?: number; map3?: number };
+export type Execution = { name: string; status: string; started: string; stopped: string | null };
+export type Overview = { champion: string | null; runs: Run[]; versions: Version[]; executions: Execution[]; busy: Execution | null; pending: Run[] };
+export type Online = {
+  rows: { variant: string; product: string; impression: number; click: number; accept: number; dismiss: number }[];
+  test: { control: number; treatment: number; p_value: number; split_ok: boolean } | null;
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function fail(r: Response): Promise<never> {
+  let detail: unknown;
+  try { detail = (await r.json()).detail; } catch { /* không phải JSON (CloudFront trả trang lỗi) */ }
+  const text = typeof detail === "string" ? detail
+    : r.status === 422 ? "Thông tin nhập chưa đúng. Hãy kiểm tra lại."
+    : r.status >= 502 ? "Máy chủ đang tắt hoặc đang cập nhật. Hãy thử lại sau ít phút." : `Có lỗi (${r.status}).`;
+  throw new ApiError(r.status, text);
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let r: Response;
+  try { r = await fetch(path, { credentials: "same-origin", ...init }); }
+  catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ApiError(0, "Không nối được tới máy chủ. Hãy kiểm tra mạng.");
+  }
+  return r.ok ? r : fail(r);
+}
+
+export const get = async <T,>(path: string): Promise<T> => (await send(path)).json();
+export const post = async <T,>(path: string, body?: unknown): Promise<T> =>
+  (await send(path, { method: "POST", headers: { "content-type": "application/json", "x-fingraph": "1" }, body: JSON.stringify(body ?? {}) })).json();
+
+// ---------------------------------------------------------------- trợ lý: SSE qua fetch (EventSource không gửi được POST)
+export type Source = { id: string; text: string; tool: string; source: string };
+export type AiEvent =
+  | { type: "text"; text: string } | { type: "tool"; name: string; label: string } | { type: "reset" }
+  | { type: "done"; text: string; grounded: boolean; turns: number; sources: Source[] } | { type: "error"; text: string };
+
+/** Cắt luồng SSE thành sự kiện; phần dở dang trả lại để ghép với gói sau. Dòng ":" là nhịp giữ kết nối. */
+export function parseSse(buffer: string): { events: AiEvent[]; rest: string } {
+  const parts = buffer.split("\n\n");
+  const rest = parts.pop() ?? "";
+  return { events: parts.filter((p) => p.startsWith("data: ")).map((p) => JSON.parse(p.slice(6))), rest };
+}
+
+export async function ask(question: string, on: (e: AiEvent) => void, signal: AbortSignal): Promise<void> {
+  const r = await send("/api/assistant", {
+    method: "POST", headers: { "content-type": "application/json", "x-fingraph": "1" }, body: JSON.stringify({ question }), signal,
+  });
+  const reader = r.body!.getReader(), dec = new TextDecoder();
+  let buf = "", ended = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const out = parseSse(buf + dec.decode(value, { stream: true }));
+    buf = out.rest;
+    for (const e of out.events) { ended ||= e.type === "done" || e.type === "error"; on(e); }
+  }
+  if (!ended) throw new ApiError(0, "Kết nối bị ngắt giữa chừng. Hãy hỏi lại.");
+}

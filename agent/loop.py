@@ -7,7 +7,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from . import catalog as C
 from . import grounding as G
@@ -96,11 +96,26 @@ def _create(client, provider: str, **kw):
     return client.messages.create(**kw)
 
 
+def _stream(client, provider: str, emit: Callable[[Dict[str, Any]], None], **kw):
+    """Như _create nhưng báo từng đoạn chữ ngay khi model viết; trả về message đầy đủ để vòng lặp xử lý y hệt."""
+    if provider == "anthropic":
+        cm = client.beta.messages.stream(**kw, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    else:
+        cm = client.messages.stream(**kw)
+    with cm as s:
+        for text in s.text_stream:
+            emit({"type": "text", "text": text})
+        return s.get_final_message()
+
+
 def ask(question: str, tools: Tools, client, model: str, provider: str = "anthropic",
         max_turns: int = MAX_TURNS, system: Optional[List[Dict[str, Any]]] = None,
-        tool_specs: Optional[List[Dict[str, Any]]] = None, check_grounding: bool = True) -> Answer:
+        tool_specs: Optional[List[Dict[str, Any]]] = None, check_grounding: bool = True,
+        on_event: Optional[Callable[[Dict[str, Any]], None]] = None) -> Answer:
     """Một câu hỏi, một phiên. system / tool_specs / check_grounding cho phép chạy agent đối chứng
-    (agent/baseline.py) trên CÙNG vòng lặp: chỉ khác bộ tool và system prompt."""
+    (agent/baseline.py) trên CÙNG vòng lặp: chỉ khác bộ tool và system prompt.
+    on_event: nhận {"type": "text"|"tool"|"reset"} khi đang chạy. Chữ phát ra là BẢN NHÁP chưa kiểm trích dẫn;
+    "reset" nghĩa là bỏ nháp. Chỉ Answer trả về mới là câu trả lời."""
     log: List[Dict[str, Any]] = []
     prev_log = tools.log
     tools.log = lambda rec: (log.append(rec), prev_log(rec))
@@ -108,15 +123,17 @@ def ask(question: str, tools: Tools, client, model: str, provider: str = "anthro
     specs = tool_specs if tool_specs is not None else TOOL_SPECS
     messages: List[Dict[str, Any]] = [{"role": "user", "content": question}]
     retried = False
+    emit = on_event or (lambda ev: None)
     usage = dict.fromkeys(USAGE_KEYS, 0)
 
     def done(text, grounded, rep, turn, stop):
         return Answer(text, grounded, rep, log, turn, stop, retried, usage)
 
     for turn in range(1, max_turns + 1):
-        resp = _create(client, provider, model=model, max_tokens=16000, system=system, tools=specs,
-                       messages=messages, thinking={"type": "adaptive"}, output_config={"effort": "medium"},
-                       cache_control={"type": "ephemeral"})
+        call = (lambda **kw: _stream(client, provider, on_event, **kw)) if on_event else (
+            lambda **kw: _create(client, provider, **kw))
+        resp = call(model=model, max_tokens=16000, system=system, tools=specs, messages=messages, thinking={"type": "adaptive"},
+                    output_config={"effort": "medium"}, cache_control={"type": "ephemeral"})
         u = getattr(resp, "usage", None)
         for k in USAGE_KEYS:
             usage[k] += int(getattr(u, k, 0) or 0)
@@ -126,10 +143,12 @@ def ask(question: str, tools: Tools, client, model: str, provider: str = "anthro
             return done("Cau tra loi bi cat (max_tokens); hay thu hep cau hoi.", False, None, turn, "max_tokens")
         messages.append({"role": "assistant", "content": resp.content})   # nguyen khoi, ke ca thinking
         if resp.stop_reason == "tool_use":
+            emit({"type": "reset"})                # chữ viết trước khi gọi tool không phải câu trả lời
             results = []
             for b in resp.content:
                 if b.type != "tool_use":
                     continue
+                emit({"type": "tool", "name": b.name})
                 out = tools.call(b.name, b.input if isinstance(b.input, dict) else json.loads(b.input))
                 is_err = bool(out.pop("_is_error", False))
                 results.append({"type": "tool_result", "tool_use_id": b.id, "is_error": is_err,
@@ -145,6 +164,7 @@ def ask(question: str, tools: Tools, client, model: str, provider: str = "anthro
         if retried:
             return done("Khong du can cu de tra loi (kiem tra trich dan khong dat).", False, rep, turn, "ungrounded")
         retried = True
+        emit({"type": "reset"})
         messages.append({"role": "user", "content": f"[Kiem tra tu dong] Cau tra loi bi chan: {rep.reason}. "
                                                     "Chi trich id co trong ket qua tool; thieu thi goi tool hoac noi khong du can cu."})
     return done("Vuot so buoc toi da.", False, None, max_turns, "max_turns")

@@ -1,5 +1,9 @@
 # FinGraph Portal: ứng dụng cho nhân viên
 
+> App mới (React + FastAPI) nằm ở [apps/web](../web/README.md), chạy cùng image với portal này. Link công khai phục vụ bản
+> nào là do con trỏ `/fingraph/dev/portal/ui`; bản còn lại luôn mở được qua SSM. Trang truy vấn SQL, danh mục dữ liệu và
+> vận hành chỉ có ở đây.
+
 Ứng dụng web (Streamlit) để nhân viên ngân hàng dùng dữ liệu mà không cần biết Athena hay Glue. Portal **không có quyền
 riêng**: chạy bằng role persona, Lake Formation che cột PII và lọc dòng ở tầng dữ liệu.
 
@@ -59,7 +63,7 @@ Biến môi trường: `FINGRAPH_PERSONAS` (khoá persona), `FINGRAPH_RECO_API_U
 
 ## Hạn chế
 
-- Chưa có đăng nhập từng người: mọi nhân viên vào bằng cùng role analyst, nên phản hồi chưa ghi được ai bấm.
-- Trợ lý AI đọc thẳng `reco_topk`, **chưa ẩn khách holdout** như các trang khác.
+- Cổng nội bộ (SSM) không có đăng nhập: phản hồi ghi ở đó không biết ai bấm. Link công khai thì có, qua Cognito.
+- Trợ lý AI đọc thẳng `reco_topk`, **chưa ẩn khách holdout** như các trang khác (bản ở app mới đã ẩn).
 - Dữ liệu các tháng gần đây do hệ thống mô phỏng sinh ra; giá trị sản phẩm và chi phí liên hệ là giả định.
 - Trang khách hàng (persona customer) chỉ chạy trên máy cá nhân.

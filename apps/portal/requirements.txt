@@ -1,5 +1,5 @@
 streamlit[auth]==1.68.0
 pandas>=2.0
 boto3>=1.34
-anthropic>=0.40
+anthropic>=2.19,<3          # 2.19: đã thử thật với Opus 4.6 trên bedrock-runtime (12-11)
 pyyaml>=6.0

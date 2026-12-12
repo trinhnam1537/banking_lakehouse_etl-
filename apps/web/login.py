@@ -1,0 +1,114 @@
+"""Đăng nhập Cognito (OIDC, authorization code + PKCE) cho app mới; dùng chung cấu hình secrets.toml và luật phân quyền với portal."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import tomllib
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from starlette.middleware.sessions import SessionMiddleware
+
+from apps.portal import auth as A
+from apps.portal import data as D
+
+AUTH_FILE = Path(os.environ.get("FINGRAPH_AUTH_FILE") or Path(__file__).resolve().parents[2] / ".streamlit" / "secrets.toml")
+CLAIMS = ("sub", "email", "cognito:username", "cognito:groups", "auth_time", "iat")
+router = APIRouter()
+
+
+def settings(path: Path = AUTH_FILE) -> Optional[Dict[str, Any]]:
+    """Khối [auth] của secrets.toml; None khi chưa cấu hình (app khi đó không phục vụ dữ liệu)."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))["auth"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+
+
+def setup(app) -> None:
+    app.state.oauth = None
+    cfg = settings() if A.required() else None
+    if cfg:
+        from authlib.integrations.starlette_client import OAuth
+
+        oauth = OAuth()
+        oauth.register("cognito", client_id=cfg["client_id"], client_secret=cfg["client_secret"],
+                       server_metadata_url=cfg["server_metadata_url"],
+                       client_kwargs={**dict(cfg.get("client_kwargs") or {}), "code_challenge_method": "S256"})
+        app.state.oauth, app.state.redirect_uri = oauth.cognito, cfg["redirect_uri"]
+    # Khoá ký tách khỏi cookie của Streamlit. Không có cấu hình thì khoá ngẫu nhiên: không phiên nào hợp lệ qua lần khởi động sau
+    key = hashlib.sha256(("fingraph-web:" + cfg["cookie_secret"]).encode()).hexdigest() if cfg else os.urandom(32).hex()
+    app.add_middleware(SessionMiddleware, secret_key=key, session_cookie="__Host-fingraph" if cfg else "fingraph-local",
+                       max_age=A.MAX_SESSION_S, same_site="lax", https_only=bool(cfg))
+
+
+def current_user(request: Request) -> A.User:
+    """Mọi API dữ liệu đi qua đây. 401 kèm lý do để giao diện hiện đúng câu."""
+    if not A.required():
+        return A.LOCAL
+    if request.app.state.oauth is None:
+        raise HTTPException(503, "Cổng chưa được cấu hình đăng nhập. Hãy báo quản trị hệ thống.")
+    claims = request.session.get("claims")
+    if not claims:
+        raise HTTPException(401, "login")
+    user, why = A.evaluate(claims)
+    if user is None:
+        raise HTTPException(401, why)
+    return user
+
+
+def may_approve(user: A.User) -> bool:
+    """Đổi mô hình phải biết đích danh ai bấm: cổng nội bộ qua SSM (không đăng nhập) chỉ xem, không duyệt."""
+    return user.data_platform and (A.required() or not D.locked())
+
+
+def approver(user: A.User = Depends(current_user)) -> A.User:
+    if not may_approve(user):
+        raise HTTPException(403, "Chỉ nhóm data-platform đã đăng nhập mới được duyệt hoặc đổi mô hình.")
+    return user
+
+
+@router.get("/auth/login")
+async def login(request: Request):
+    if request.app.state.oauth is None:
+        return RedirectResponse("/", 303)
+    return await request.app.state.oauth.authorize_redirect(request, request.app.state.redirect_uri)
+
+
+@router.get("/oauth2callback")
+async def callback(request: Request):
+    if request.app.state.oauth is None:
+        return RedirectResponse("/", 303)
+    try:
+        token = await request.app.state.oauth.authorize_access_token(request)      # kiểm state, nonce, chữ ký, aud, hạn
+    except Exception as e:  # noqa: BLE001  (người dùng huỷ, mở lại link cũ, Cognito lỗi: quay về trang đăng nhập)
+        print(f"[login] {type(e).__name__}: {str(e)[:200]}", flush=True)
+        request.session.clear()
+        return RedirectResponse("/?login=failed", 303)
+    info = token.get("userinfo") or {}
+    request.session.clear()
+    request.session["claims"] = {k: info[k] for k in CLAIMS if k in info}
+    user, why = A.evaluate(request.session["claims"])
+    if user:
+        A.audit(user, "login", app="web")
+    else:
+        print(f"[login] tu choi: {why}", flush=True)
+    return RedirectResponse("/", 303)
+
+
+@router.post("/api/logout")
+async def logout(request: Request):
+    """Xoá phiên app và trả link đăng xuất Cognito (không có bước này thì bấm Đăng nhập là vào lại ngay)."""
+    request.session.clear()
+    url = "/"
+    if request.app.state.oauth is not None:
+        try:
+            meta = await request.app.state.oauth.load_server_metadata()
+            end = meta.get("end_session_endpoint")
+            url = f"{end}&client_id={request.app.state.oauth.client_id}" if end else "/"
+        except Exception as e:  # noqa: BLE001
+            print(f"[login] logout: {type(e).__name__}", flush=True)
+    return {"url": url}
