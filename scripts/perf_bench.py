@@ -1,4 +1,4 @@
-"""Đo thời gian phản hồi truy vấn (Reco API, DynamoDB, Athena) và so cấu hình Glue từ lịch sử chạy -> docs/PERF.md.
+"""Đo thời gian phản hồi truy vấn (Reco API, DynamoDB, Athena) và so cấu hình Glue từ lịch sử chạy -> fingraph-docs/etl/PERF.md.
 
 Chỉ đọc: không ghi dữ liệu, không chạy job Glue. Athena quét vài MB mỗi câu.
     python scripts/perf_bench.py --profile fg-de-mcp --runs 30 --athena-runs 8
@@ -20,6 +20,12 @@ from typing import Callable, Dict, List
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+
+def docs_dir() -> pathlib.Path:
+    """Repo tai lieu fingraph-docs (thu muc etl/): bien FINGRAPH_DOCS, mac dinh nam canh repo code."""
+    base = os.environ.get("FINGRAPH_DOCS") or str(ROOT.parent / "fingraph-docs")
+    return pathlib.Path(base) / "etl"
 
 REGION = "ap-southeast-1"
 SERVING_TABLE = "fingraph-dev-reco-serving"
@@ -217,7 +223,7 @@ def main(argv=None) -> int:
     ap.add_argument("--athena-only", default="", help="vd point_reco,graph_2hop")
     ap.add_argument("--glue-days", type=int, default=90)
     ap.add_argument("--skip", default="", help="api,dynamodb,athena,glue")
-    ap.add_argument("--out", default=str(ROOT / "docs" / "PERF.md"))
+    ap.add_argument("--out", default=str(docs_dir() / "PERF.md"))
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     s = boto3.Session(profile_name=a.profile, region_name=REGION)
