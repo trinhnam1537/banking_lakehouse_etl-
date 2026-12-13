@@ -37,7 +37,9 @@ def test_catalog_on_dinh_va_khong_co_du_lieu_khach(cat):
     credit = next(c for c in cat["classes"] if c["iri"] == "fin:CreditCard")
     assert {"berka", "corebank"} <= set(credit["graph_sources"])   # lan tu lop con classic/gold
     santa = next(c for c in cat["classes"] if c["iri"] == "fin:Fund")
-    assert santa["graph_sources"] == []             # Santander chua co -> agent biet la chua co du lieu
+    assert santa["graph_sources"] == ["santander"]  # 12-12: lop chi Santander co ma nay da co nguon tren do thi
+    deriv = next(c for c in cat["classes"] if c["iri"] == "fin:Guarantee")
+    assert "santander" in deriv["graph_sources"]
 
 
 def test_describe_theo_nhan_ma_nguon(cat):

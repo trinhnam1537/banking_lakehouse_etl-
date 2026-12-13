@@ -1,5 +1,5 @@
-# Ontology FinGraph 1.1.0 (namespace fin:)
-Nguon da len do thi: aml, bank_marketing, berka, corebank, mbd, opensanctions.
+# Ontology FinGraph 1.2.0 (namespace fin:)
+Nguon da len do thi: aml, bank_marketing, berka, corebank, mbd, opensanctions, santander.
 Lop | nhan | cha | nguon co du lieu:
 - fin:Account | Tài khoản / Account | - | aml,berka,corebank
 - fin:AnonymousProduct | Sản phẩm ẩn danh / Anonymous product | fin:Product | mbd
@@ -10,51 +10,51 @@ Lop | nhan | cha | nguon co du lieu:
 - fin:Bank | Ngân hàng / Bank | fin:Organization | aml,berka,corebank
 - fin:ClassicCard | Thẻ classic / Classic card | fin:CreditCard | berka,corebank
 - fin:Country | Quốc gia / Country | fin:Location | berka,corebank
-- fin:CreditCard | Thẻ tín dụng / Credit card | fin:CreditProduct | berka,corebank
-- fin:CreditProduct | Sản phẩm tín dụng / Credit product | fin:Product | berka,corebank
-- fin:CurrentAccount | Tài khoản thanh toán / Current account | fin:DepositProduct | berka,corebank
-- fin:Customer | Khách hàng / Customer | fin:Party | bank_marketing,berka,corebank,mbd
+- fin:CreditCard | Thẻ tín dụng / Credit card | fin:CreditProduct | berka,corebank,santander
+- fin:CreditProduct | Sản phẩm tín dụng / Credit product | fin:Product | berka,corebank,santander
+- fin:CurrentAccount | Tài khoản thanh toán / Current account | fin:DepositProduct | berka,corebank,santander
+- fin:Customer | Khách hàng / Customer | fin:Party | bank_marketing,berka,corebank,mbd,santander
 - fin:Dataset | Bộ dữ liệu / Dataset | - | (chua co du lieu)
-- fin:DepositProduct | Sản phẩm tiền gửi / Deposit product | fin:Product | bank_marketing,berka,corebank
-- fin:Derivative | Phái sinh / Derivative | fin:InvestmentProduct | (chua co du lieu)
+- fin:DepositProduct | Sản phẩm tiền gửi / Deposit product | fin:Product | bank_marketing,berka,corebank,santander
+- fin:Derivative | Phái sinh / Derivative | fin:InvestmentProduct | santander
 - fin:District | Quận huyện / District | fin:Location | berka,corebank
-- fin:EAccount | Tài khoản điện tử / e-account | fin:DepositProduct | (chua co du lieu)
+- fin:EAccount | Tài khoản điện tử / e-account | fin:DepositProduct | santander
 - fin:EligibilityRule | Luật đủ điều kiện / Eligibility rule | - | (chua co du lieu)
-- fin:Fund | Quỹ đầu tư / Fund | fin:InvestmentProduct | (chua co du lieu)
+- fin:Fund | Quỹ đầu tư / Fund | fin:InvestmentProduct | santander
 - fin:GeoCell | Ô địa lý / Geo cell | fin:Location | (chua co du lieu)
 - fin:GoldCard | Thẻ vàng / Gold card | fin:CreditCard | berka,corebank
-- fin:Guarantee | Bảo lãnh / Guarantee | fin:CreditProduct | (chua co du lieu)
+- fin:Guarantee | Bảo lãnh / Guarantee | fin:CreditProduct | santander
 - fin:InsuranceProduct | Bảo hiểm / Insurance product | fin:Product | berka,corebank
-- fin:InvestmentProduct | Sản phẩm đầu tư / Investment product | fin:Product | (chua co du lieu)
-- fin:JuniorAccount | Tài khoản trẻ em / Junior account | fin:DepositProduct | (chua co du lieu)
+- fin:InvestmentProduct | Sản phẩm đầu tư / Investment product | fin:Product | santander
+- fin:JuniorAccount | Tài khoản trẻ em / Junior account | fin:DepositProduct | santander
 - fin:JuniorCard | Thẻ junior / Junior card | fin:CreditCard | berka,corebank
 - fin:LaunderingAttempt | Vụ rửa tiền / Laundering attempt | - | aml
-- fin:Loan | Khoản vay / Loan | fin:CreditProduct | berka,corebank
+- fin:Loan | Khoản vay / Loan | fin:CreditProduct | berka,corebank,santander
 - fin:Location | Vị trí / Location | - | berka,corebank
-- fin:LongTermDeposit | Tiền gửi dài hạn / Long-term deposit | fin:TermDeposit | (chua co du lieu)
-- fin:MediumTermDeposit | Tiền gửi trung hạn / Medium-term deposit | fin:TermDeposit | (chua co du lieu)
+- fin:LongTermDeposit | Tiền gửi dài hạn / Long-term deposit | fin:TermDeposit | santander
+- fin:MediumTermDeposit | Tiền gửi trung hạn / Medium-term deposit | fin:TermDeposit | santander
 - fin:MerchantCategory | Nhóm merchant / Merchant category | - | (chua co du lieu)
-- fin:Mortgage | Vay thế chấp / Mortgage | fin:Loan | (chua co du lieu)
+- fin:Mortgage | Vay thế chấp / Mortgage | fin:Loan | santander
 - fin:Organization | Tổ chức / Organization | fin:Party | aml,berka,corebank,mbd,opensanctions
-- fin:Party | Bên tham gia / Party | - | aml,bank_marketing,berka,corebank,mbd,opensanctions
-- fin:PaymentService | Dịch vụ thanh toán / Payment service | fin:Product | berka,corebank
-- fin:PayrollAccount | Tài khoản nhận lương / Payroll account | fin:DepositProduct | (chua co du lieu)
-- fin:PayrollService | Dịch vụ chi lương / Payroll service | fin:PaymentService | (chua co du lieu)
-- fin:PensionPlan | Kế hoạch hưu trí / Pension plan | fin:InvestmentProduct | (chua co du lieu)
-- fin:PensionReceipt | Nhận lương hưu / Pension receipt | fin:PaymentService | berka
-- fin:Person | Cá nhân / Person | fin:Party | bank_marketing,berka,corebank,opensanctions
-- fin:Product | Sản phẩm / Product | - | bank_marketing,berka,corebank,mbd
-- fin:ProductHolding | Việc giữ sản phẩm / Product holding | - | bank_marketing,berka,corebank,mbd
+- fin:Party | Bên tham gia / Party | - | aml,bank_marketing,berka,corebank,mbd,opensanctions,santander
+- fin:PaymentService | Dịch vụ thanh toán / Payment service | fin:Product | berka,corebank,santander
+- fin:PayrollAccount | Tài khoản nhận lương / Payroll account | fin:DepositProduct | santander
+- fin:PayrollService | Dịch vụ chi lương / Payroll service | fin:PaymentService | santander
+- fin:PensionPlan | Kế hoạch hưu trí / Pension plan | fin:InvestmentProduct | santander
+- fin:PensionReceipt | Nhận lương hưu / Pension receipt | fin:PaymentService | berka,santander
+- fin:Person | Cá nhân / Person | fin:Party | bank_marketing,berka,corebank,opensanctions,santander
+- fin:Product | Sản phẩm / Product | - | bank_marketing,berka,corebank,mbd,santander
+- fin:ProductHolding | Việc giữ sản phẩm / Product holding | - | bank_marketing,berka,corebank,mbd,santander
 - fin:Reason | Lý do gợi ý / Recommendation reason | - | corebank
 - fin:Recommendation | Gợi ý sản phẩm / Recommendation | - | berka,corebank
-- fin:RecurringPayment | Thanh toán định kỳ / Recurring payment | fin:PaymentService | berka,corebank
+- fin:RecurringPayment | Thanh toán định kỳ / Recurring payment | fin:PaymentService | berka,corebank,santander
 - fin:Region | Vùng / Region | fin:Location | berka,corebank
 - fin:SanctionedEntity | Đối tượng bị cấm vận / Sanctioned entity | fin:Party | opensanctions
-- fin:SavingsAccount | Tài khoản tiết kiệm / Savings account | fin:DepositProduct | (chua co du lieu)
-- fin:Securities | Chứng khoán / Securities | fin:InvestmentProduct | (chua co du lieu)
-- fin:ShortTermDeposit | Tiền gửi ngắn hạn / Short-term deposit | fin:TermDeposit | (chua co du lieu)
-- fin:TaxPayment | Nộp thuế / Tax payment | fin:PaymentService | (chua co du lieu)
-- fin:TermDeposit | Tiền gửi có kỳ hạn / Term deposit | fin:DepositProduct | bank_marketing
+- fin:SavingsAccount | Tài khoản tiết kiệm / Savings account | fin:DepositProduct | santander
+- fin:Securities | Chứng khoán / Securities | fin:InvestmentProduct | santander
+- fin:ShortTermDeposit | Tiền gửi ngắn hạn / Short-term deposit | fin:TermDeposit | santander
+- fin:TaxPayment | Nộp thuế / Tax payment | fin:PaymentService | santander
+- fin:TermDeposit | Tiền gửi có kỳ hạn / Term deposit | fin:DepositProduct | bank_marketing,santander
 - fin:Typology | Kiểu hình rửa tiền / Laundering typology | skos:Concept | aml
 Quan he | nhan | domain -> range | nguon:
 - fin:amount | số tiền | - -> xsd:decimal | berka,corebank
@@ -64,7 +64,7 @@ Quan he | nhan | domain -> range | nguon:
 - fin:forCustomer | cho khách | fin:Recommendation -> fin:Customer | berka,corebank
 - fin:frequentlyFollowedBy | thường được mua sau bởi | - -> - | (chua co du lieu)
 - fin:gender | giới tính | fin:Person -> xsd:string | (chua co du lieu)
-- fin:hasHolding | có việc giữ sản phẩm | fin:Customer -> fin:ProductHolding | bank_marketing,berka,corebank,mbd
+- fin:hasHolding | có việc giữ sản phẩm | fin:Customer -> fin:ProductHolding | bank_marketing,berka,corebank,mbd,santander
 - fin:hasReason | có lý do | fin:Recommendation -> fin:Reason | corebank
 - fin:hasTypology | có kiểu hình | fin:LaunderingAttempt -> fin:Typology | aml
 - fin:holdingStatus | trạng thái | fin:ProductHolding -> xsd:string | berka,corebank
@@ -76,7 +76,7 @@ Quan he | nhan | domain -> range | nguon:
 - fin:locatedIn | ở tại | - -> fin:Location | berka,corebank
 - fin:modelVersion | phiên bản model | fin:Recommendation -> xsd:string | berka,corebank
 - fin:occupation | nghề nghiệp | fin:Person -> xsd:string | bank_marketing
-- fin:ofProduct | thuộc sản phẩm | fin:ProductHolding -> - | bank_marketing,berka,corebank,mbd
+- fin:ofProduct | thuộc sản phẩm | fin:ProductHolding -> - | bank_marketing,berka,corebank,mbd,santander
 - fin:partOf | thuộc | fin:Location -> fin:Location | berka,corebank
 - fin:reasonText | nội dung lý do | fin:Reason -> xsd:string | corebank
 - fin:reasonType | loại lý do | fin:Reason -> xsd:string | corebank

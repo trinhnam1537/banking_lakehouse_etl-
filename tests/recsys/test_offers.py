@@ -25,7 +25,7 @@ def test_danh_muc_chao_lay_tu_ontology_dung_thu_tu_model():
 
 def test_luat_tu_ontology_giu_hanh_vi_cu():
     rules = {r.code: r for r in C.BERKA.rules}
-    assert set(rules) == {"card_gold", "loan", "card_junior"}
+    assert set(rules) == {"card_gold", "loan", "card_junior", "card_classic"}
     gold, loan, junior = rules["card_gold"], rules["loan"], rules["card_junior"]
     assert gold.feature == "avg_balance_3m" and gold.passes(50000) and not gold.passes(49999.9)
     assert loan.feature == "overdraft_3m" and loan.passes(0) and not loan.passes(1)
@@ -33,6 +33,30 @@ def test_luat_tu_ontology_giu_hanh_vi_cu():
     # thiếu giá trị = 0, như luật trước 1.1.0 (`r.get(f) or 0`)
     assert loan.passes(None) and not gold.passes(None) and not junior.passes(float("nan"))
     assert all(r.text_vi for r in C.BERKA.rules)
+
+
+def test_khong_chao_hang_thap_hon_hang_dang_giu():
+    """1.2.0: đang giữ thẻ vàng thì không chào thẻ classic; luật nằm trong ontology, không trong code."""
+    classic = next(r for r in C.COREBANK.rules if r.code == "card_classic")
+    assert classic.id == "fin:rule_classic_no_downgrade" and classic.feature == "has_card_gold"
+    assert classic.passes(False) and classic.passes(0) and classic.passes(None)     # chưa có thẻ vàng (thiếu = 0)
+    assert not classic.passes(True) and not classic.passes(1)
+    assert "thẻ vàng" in classic.text_vi
+
+
+def test_rule_mask_chan_classic_voi_khach_the_vang():
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("numpy")
+    from types import SimpleNamespace
+
+    from recsys.v2 import serve as SV
+
+    d = pd.DataFrame({"has_card_gold": [True, False], "avg_balance_3m": [80000.0, 80000.0],
+                      "overdraft_3m": [0, 0], "age": [40, 40]})
+    M = SV.rule_mask(SimpleNamespace(domain=C.COREBANK), d)
+    j = C.COREBANK.codes.index("card_classic")
+    assert M[:, j].tolist() == [False, True]
+    assert M[:, C.COREBANK.codes.index("loan")].all()          # luật khác không đổi
 
 
 def test_mapping_do_thi_ra_dung_lop_cua_danh_muc():

@@ -8,6 +8,16 @@ Phiên bản (semver) ghi vào cột `ontology_version` của mọi dòng `track
 | Sửa nhãn, định nghĩa, chú thích | patch (`1.0.x`) | Chỉ catalog agent đổi |
 | Đổi nghĩa, xoá lớp / quan hệ, đổi cách sinh `uid` | **major** | Dựng lại toàn bộ, kiểm lại trích dẫn agent và embedding |
 
+## 1.2.0 (12-12-2026)
+
+Luật thứ tự hạng: không chào sản phẩm hạng thấp hơn hạng khách đang giữ. Trước bản này 235 khách đang giữ thẻ vàng vẫn
+được chào thẻ classic (đo trên gợi ý tháng 2023-11).
+
+- Cá thể `fin:rule_classic_no_downgrade` (`fin:EligibilityRule`): thẻ classic chỉ chào khi `has_card_gold` ≤ 0.
+- Diễn đạt bằng chính khung min/max của 1.1.0, nên hệ gợi ý (`serve.rule_mask`), lý do "vì sao không" (`rule_block`),
+  SHACL (`ontology/shapes/eligibility.shacl.ttl`, sinh lại) và agent (`why_not`) nhận luật mà không sửa code.
+- Minor: dữ liệu cũ vẫn đúng nghĩa. Gợi ý đang phục vụ chỉ đổi sau lần chấm kế tiếp (vòng tuần hoặc `mlops.ps1 approve`).
+
 ## 1.1.0 (05-12-2026)
 
 Danh mục sản phẩm chào, luật đủ điều kiện và lý do gợi ý chuyển vào ontology (docs/ARCHITECTURE-ROLES.md): ontology là
