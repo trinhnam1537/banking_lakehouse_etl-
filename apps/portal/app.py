@@ -711,7 +711,7 @@ def page_my_offers():
 
 
 def page_reco_pilot():
-    """Pilot người dùng thật (docs/RECSYS-PILOT.md): so sánh mù hai danh sách gợi ý, rồi chấm lời giải thích."""
+    """Pilot người dùng thật (fingraph-docs/etl/RECSYS-PILOT.md): so sánh mù hai danh sách gợi ý, rồi chấm lời giải thích."""
     import json
     import time as _t
 
@@ -734,7 +734,7 @@ def page_reco_pilot():
     todo = [t for t in mine if t not in done]
     st.progress(len(done & set(mine)) / len(mine), text=f"Đã làm {len(done & set(mine))} / {len(mine)} bài")
     if not todo:
-        st.success("Bạn đã làm xong. Cảm ơn! Mời bạn điền bảng hỏi SUS (docs/RECSYS-PILOT.md, phụ lục).")
+        st.success("Bạn đã làm xong. Cảm ơn! Mời bạn điền bảng hỏi SUS (fingraph-docs/etl/RECSYS-PILOT.md, phụ lục).")
         return
     t = tasks.set_index("task_id").loc[todo[0]]
     side = PL.v2_side(who, todo[0])

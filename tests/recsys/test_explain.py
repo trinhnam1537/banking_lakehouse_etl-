@@ -1,4 +1,4 @@
-"""Lý do gợi ý có cấu trúc (recsys/v2/explain.py, docs/ARCHITECTURE-ROLES.md mục 4): trung thực với mô hình, không
+"""Lý do gợi ý có cấu trúc (recsys/v2/explain.py, fingraph-docs/etl/ARCHITECTURE-ROLES.md mục 4): trung thực với mô hình, không
 dùng đặc trưng nhạy cảm, có "vì sao không", uid khớp khoá của mapping đồ thị."""
 
 from __future__ import annotations

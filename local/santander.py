@@ -79,7 +79,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     src, out = pathlib.Path(a.csv), pathlib.Path(a.out)
     if not src.exists():
-        raise SystemExit(f"Khong thay {src}. Cach tai: docs/RECSYS-SANTANDER.md muc 2")
+        raise SystemExit(f"Khong thay {src}. Cach tai: fingraph-docs/etl/RECSYS-SANTANDER.md muc 2")
     if src.suffix == ".zip":
         with zipfile.ZipFile(src) as z:
             name = next(n for n in z.namelist() if n.endswith(".csv"))

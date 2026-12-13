@@ -1,10 +1,10 @@
 # AI agent FinGraph: tài liệu khởi động
 
 Tài liệu này hướng dẫn **bắt đầu xây AI agent** hỏi đáp trên knowledge graph FinGraph: làm gì, theo thứ tự nào,
-vì sao, và kiểm gì thì coi là xong. Nó là bước O11–O12 của [docs/ONTOLOGY-BUILD.md](../docs/ONTOLOGY-BUILD.md),
-kiến trúc tổng ở [docs/ONTOLOGY.md mục 9](../docs/ONTOLOGY.md). Khi nào cần Amazon Neptune thì xem
-[docs/NEPTUNE.md](../docs/NEPTUNE.md). **Mô tả chi tiết agent đang xây** (từng tool, grounding, đánh giá, MCP,
-hiện trạng): [docs/AI-AGENT.md](../docs/AI-AGENT.md).
+vì sao, và kiểm gì thì coi là xong. Nó là bước O11–O12 của [fingraph-docs/etl/ONTOLOGY-BUILD.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/ONTOLOGY-BUILD.md),
+kiến trúc tổng ở [fingraph-docs/etl/ONTOLOGY.md mục 9](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/ONTOLOGY.md). Khi nào cần Amazon Neptune thì xem
+[fingraph-docs/etl/NEPTUNE.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/NEPTUNE.md). **Mô tả chi tiết agent đang xây** (từng tool, grounding, đánh giá, MCP,
+hiện trạng): [fingraph-docs/etl/AI-AGENT.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/AI-AGENT.md).
 
 **Trạng thái (08-11-2026):** 36 test (không cần AWS):
 - catalog sinh tự động;
@@ -52,7 +52,7 @@ các thực thể. Agent trả lời **chỉ dựa trên dữ liệu**, mỗi s�
 **Không làm (giai đoạn này):** ra quyết định thay người (duyệt vay, khoá tài khoản), ghi dữ liệu, trả lời ngoài
 phạm vi đồ thị. Agent là **trợ lý tra cứu có căn cứ**.
 
-**5 use case theo thứ tự làm** (chi tiết ở [ONTOLOGY.md 9.7](../docs/ONTOLOGY.md)):
+**5 use case theo thứ tự làm** (chi tiết ở [ONTOLOGY.md 9.7](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/ONTOLOGY.md)):
 
 | | Use case | Dữ liệu cần | Trạng thái dữ liệu |
 |---|---|---|---|
@@ -83,7 +83,7 @@ phạm vi đồ thị. Agent là **trợ lý tra cứu có căn cứ**.
  Athena (workgroup persona, trần quét) ──▶ track_a_onto.{entity, triple, class, subclass}
                                           track_a_gold.*            (Lake Formation lọc theo persona)
  (giai đoạn sau)  DynamoDB hot store: hồ sơ 360 + top-k gợi ý, < 10 ms
- (khi cần)        Neptune: duyệt nhiều bước nhảy (AML), xem docs/NEPTUNE.md
+ (khi cần)        Neptune: duyệt nhiều bước nhảy (AML), xem fingraph-docs/etl/NEPTUNE.md
 ```
 
 Ba nguyên tắc định hình kiến trúc:
@@ -266,7 +266,7 @@ Có 4 câu `refuse` có chủ đích:
 **Đối chứng (bắt buộc cho luận văn):** cùng bộ câu, cùng model, một agent chỉ có tool `query` trên schema silver
 thô (text-to-SQL). Chênh lệch giữa hai agent là đóng góp của ontology.
 
-**Bộ chạy** [eval/run.py](eval/run.py) (chi tiết ở [AI-AGENT.md mục 9](../docs/AI-AGENT.md#9-đánh-giá)):
+**Bộ chạy** [eval/run.py](eval/run.py) (chi tiết ở [AI-AGENT.md mục 9](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/AI-AGENT.md#9-đánh-giá)):
 - thay tham số từ `defaults`;
 - chạy `truth_sql` dưới workgroup DE;
 - hỏi agent, chấm tất định, ghi `results/<thời điểm>.md`;
@@ -317,7 +317,8 @@ thật; độ chính xác và tỉ lệ có căn cứ được ghi vào bảng v
 
 ```powershell
 cd banking_lakehouse_etl
-.\.venv\Scripts\python.exe -m pip install -r agentequirements.txt
+.\.venv\Scripts\python.exe -m pip install -r agent
+equirements.txt
 # Test (không cần AWS, không tốn tiền model)
 .\.venv\Scripts\python.exe -m pytest tests/agent -q
 # Sinh lại catalog sau khi sửa TBox / mapping

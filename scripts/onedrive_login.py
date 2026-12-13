@@ -4,7 +4,7 @@ Reader `onedrive` (sourcing/readers/onedrive.py) dung refresh token nay de chay
 hang ngay khong can ai dang nhap. KHONG nhap, KHONG luu mat khau o dau ca: ban
 dang nhap tren trang cua Microsoft trong trinh duyet, script chi nhan token.
 
-Can truoc (docs/sourcing/onedrive.md muc 2):
+Can truoc (fingraph-docs/etl/sourcing/onedrive.md muc 2):
   - App dang ky tren Azure (Entra ID), loai "Personal Microsoft accounts only",
     bat "Allow public client flows", quyen Graph uy nhiem Files.Read + offline_access.
   - Secret rong `fingraph/src/oauth/onedrive` (repo ha tang tao) va quyen ghi no

@@ -27,7 +27,7 @@ sources/
   fx/             2 entry  tỷ giá VCB (api, cửa sổ ngày) + CNB (httpfile)
 ```
 
-Tài liệu từng nguồn (bảng, schema, credential, luồng giả lập): [docs/sourcing/](../docs/sourcing/README.md).
+Tài liệu từng nguồn (bảng, schema, credential, luồng giả lập): [docs/sourcing/](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/sourcing/README.md).
 
 **Tên file phải duy nhất trên toàn cây** và trùng khoá `name` bên trong. Tên này là
 khoá của bảng `job_config` và là phần `<tên>` trong `job_id = src.<tên>`.

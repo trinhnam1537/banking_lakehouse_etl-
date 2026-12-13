@@ -1,4 +1,4 @@
-"""Điều phối hệ gợi ý v2 (train / evaluate / online / score / publish). Xem recsys/v2/__init__.py và docs/RECSYS-V2.md."""
+"""Điều phối hệ gợi ý v2 (train / evaluate / online / score / publish). Xem recsys/v2/__init__.py và fingraph-docs/etl/RECSYS-V2.md."""
 
 from __future__ import annotations
 
@@ -142,7 +142,7 @@ def cmd_evaluate(ds: Dataset, m: Ranker, log=print) -> dict:
 def offline_md(r: dict, dom) -> str:
     L = [f"# Đánh giá offline hệ gợi ý v2: {dom.name} ({time.strftime('%Y-%m-%d')})", "",
          f"Mô hình `{r['model_version']}`; tập test {r['n_test']:,} dòng (khách × tháng), tháng {', '.join(r['test_months'])}.",
-         "Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: docs/RECSYS-V2.md mục 4.", "",
+         "Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: fingraph-docs/etl/RECSYS-V2.md mục 4.", "",
          "## 1. Độ chính xác xếp hạng (từng khách, dòng có ít nhất 1 sản phẩm được mua)", "",
          table(sorted(r["ranking"], key=lambda x: -x.get("map@3", 0)),
                ["model", "rows", "hit@1", "mrr", "map@3", "ndcg@3", "recall@3"]),

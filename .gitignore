@@ -40,3 +40,9 @@ benchmark-report/
 
 # ---- CatBoost ghi log huan luyen ra thu muc lam viec ----
 catboost_info/
+
+# Tai lieu va bao cao doc cho nguoi nam o repo rieng trinhnam1537/fingraph-docs (13-12-2026)
+docs/
+agent/eval/results/*.md
+recsys/reports/*.md
+recsys/bench/reports/*.md

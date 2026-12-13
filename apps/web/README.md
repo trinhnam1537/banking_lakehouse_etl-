@@ -63,7 +63,7 @@ Sửa giao diện thì chạy thêm `npm run dev` trong `ui/` (tự chuyển `/a
 - `pytest tests/web`: API, phân quyền, ẩn khách đối chứng, luật duyệt mô hình; không cần AWS.
 - `npm test` trong `ui/`; `npm run build` gồm cả kiểm kiểu.
 - CI chạy `pip-audit` (thư viện app) và `npm audit --omit=dev --audit-level=high`; có lỗ hổng thì không merge được.
-- Kiểm thủ công sau khi deploy: [docs/KIEM-THU-APP.md](../../docs/KIEM-THU-APP.md).
+- Kiểm thủ công sau khi deploy: [fingraph-docs/etl/KIEM-THU-APP.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/KIEM-THU-APP.md).
 - `bash apps/portal/docker/smoke.sh <image>`: dựng image thật, chạy cả hai cách chọn giao diện (CI chạy ở mỗi PR).
 
 ## Deploy và chuyển link

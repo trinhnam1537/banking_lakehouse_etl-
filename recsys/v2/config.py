@@ -82,7 +82,7 @@ def offer_rules(tbox=None) -> Tuple[Rule, ...]:
 
 
 # Berka và corebank (Berka dời +24 năm + simulator) dùng CÙNG danh mục từ ontology: chỉ gợi ý vay và thẻ. household
-# (SIPO) và insurance có nhãn lệch do giai đoạn mở tài khoản (docs/RECSYS.md mục 4.3), nên không có fin:offerCode.
+# (SIPO) và insurance có nhãn lệch do giai đoạn mở tài khoản (fingraph-docs/etl/RECSYS.md mục 4.3), nên không có fin:offerCode.
 BERKA = Domain(name="berka", products=offer_products(), label_prefix="y_", currency="CZK", contact_cost=60.0,
                min_p_show=0.003, rules=offer_rules())
 COREBANK = Domain(name="corebank", products=offer_products(), label_prefix="y_", currency="CZK", contact_cost=60.0,

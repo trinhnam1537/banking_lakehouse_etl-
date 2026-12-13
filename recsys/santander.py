@@ -1,6 +1,6 @@
 """Gợi ý sản phẩm trên Santander (Kaggle 2016): đọc bảng pre-train, giải mã bitmask lịch sử, lấy mẫu có trọng số, đối chứng.
 
-Bài toán: cuối tháng m, xếp hạng sản phẩm khách CHƯA giữ theo khả năng thêm mới ở tháng m+1. Xem docs/RECSYS-SANTANDER.md."""
+Bài toán: cuối tháng m, xếp hạng sản phẩm khách CHƯA giữ theo khả năng thêm mới ở tháng m+1. Xem fingraph-docs/etl/RECSYS-SANTANDER.md."""
 
 from __future__ import annotations
 

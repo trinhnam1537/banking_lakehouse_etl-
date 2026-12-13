@@ -1,7 +1,7 @@
 # Đánh giá offline hệ gợi ý v2: berka (2026-11-22)
 
 Mô hình `v2-20261119-2256`; tập test 40,310 dòng (khách × tháng), tháng 1998-01-01, 1998-02-01, 1998-03-01, 1998-04-01, 1998-05-01, 1998-06-01, 1998-07-01, 1998-08-01, 1998-09-01.
-Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: docs/RECSYS-V2.md mục 4.
+Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: fingraph-docs/etl/RECSYS-V2.md mục 4.
 
 ## 1. Độ chính xác xếp hạng (từng khách, dòng có ít nhất 1 sản phẩm được mua)
 

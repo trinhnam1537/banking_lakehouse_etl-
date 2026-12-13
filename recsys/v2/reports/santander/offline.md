@@ -1,7 +1,7 @@
 # Đánh giá offline hệ gợi ý v2: santander (2026-12-10)
 
 Mô hình `v2-20261210-2201`; tập test 184,885 dòng (khách × tháng), tháng 2016-04-01.
-Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: docs/RECSYS-V2.md mục 4.
+Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: fingraph-docs/etl/RECSYS-V2.md mục 4.
 
 ## 1. Độ chính xác xếp hạng (từng khách, dòng có ít nhất 1 sản phẩm được mua)
 

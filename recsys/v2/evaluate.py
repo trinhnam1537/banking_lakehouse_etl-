@@ -1,4 +1,4 @@
-"""Đánh giá offline hệ gợi ý v2 (docs/RECSYS-V2.md mục 4): bảy nhóm chỉ số, off-policy và bootstrap ghép cặp."""
+"""Đánh giá offline hệ gợi ý v2 (fingraph-docs/etl/RECSYS-V2.md mục 4): bảy nhóm chỉ số, off-policy và bootstrap ghép cặp."""
 
 from __future__ import annotations
 

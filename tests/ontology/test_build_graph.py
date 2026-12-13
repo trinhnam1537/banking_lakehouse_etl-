@@ -266,7 +266,7 @@ def test_doi_soat_lech_lam_job_that_bai(graph):
 
 
 def test_chieu_sang_neptune_nhan_theo_cay_lop_va_khong_lo_khoa_goc(graph):
-    """docs/NEPTUNE.md mục 4: nhãn gồm lớp tổ tiên, literal thành thuộc tính, không xuất natural_key."""
+    """fingraph-docs/etl/NEPTUNE.md mục 4: nhãn gồm lớp tổ tiên, literal thành thuộc tính, không xuất natural_key."""
     from transforms.onto import export_neptune as X
 
     spark, entity, triple, _ = graph
@@ -497,7 +497,7 @@ def test_o10_goi_y_thanh_node_recommendation(graph):
 
 
 def test_goi_y_corebank_cung_uid_voi_gold_va_ly_do_co_bang_chung(corebank):
-    """Hợp đồng gold <-> KG (docs/ARCHITECTURE-ROLES.md): uid Spark dựng trên đồ thị = rec_uid / reason_uid mà
+    """Hợp đồng gold <-> KG (fingraph-docs/etl/ARCHITECTURE-ROLES.md): uid Spark dựng trên đồ thị = rec_uid / reason_uid mà
     recsys/v2/explain.py ghi ở gold; lý do "đang giữ" trỏ vào lớp sản phẩm khách giữ; lý do bị chặn không lên đồ thị."""
     from recsys.v2 import explain as X
 
