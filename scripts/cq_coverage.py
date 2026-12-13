@@ -1,4 +1,4 @@
-"""Chấm 20 câu hỏi năng lực (ontology/competency_questions.yml) trên đồ thị thật -> docs/cq-coverage.md.
+"""Chấm 20 câu hỏi năng lực (ontology/competency_questions.yml) trên đồ thị thật -> fingraph-docs/etl/cq-coverage.md.
 
 Một câu "trả lời được trên dữ liệu" khi MỌI khái niệm nó dùng vừa được khai trong TBox vừa có dữ liệu trong đồ thị:
 - lớp sản phẩm (con của fin:Product): có ProductHolding trỏ tới lớp đó hoặc lớp con (node đại diện sinh từ ontology không tính);
@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 import sys
@@ -23,6 +24,12 @@ from typing import Dict, List
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+
+def docs_dir() -> pathlib.Path:
+    """Repo tai lieu fingraph-docs (thu muc etl/): bien FINGRAPH_DOCS, mac dinh nam canh repo code."""
+    base = os.environ.get("FINGRAPH_DOCS") or str(ROOT.parent / "fingraph-docs")
+    return pathlib.Path(base) / "etl"
 
 DB = "track_a_onto"
 CQ_PATH = ROOT / "ontology" / "competency_questions.yml"
@@ -108,7 +115,7 @@ def render(res: List[Dict], meta: Dict) -> str:
           "", "Cách chấm: câu trả lời được khi mọi lớp / quan hệ nó dùng đều có trong TBox và có dữ liệu trong đồ thị "
           "(lớp sản phẩm tính bằng số ProductHolding; thuộc tính giá trị tính cả khoá trong `attributes`). Câu giai đoạn 1 "
           "hỏi về từ vựng nên chỉ cần TBox. Đây là điều kiện CẦN: có dữ liệu chưa chắc câu trả lời đúng, phần đúng / sai "
-          "đo ở đánh giá agent (docs/AI-AGENT.md).", "",
+          "đo ở đánh giá agent (fingraph-docs/etl/AI-AGENT.md).", "",
           "| Câu | Câu hỏi | Mục đích | Kết quả | Thiếu |", "|---|---|---|---|---|"]
     for r in res:
         miss = ", ".join(f"`{c}`" for c in r["missing_declared"] + r["missing_data"])
@@ -131,7 +138,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--profile", default="fg-de-mcp")
     ap.add_argument("--workgroup", default="fingraph-dev-data-engineer")
-    ap.add_argument("--out", default=str(ROOT / "docs" / "cq-coverage.md"))
+    ap.add_argument("--out", default=str(docs_dir() / "cq-coverage.md"))
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     be = AthenaBackend(a.workgroup, session=boto3.Session(profile_name=a.profile), timeout_s=300)
