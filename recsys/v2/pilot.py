@@ -1,4 +1,4 @@
-"""Pilot với người dùng thật (build / analyze): sở thích mù A/B, chấm lý do, SUS (docs/RECSYS-PILOT.md)."""
+"""Pilot với người dùng thật (build / analyze): sở thích mù A/B, chấm lý do, SUS (fingraph-docs/etl/RECSYS-PILOT.md)."""
 
 from __future__ import annotations
 
@@ -226,7 +226,7 @@ def analyze(responses: List[Dict], tasks, sus_rows: Optional[List[List[int]]] = 
 def to_md(r: Dict) -> str:
     p = r["preference"]
     L = [f"# Pilot người dùng: hệ gợi ý v2 Berka ({time.strftime('%Y-%m-%d')})", "",
-         f"{r['participants']} người tham gia, {r['responses']} câu trả lời. Quy trình: docs/RECSYS-PILOT.md.", "",
+         f"{r['participants']} người tham gia, {r['responses']} câu trả lời. Quy trình: fingraph-docs/etl/RECSYS-PILOT.md.", "",
          "## 1. Sở thích mù (v2 so với độ phổ biến)", "",
          f"- v2 thắng {p['v2_wins']}, độ phổ biến thắng {p['pop_wins']}, như nhau {p['same']}.",
          f"- Tỉ lệ thắng của v2 (bỏ hoà): **{_f(p['v2_win_share'])}**, CI 95% Wilson "

@@ -1,4 +1,4 @@
-"""Chạy bảo trì Iceberg cho mọi tầng (persona DE), đo Athena trước / sau, ghi docs/iceberg-maintenance.md.
+"""Chạy bảo trì Iceberg cho mọi tầng (persona DE), đo Athena trước / sau, ghi fingraph-docs/etl/iceberg-maintenance.md.
 
     python scripts/iceberg_maintenance.py [--dry-run] [--layers silver,gold,pretrain,onto] [--collect gold=jr_...]
 """
@@ -7,11 +7,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+def docs_dir() -> pathlib.Path:
+    """Repo tai lieu fingraph-docs (thu muc etl/): bien FINGRAPH_DOCS, mac dinh nam canh repo code."""
+    base = os.environ.get("FINGRAPH_DOCS") or str(ROOT.parent / "fingraph-docs")
+    return pathlib.Path(base) / "etl"
+
 SILVER_DBS = ["silver_corebank", "silver_cards", "silver_berka", "silver_aml", "silver_paysim", "silver_bank_marketing",
               "silver_mbd", "silver_fx", "silver_opensanctions"]
 JOBS = {
@@ -172,10 +178,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     col = {k: (JOBS[k][0], v) for k, v in (x.split("=", 1) for x in a.collect.split(",") if x)}
     res = run([x for x in a.layers.split(",") if x], a.dry_run, a.profile, collect=col)
-    (ROOT / "docs" / "iceberg-maintenance.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
+    (docs_dir() / "iceberg-maintenance.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str),
                                                             encoding="utf-8")
-    (ROOT / "docs" / "iceberg-maintenance.md").write_text(to_md(res, a.dry_run), encoding="utf-8")
-    print(f"  bao cao {ROOT / 'docs' / 'iceberg-maintenance.md'}")
+    (docs_dir() / "iceberg-maintenance.md").write_text(to_md(res, a.dry_run), encoding="utf-8")
+    print(f"  bao cao {docs_dir() / 'iceberg-maintenance.md'}")
     bad = [k for k, r in res["layers"].items() if r["state"] != "SUCCEEDED" or not r["summary"]["rows_match"]]
     return 1 if bad else 0
 

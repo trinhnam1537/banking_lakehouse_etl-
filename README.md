@@ -16,7 +16,7 @@ Repo này chỉ đổ **code** và **cấu hình** vào nền tảng đó.
 | `simulators/` | Hệ thống nguồn giả lập: seed + simulator cho core banking, cho vay, IBM AML, PaySim, thẻ (không deploy) |
 | `local/` | Stack local (Postgres, Redpanda, moto), `bootstrap`, `run_entry` chạy một entry bằng framework thật |
 | `tests/` | pytest + moto, không chạm AWS |
-| `docs/` | Kiến trúc sourcing/silver, tài liệu từng nguồn (`docs/sourcing/`) |
+| (tài liệu) | Ở repo riêng [`trinhnam1537/fingraph-docs`](https://github.com/trinhnam1537/fingraph-docs): kiến trúc, từng nguồn, ontology, hệ gợi ý, demo |
 
 ## Chạy thế nào trên AWS
 

@@ -1,4 +1,4 @@
-"""Biên dịch TBox Turtle -> tbox.json (bước O3/O7, docs/ONTOLOGY-BUILD.md).
+"""Biên dịch TBox Turtle -> tbox.json (bước O3/O7, fingraph-docs/etl/ONTOLOGY-BUILD.md).
 Nguồn sự thật là ontology/fingraph.ttl; `load()` chỉ dùng thư viện chuẩn (Glue), `compile_tbox()` cần rdflib."""
 
 from __future__ import annotations

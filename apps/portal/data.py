@@ -162,7 +162,7 @@ def _offers():
 
 
 # Sản phẩm UC2 (track_a_pretrain.uc2_next_product.product) -> cờ đang sở hữu ở gold. Nhãn của sản phẩm CHÀO lấy từ
-# ontology (danh mục duy nhất, docs/ARCHITECTURE-ROLES.md); bảo hiểm / hộ gia đình chỉ có trong dữ liệu, không chào.
+# ontology (danh mục duy nhất, fingraph-docs/etl/ARCHITECTURE-ROLES.md); bảo hiểm / hộ gia đình chỉ có trong dữ liệu, không chào.
 PRODUCTS = {
     **{o["code"]: (f"has_{o['code']}", o["label_vi"]) for o in _offers()},
     "insurance": ("has_insurance", "Bảo hiểm"),
@@ -187,7 +187,7 @@ seg AS (
 SELECT s.product, s.rate_seg, b.rate_all, s.n FROM seg s JOIN base b ON b.product = s.product""".strip()
 
 
-# Nhãn UC2 của insurance/household lệch do cách mở tài khoản Berka (artefact, docs/RECSYS.md mục 3.2):
+# Nhãn UC2 của insurance/household lệch do cách mở tài khoản Berka (artefact, fingraph-docs/etl/RECSYS.md mục 3.2):
 # không gợi ý hai sản phẩm này cho tới khi nhãn được sửa.
 RECOMMENDABLE = ("loan", "card_classic", "card_junior", "card_gold")
 
@@ -296,7 +296,7 @@ def visible_tables(session, databases: Optional[Sequence[str]] = None) -> List[D
     return rows
 
 
-# ------------------------------------------------------------------ hệ gợi ý v2 (recsys/v2, docs/RECSYS-V2.md)
+# ------------------------------------------------------------------ hệ gợi ý v2 (recsys/v2, fingraph-docs/etl/RECSYS-V2.md)
 # Một bộ gợi ý chung (recsys.v2.refresh publish); khách đọc qua filter dòng Lake Formation, reco_score không cấp cho khách.
 RECO_DOMAIN = "corebank"
 RECO_TABLE = "track_a_gold.reco_topk"

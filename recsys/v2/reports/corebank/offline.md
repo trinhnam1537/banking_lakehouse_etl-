@@ -1,7 +1,7 @@
 # Đánh giá offline hệ gợi ý v2: corebank (2026-12-05)
 
 Mô hình `v2-20261205-1600`; tập test 40,310 dòng (khách × tháng), tháng 2022-01-01, 2022-02-01, 2022-03-01, 2022-04-01, 2022-05-01, 2022-06-01, 2022-07-01, 2022-08-01, 2022-09-01.
-Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: docs/RECSYS-V2.md mục 4.
+Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: fingraph-docs/etl/RECSYS-V2.md mục 4.
 
 ## 1. Độ chính xác xếp hạng (từng khách, dòng có ít nhất 1 sản phẩm được mua)
 

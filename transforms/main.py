@@ -22,7 +22,7 @@ REGISTRY = {
     "pretrain.uc2_next_product_corebank": "transforms.pretrain.uc2_next_product_corebank",
     # Santander (Kaggle): nhan = san pham them moi thang sau, lich su nam giu nen bitmask
     "pretrain.uc2_next_product_santander": "transforms.pretrain.uc2_next_product_santander",
-    # Tang ontology (docs/ONTOLOGY-BUILD.md): job onto-spark, --LAYER onto
+    # Tang ontology (fingraph-docs/etl/ONTOLOGY-BUILD.md): job onto-spark, --LAYER onto
     "onto.load_schema": "transforms.onto.load_schema",
     "onto.build_graph": "transforms.onto.build_graph",
     "onto.export_neptune": "transforms.onto.export_neptune",

@@ -44,7 +44,7 @@ class Backend(Protocol):
 
 
 class GraphBackend(Protocol):
-    """openCypher CHỈ ĐỌC trên Neptune (bản chiếu track_a_onto, xem docs/NEPTUNE.md)."""
+    """openCypher CHỈ ĐỌC trên Neptune (bản chiếu track_a_onto, xem fingraph-docs/etl/NEPTUNE.md)."""
     def run_cypher(self, query: str, params: Dict[str, Any]) -> List[Dict[str, Any]]: ...
 
 
@@ -114,7 +114,7 @@ def sql_entity(uid: str) -> str:
            f"valid_from, valid_to FROM {DB}.entity WHERE uid = '{_uid(uid)}'"
 
 
-# ---------------------------------------------------------------- hệ gợi ý (docs/ARCHITECTURE-ROLES.md)
+# ---------------------------------------------------------------- hệ gợi ý (fingraph-docs/etl/ARCHITECTURE-ROLES.md)
 # Bảng phục vụ chung (recsys/v2/refresh.py publish); rec_uid / reason_uid = uid node trên đồ thị.
 RECO_DOMAIN = "corebank"
 

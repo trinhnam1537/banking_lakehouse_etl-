@@ -11,8 +11,8 @@ Entry hiện có:
 
 | Thư mục | Database | Bảng | Mô tả |
 |---|---|---|---|
-| `entries/corebank/` | `silver_corebank` | 8 | Core banking (Berka + simulator), [docs/sourcing/corebank.md](../docs/sourcing/corebank.md) mục 6 |
-| `entries/berka/` | `silver_berka` | 8 | Berka gốc CTU, [docs/sourcing/berka.md](../docs/sourcing/berka.md) mục "Silver" |
+| `entries/corebank/` | `silver_corebank` | 8 | Core banking (Berka + simulator), [fingraph-docs/etl/sourcing/corebank.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/sourcing/corebank.md) mục 6 |
+| `entries/berka/` | `silver_berka` | 8 | Berka gốc CTU, [fingraph-docs/etl/sourcing/berka.md](https://github.com/trinhnam1537/fingraph-docs/blob/main/etl/sourcing/berka.md) mục "Silver" |
 
 Ví dụ GLEIF và FDIC bên dưới giữ lại để minh hoạ cú pháp.
 
