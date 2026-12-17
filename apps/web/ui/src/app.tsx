@@ -4,6 +4,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { ApiError, get, post, type Me } from "./api";
 import * as P from "./pending";
 import { CustomerSearch, Notice, Wait } from "./ui";
+import { AlertCase, Alerts, Compliance } from "./pages/aml";
 import { Assistant } from "./pages/assistant";
 import { Campaign } from "./pages/campaign";
 import { CustomerPage } from "./pages/customer";
@@ -18,7 +19,7 @@ export const useMe = () => useContext(MeCtx);
 const NAV = [
   { group: "Khách hàng", items: [["/", "Trang chủ"], ["/khach", "Tư vấn khách"], ["/tro-ly", "Trợ lý AI"]] },
   { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"]] },
-  { group: "Rủi ro", items: [["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
+  { group: "Rủi ro", items: [["/tuan-thu", "Tổng quan tuân thủ"], ["/canh-bao", "Cảnh báo rửa tiền"], ["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ] as const;
 
@@ -88,6 +89,9 @@ export function App() {
               <Route path="/mo-hinh" element={<Models />} />
               <Route path="/mo-hinh/:runId" element={<Models />} />
               <Route path="/chien-dich" element={<Campaign />} />
+              <Route path="/tuan-thu" element={<Compliance />} />
+              <Route path="/canh-bao" element={<Alerts />} />
+              <Route path="/canh-bao/:id" element={<AlertCase />} />
               <Route path="/aml" element={<Sanctions />} />
               <Route path="/gian-lan" element={<Fraud />} />
               <Route path="/uu-dai" element={<Offers />} />

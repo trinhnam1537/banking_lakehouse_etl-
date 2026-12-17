@@ -131,10 +131,10 @@ class Risk:
     def alerts(self, rule: Optional[str], severity: Optional[str], limit: int = 200) -> Dict[str, Any]:
         counts = self._opt(SQL_ALERT_COUNTS)
         if counts is None:
-            return {"ready": False, "rows": [], "counts": [], "rules": RULE_HELP}
+            return {"ready": False, "rows": [], "counts": [], "rules": RULE_HELP, "labels": {r: RULES[r] for r in RULE_HELP}}
         rows = self.q(sql_alerts(rule, severity, limit), max_rows=limit)
         out = [{**alert_row(r), "score_text": score_text(r["rule"], inum(r.get("score")))} for r in rows]
-        return {"ready": True, "rows": out, "rules": RULE_HELP,
+        return {"ready": True, "rows": out, "rules": RULE_HELP, "labels": {r: RULES[r] for r in RULE_HELP},
                 "counts": [{"rule": c["rule"], "label": RULES.get(c["rule"], c["rule"]), "severity": c["severity"], "n": inum(c["n"]),
                             "last": str(c.get("last") or "")[:10]} for c in counts]}
 

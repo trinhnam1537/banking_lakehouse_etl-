@@ -35,6 +35,26 @@ export type Rule = {
   precision: number | null; recall: number | null; eval_from: string; eval_to: string;
 };
 export type Fraud = { summary: Rule[]; daily: { date: string; rule: string; label: string; precision: number | null; recall: number | null }[] };
+export type AmlAlert = {
+  id: string; rule: string; rule_label: string; severity: "high" | "medium"; from: string; to: string; account: string; counterpart: string | null;
+  score: number | null; score_text: string; n_txn: number | null; n_edges: number | null; first: string | null; last: string | null;
+  currencies: string; n_laundering: number | null; typologies: string[];
+};
+export type AmlAlerts = { ready: boolean; rows: AmlAlert[]; rules: Record<string, string>; labels: Record<string, string>; counts: { rule: string; label: string; severity: string; n: number; last: string }[] };
+export type AmlTxn = { id: string; ts: string; from: string; to: string; amount: number | null; currency: string; format: string; laundering: boolean };
+export type AmlAccount = { id: string; main: boolean; bank?: string; entity?: string; entity_id?: string; type?: string };
+export type AmlCase = AmlAlert & { rule_help: string; transactions: AmlTxn[]; accounts: AmlAccount[] };
+export type AmlEval = {
+  rule: string; label: string; severity: string; n: number; n_laundering: number; tp: number; fp: number; fn: number; precision: number | null;
+  recall: number | null; f1: number | null; alert_rate: number; n_alerts: number; eval_from: string; eval_to: string;
+  window_days: number; fan_min: number; sg_min: number; hub_max: number;
+};
+export type Compliance = {
+  kpi: { cases?: number; accounts?: number; sanctioned?: number; review_queue?: number };
+  aml: AmlEval[]; typology: { rule: string; label: string; typology: string; typology_label: string; attempts: number; detected: number; recall: number }[];
+  card: { n: number; n_fraud: number; tp: number; fp: number; fn: number; precision: number | null; recall: number | null; eval_from: string; eval_to: string } | null;
+  review_bands: { band: string; pairs: number }[];
+};
 export type Run = {
   run_id: string; status: string; status_label: string; updated: string | null; champion?: string; candidate?: string; version?: string;
   by?: string; scored?: { version: string; month: string; clients: number };

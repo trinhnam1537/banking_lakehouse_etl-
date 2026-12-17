@@ -64,7 +64,8 @@ def test_danh_sach_canh_bao_va_loc(env):
 def test_chua_dung_bang_thi_noi_ro_khong_loi(env):
     env.mp.setattr(D, "run_sql", lake([], missing=("track_a_gold.aml_alert", "aml_rule_eval")))
     c = client(env)
-    assert c.get("/api/aml/alerts").json() == {"ready": False, "rows": [], "counts": [], "rules": R.RULE_HELP}
+    assert c.get("/api/aml/alerts").json() == {"ready": False, "rows": [], "counts": [], "rules": R.RULE_HELP,
+                                                "labels": {r: R.RULES[r] for r in R.RULE_HELP}}
     assert c.get(f"/api/aml/alerts/{AID}").status_code == 404
     d = c.get("/api/compliance").json()
     assert d["aml"] == [] and d["typology"] == [] and d["kpi"]["cases"] == 300
