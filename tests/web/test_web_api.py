@@ -75,7 +75,8 @@ def test_moi_api_du_lieu_deu_doi_dang_nhap(env):
     paths = {r.path for r in c.app.routes if getattr(r, "path", "").startswith("/api/")} - {"/api/logout", "/api/{rest:path}"}
     assert len(paths) >= 14
     for p in sorted(paths):
-        url = (p.replace("{cid}", "3").replace("{product}", "loan").replace("{run_id}", "r").replace("{version}", "v"))
+        url = (p.replace("{cid}", "3").replace("{product}", "loan").replace("{run_id}", "r").replace("{version}", "v")
+               .replace("{alert_id}", "0" * 16))
         post = p.endswith(("/feedback", "/event", "/approve", "/rollback", "/assistant"))
         r = c.post(url, headers=H, json={"question": "abc", "product": "loan", "event": "click", "event_id": EID}) if post else c.get(url)
         assert r.status_code == 401, p

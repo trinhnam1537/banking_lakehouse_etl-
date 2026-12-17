@@ -215,3 +215,10 @@ dialog .actions { justify-content: end; }
 .because ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .report summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
 .report[open] summary { margin-bottom: 8px; }
+
+/* ---- sơ đồ dòng tiền (hồ sơ cảnh báo rửa tiền) ---- */
+.flow svg { width: 100%; height: auto; display: block; }
+.flow .node { fill: var(--surface); stroke: var(--line-2); stroke-width: 2; }
+.flow .node.main { fill: var(--brand); stroke: var(--brand); }
+.flow text { font-size: 11px; fill: var(--ink-2); }
+.flow text.count { fill: var(--ink); font-weight: 600; }
