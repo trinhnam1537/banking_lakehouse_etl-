@@ -9,15 +9,15 @@ import { Load, Notice, Page } from "../ui";
 
 const seen = new Set<string>();
 
-function OfferTile({ cid, offer }: { cid: string; offer: DemoOffer }) {
+function OfferTile({ cid, offer, me }: { cid: string; offer: DemoOffer; me?: boolean }) {
   const qc = useQueryClient();
   const [held, setHeld] = useState(false), [open, setOpen] = useState(false);
   const m = useMutation({
-    mutationFn: (event: EventType) => record({ cid, product: offer.product, event, demo: true }),
+    mutationFn: (event: EventType) => record({ cid, product: offer.product, event, ...(me ? { me: true } : { demo: true }) }),
     onSuccess: (sent, event) => {
       if (!sent) { setHeld(true); return; }
       if (event === "click") setOpen(true);
-      else void qc.invalidateQueries({ queryKey: ["demo-offers", cid] });
+      else void qc.invalidateQueries({ queryKey: ["demo-offers", me ? "me" : cid] });
     },
   });
   return (
@@ -38,21 +38,22 @@ function OfferTile({ cid, offer }: { cid: string; offer: DemoOffer }) {
   );
 }
 
-function Phone({ cid }: { cid: string }) {
-  const q = useQuery({ queryKey: ["demo-offers", cid], queryFn: () => get<DemoOffers>(`/api/demo/offers/${cid}`) });
+/** me: chế độ khách (ưu đãi của chính người đăng nhập); không có thì trang mô phỏng cho nhân viên. */
+export function Phone({ cid, me }: { cid: string; me?: boolean }) {
+  const q = useQuery({ queryKey: ["demo-offers", me ? "me" : cid], queryFn: () => get<DemoOffers>(me ? "/api/my/offers" : `/api/demo/offers/${cid}`) });
   useEffect(() => {      // mỗi ưu đãi tính một lần hiển thị trong phiên
     for (const o of q.data?.offers ?? []) {
       const k = `${cid}:${o.product}`;
-      if (!o.accepted && !seen.has(k)) { seen.add(k); record({ cid, product: o.product, event: "impression", demo: true }).catch(() => {}); }
+      if (!o.accepted && !seen.has(k)) { seen.add(k); record({ cid, product: o.product, event: "impression", ...(me ? { me: true } : { demo: true }) }).catch(() => {}); }
     }
-  }, [cid, q.data]);
+  }, [cid, me, q.data]);
   return (
     <div className="phone" aria-label="Màn hình app ngân hàng (mô phỏng)">
       <div className="phone-bar"><span>FinGraph Bank</span><span aria-hidden="true">● ● ●</span></div>
       <Load q={q}>{(d) => <>
         <p className="hello">Xin chào{d.name ? `, ${d.name}` : ""}</p>
         <h2>Ưu đãi dành cho bạn</h2>
-        {d.offers.length ? d.offers.map((o) => <OfferTile key={o.product} cid={cid} offer={o} />)
+        {d.offers.length ? d.offers.map((o) => <OfferTile key={o.product} cid={cid} offer={o} me={me} />)
           : <p className="note">Hiện chưa có ưu đãi phù hợp với bạn.</p>}
         <small>Gợi ý dựa trên giao dịch và sản phẩm bạn đang dùng. Ẩn một ưu đãi thì ngân hàng không chào lại sản phẩm đó trong 60 ngày.</small>
       </>}</Load>
