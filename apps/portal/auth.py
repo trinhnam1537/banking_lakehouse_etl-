@@ -1,4 +1,4 @@
-"""Đăng nhập nhân viên (Amazon Cognito qua st.login) và phân quyền theo nhóm; không có Streamlit trong phần logic để test được."""
+"""Đăng nhập (Amazon Cognito) và chế độ làm việc theo nhóm: khách hàng, nhân viên, nền tảng dữ liệu. Không phụ thuộc web framework để test được."""
 
 from __future__ import annotations
 
@@ -9,9 +9,12 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, Mapping, Optional, Tuple
 
-STAFF, DATA_PLATFORM = "staff", "data-platform"
-GROUPS = frozenset({STAFF, DATA_PLATFORM})
-# Cookie của Streamlit sống 30 ngày và không đổi được: tự giới hạn phiên để người bị khoá / đổi nhóm mất quyền trong ngày
+STAFF, DATA_PLATFORM, CUSTOMER = "staff", "data-platform", "customer"
+GROUPS = frozenset({STAFF, DATA_PLATFORM, CUSTOMER})
+# Chế độ: một người một chế độ, thuộc nhiều nhóm thì lấy chế độ cao nhất
+MODES = ("platform", "staff", "customer")
+MODE_OF = {DATA_PLATFORM: "platform", STAFF: "staff", CUSTOMER: "customer"}
+# Tự giới hạn phiên để người bị khoá / đổi nhóm mất quyền trong ngày
 MAX_SESSION_S = int(os.environ.get("FINGRAPH_SESSION_HOURS", "12")) * 3600
 
 
@@ -20,13 +23,37 @@ class User:
     id: str
     name: str
     groups: FrozenSet[str]
+    client_id: str = ""            # chỉ chế độ khách: mã khách gắn với tài khoản (claim custom:client_id, admin ghi)
 
     @property
     def data_platform(self) -> bool:
         return DATA_PLATFORM in self.groups
 
+    @property
+    def mode(self) -> str:
+        """platform > staff > customer."""
+        for m in MODES:
+            if any(MODE_OF[g] == m for g in self.groups):
+                return m
+        return ""
 
-LOCAL = User("local", "máy cá nhân", GROUPS)
+    @property
+    def staff_like(self) -> bool:
+        return self.mode in ("platform", "staff")
+
+
+LOCAL = User("local", "máy cá nhân", frozenset({DATA_PLATFORM, STAFF}))
+
+
+def local_user() -> User:
+    """Máy cá nhân (không bật đăng nhập): FINGRAPH_LOCAL_MODE=platform|staff|customer để thử từng chế độ.
+    Không bao giờ có hiệu lực khi FINGRAPH_AUTH_REQUIRED=1."""
+    mode = os.environ.get("FINGRAPH_LOCAL_MODE", "platform").strip()
+    if mode == "staff":
+        return User("local", "máy cá nhân", frozenset({STAFF}))
+    if mode == "customer":
+        return User("local", "máy cá nhân", frozenset({CUSTOMER}), os.environ.get("FINGRAPH_LOCAL_CLIENT", "2"))
+    return LOCAL
 
 
 def required() -> bool:
@@ -47,7 +74,12 @@ def evaluate(claims: Mapping[str, Any], now: Optional[float] = None) -> Tuple[Op
     groups = GROUPS & frozenset([raw] if isinstance(raw, str) else raw)
     if not groups:
         return None, "no_group"
-    return User(str(claims["sub"]), str(claims.get("email") or claims.get("cognito:username") or claims["sub"]), groups), ""
+    cid = str(claims.get("custom:client_id") or "").strip()
+    user = User(str(claims["sub"]), str(claims.get("email") or claims.get("cognito:username") or claims["sub"]), groups,
+                cid if cid.isdigit() else "")
+    if user.mode == "customer" and not user.client_id:
+        return None, "no_client"          # tài khoản khách chưa gắn mã khách: không đoán, không mặc định
+    return user, ""
 
 
 def audit(user: User, action: str, **fields: Any) -> None:
