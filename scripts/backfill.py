@@ -208,6 +208,10 @@ def build_plan(aws: Aws, entry: str, d0: dt.date, d1: dt.date, rebuild: bool, by
     for m in mans:
         m["silver"] = st.get(m["key"], "")
     todo = mans if rebuild else [m for m in mans if m["silver"] not in DONE]
+    if by_day and not (cfg.get("technical") or {}).get("keys"):
+        # Gộp đọc cả file của lần chạy chết giữa chừng; không có key thì dedup không khử được bản trùng
+        print(f"!! {entry} khong khai technical.keys: bo --by-day, chay tung manifest")
+        by_day = False
     missing = {m["key"]: aws.missing_files(m) for m in todo}
     return {"entry": entry, "dataset": dataset, "target": f"{tgt.get('database')}.{tgt.get('table')}",
             "units": units_of(todo, mans, by_day, rebuild),
