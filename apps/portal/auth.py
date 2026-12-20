@@ -89,7 +89,8 @@ def audit(user: User, action: str, **fields: Any) -> None:
 
 
 class DailyQuota:
-    """Hạn mức câu hỏi trợ lý AI mỗi người mỗi ngày (giữ trong bộ nhớ máy chủ; container thay bản thì đếm lại)."""
+    """Hạn mức câu hỏi trợ lý AI mỗi người mỗi ngày, giữ trong bộ nhớ: chỉ dùng trên máy cá nhân / test.
+    Máy chủ dùng TableQuota (DynamoDB) để khởi động lại container hay chạy nhiều bản không làm mất số đã dùng."""
 
     def __init__(self, limit: int):
         self.limit, self.used = limit, {}                # type: int, Dict[Tuple[str, str], int]
@@ -104,3 +105,88 @@ class DailyQuota:
         self.used = {k: v for k, v in self.used.items() if k[1] == key[1]}
         self.used[key] = self.used.get(key, 0) + 1
         return True
+
+
+class TableQuota:
+    """Hạn mức trong DynamoDB (bảng app-state, khoá pk): đếm nguyên tử, đúng qua mọi lần deploy và nhiều container.
+    Mỗi người mỗi ngày một dòng `quota#<sub>#<ngày>`, tự xoá sau 3 ngày (TTL expires_at)."""
+
+    def __init__(self, limit: int, table: str, client=None):
+        self.limit, self.table, self._c = limit, table, client
+
+    @property
+    def c(self):
+        if self._c is None:
+            import boto3
+
+            self._c = boto3.client("dynamodb", region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"))
+        return self._c
+
+    def _key(self, user_id: str, day: Optional[str]) -> Dict[str, Any]:
+        return {"pk": {"S": f"quota#{user_id}#{day or dt.date.today().isoformat()}"}}
+
+    def left(self, user_id: str, day: Optional[str] = None) -> int:
+        it = self.c.get_item(TableName=self.table, Key=self._key(user_id, day), ConsistentRead=True).get("Item") or {}
+        return max(0, self.limit - int(it.get("n", {}).get("N", "0")))
+
+    def take(self, user_id: str, day: Optional[str] = None) -> bool:
+        from botocore.exceptions import ClientError
+
+        try:
+            self.c.update_item(
+                TableName=self.table, Key=self._key(user_id, day),
+                UpdateExpression="ADD n :one SET expires_at = if_not_exists(expires_at, :exp)",
+                ConditionExpression="attribute_not_exists(n) OR n < :lim",
+                ExpressionAttributeValues={":one": {"N": "1"}, ":lim": {"N": str(self.limit)},
+                                           ":exp": {"N": str(int(time.time()) + 3 * 86400)}})
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+
+def make_quota(limit: int):
+    table = os.environ.get("FINGRAPH_APP_TABLE")
+    return TableQuota(limit, table) if table else DailyQuota(limit)
+
+
+class Directory:
+    """Trạng thái tài khoản ở Cognito, hỏi lại mỗi `ttl` giây: khoá tài khoản hay đổi nhóm có hiệu lực trong vài phút thay vì
+    chờ phiên 12 giờ hết hạn. Cognito lỗi thì giữ kết quả lần trước (hoặc tin token) để app không sập theo, có ghi log."""
+
+    def __init__(self, pool_id: str, ttl: float = 300, client=None):
+        self.pool, self.ttl, self._c, self.seen = pool_id, ttl, client, {}   # type: str, float, Any, Dict[str, Tuple[float, Any]]
+
+    @property
+    def c(self):
+        if self._c is None:
+            import boto3
+
+            self._c = boto3.client("cognito-idp", region_name=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"))
+        return self._c
+
+    def status(self, username: str) -> Optional[Dict[str, Any]]:
+        """{"enabled", "groups", "client_id"} hoặc None (chưa hỏi được)."""
+        hit = self.seen.get(username)
+        if hit and hit[0] > time.time():
+            return hit[1]
+        try:
+            u = self.c.admin_get_user(UserPoolId=self.pool, Username=username)
+            groups = [g["GroupName"] for g in self.c.admin_list_groups_for_user(UserPoolId=self.pool, Username=username)["Groups"]]
+            attrs = {a["Name"]: a["Value"] for a in u.get("UserAttributes", [])}
+            st = {"enabled": bool(u.get("Enabled", True)), "groups": groups, "client_id": attrs.get("custom:client_id", "")}
+        except Exception as e:  # noqa: BLE001
+            name = type(e).__name__
+            if "UserNotFound" in name or "UserNotFoundException" in str(e):
+                st = {"enabled": False, "groups": [], "client_id": ""}
+            else:
+                print(f"[directory] {name}: {str(e)[:160]}", flush=True)
+                return hit[1] if hit else None
+        self.seen[username] = (time.time() + self.ttl, st)
+        return st
+
+
+def directory() -> Optional[Directory]:
+    pool = os.environ.get("FINGRAPH_USER_POOL_ID")
+    return Directory(pool) if pool else None

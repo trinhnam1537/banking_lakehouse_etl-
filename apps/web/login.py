@@ -30,6 +30,7 @@ def settings(path: Path = AUTH_FILE) -> Optional[Dict[str, Any]]:
 
 def setup(app) -> None:
     app.state.oauth = None
+    app.state.directory = A.directory() if A.required() else None
     cfg = settings() if A.required() else None
     if cfg:
         from authlib.integrations.starlette_client import OAuth
@@ -54,6 +55,14 @@ def current_user(request: Request) -> A.User:
     claims = request.session.get("claims")
     if not claims:
         raise HTTPException(401, "login")
+    d = request.app.state.directory
+    if d is not None:            # nhóm, mã khách, trạng thái khoá lấy từ Cognito (hỏi lại mỗi 5 phút), không tin mãi token lúc đăng nhập
+        st = d.status(str(claims.get("cognito:username") or claims["sub"]))
+        if st is not None:
+            if not st["enabled"]:
+                request.session.clear()
+                raise HTTPException(401, "disabled")
+            claims = {**claims, "cognito:groups": st["groups"], "custom:client_id": st["client_id"]}
     user, why = A.evaluate(claims)
     if user is None:
         raise HTTPException(401, why)

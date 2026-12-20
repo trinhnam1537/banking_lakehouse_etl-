@@ -39,6 +39,7 @@ function SignIn({ why }: { why: string }) {
       <img src={new URL("./icon.svg", import.meta.url).href} alt="" width="44" height="44" /><h1>FinGraph</h1><p>Cổng dữ liệu cho nhân viên ngân hàng.</p>
       {why === "no_group" ? <Notice tone="warn" title="Tài khoản chưa được cấp quyền">Hãy liên hệ quản trị hệ thống để được thêm vào nhóm.</Notice>
         : why === "expired" ? <Notice title="Phiên đăng nhập đã hết hạn" />
+        : why === "disabled" ? <Notice tone="warn" title="Tài khoản đã bị khoá">Hãy liên hệ quản trị hệ thống.</Notice>
         : failed ? <Notice tone="warn" title="Chưa đăng nhập được">Hãy thử lại từ nút bên dưới.</Notice> : null}
       <a className="button primary" href="/auth/login">Đăng nhập</a>
       <small>Dùng tài khoản nội bộ và mã xác thực trên điện thoại. Chưa có tài khoản: liên hệ quản trị hệ thống.</small>

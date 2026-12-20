@@ -74,6 +74,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, 403)
         resp = await call_next(request)
         resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if A.required():
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if not request.url.path.startswith("/static/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -185,11 +190,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     # ------------------------------------------------------------ trợ lý
     @app.post("/api/assistant")
     async def assistant(user: User, body: QuestionIn):
-        if A.required() and ai.quota.left(user.id) == 0:
-            raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         if not ai.slots.acquire(blocking=False):
             raise HTTPException(429, "Trợ lý đang trả lời nhiều người. Hãy thử lại sau một phút.")
-        ai.quota.take(user.id)
+        if A.required() and not ai.quota.take(user.id):         # đếm nguyên tử: hai tab cùng hỏi không vượt hạn mức
+            ai.slots.release()
+            raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         return StreamingResponse(ai.stream(user, body.question), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
     # ------------------------------------------------------------ vòng đời mô hình
