@@ -44,6 +44,11 @@ technical:
   keys: [trans_num]
   partition_date: {source: column, column: txn_date}
 
+alert:
+  # Manifest landing chua vao silver sau 2 gio -> email (chuoi kich silver tat/hong). Nhac lai moi 24 gio
+  # den khi backfill: python scripts/backfill.py run --entry cards_authorization --from <ngay> --by-day
+  backlog_hours: 2
+
 writer:
   type: simple
   mode: append

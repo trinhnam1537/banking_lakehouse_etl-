@@ -29,6 +29,10 @@ cdc:
 target:
   dataset: corebank/trans
 
+alert:
+  # Chi kiem khi schedule.enabled = true: lich ngay 1 lan -> qua 26 gio khong co lan chay tot thi bao
+  max_age_hours: 26
+
 schedule:
   # 01:00 gio VN — sau simulator tren may nguon (17:00 UTC). Silver tu chay theo (orchestrator).
   enabled: false  # TAM TAT 10-20 (bat lai: true)

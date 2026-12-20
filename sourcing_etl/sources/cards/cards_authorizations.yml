@@ -28,6 +28,11 @@ target:
   dataset: cards/authorizations
   max_records_per_file: 100000
 
+alert:
+  # Watchdog (repo ha tang modules/ops): sink chay deu ma 3 lan lien NO_DATA (~15') = producer chet.
+  # Streaming tat thi sink khong chay -> khong co RUN# moi -> khong bao.
+  max_no_data_streak: 3
+
 schedule:
   # Lich KHONG o day: systemd timer fingraph-kafka-sink tren may nguon, 5 phut/lan
   # (repo ha tang modules/kafka, var.kafka_sink_interval). Glue Streaming ~20 USD/ngay.
