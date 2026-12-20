@@ -233,11 +233,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
 
     @app.post("/api/data/query")
     def data_query(user: User, body: SqlIn):
-        p, s = _data(user)
-        try:
+        try:                                    # kiểm câu lệnh trước khi chạm AWS
             safe = D.readonly_sql(body.sql)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        p, s = _data(user)
         A.audit(user, "sql", sql=safe[:500], role=p.key, app="web")
         return PF.query(s, p.workgroup, safe)
 
