@@ -215,3 +215,33 @@ dialog .actions { justify-content: end; }
 .because ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .report summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
 .report[open] summary { margin-bottom: 8px; }
+/* ---- dữ liệu: danh mục + SQL ---- */
+.data { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.catalog { display: grid; gap: 10px; position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow: auto; }
+.catalog > * + * { margin-top: 0; }
+.tree { display: grid; gap: 2px; font-size: .9rem; }
+.tree summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; list-style: none; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::before { content: "▸"; color: var(--ink-2); margin-right: 4px; }
+.tree details[open] > summary::before { content: "▾"; }
+.tree summary > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree summary:hover { background: var(--sunk); }
+.tree .tbl { margin-left: 14px; }
+.tree .tbl summary .link { font-size: .82rem; }
+.tree ul { margin: 2px 0 6px 22px; padding: 0; list-style: none; display: grid; gap: 1px; }
+.tree li { display: flex; justify-content: space-between; gap: 8px; }
+.sql textarea { width: 100%; font: 13.5px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; padding: 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); }
+.sql .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* ---- giám sát: bảng xếp hạng kiểu bóng đá ---- */
+#noi-dung > .tabs { margin-bottom: 4px; }
+.league tbody tr { cursor: pointer; }
+.league tbody tr:hover td { background: var(--sunk); }
+.league tr.bad-row td:first-child { box-shadow: inset 3px 0 var(--bad); }
+.form { display: inline-flex; gap: 4px; align-items: center; }
+.form i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 700; color: #fff; }
+.form i.win { background: #2e9e55; } .form i.draw { background: #9a9fa8; } .form i.loss { background: #d6453b; } .form i.none { background: var(--sunk); }
+.form i.last { width: 24px; height: 24px; outline: 2px solid; outline-offset: 2px; }
+.form i.win.last { outline-color: #2e9e55; } .form i.loss.last { outline-color: #d6453b; } .form i.draw.last { outline-color: #9a9fa8; }
+.bar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: var(--sunk); vertical-align: middle; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--s2); }
+@media (max-width: 860px) { .data { grid-template-columns: minmax(0, 1fr); } .catalog { position: static; max-height: 50vh; } }
