@@ -18,7 +18,7 @@ from apps.web import main as W                  # noqa: E402
 from apps.web import mlops as M                 # noqa: E402
 from apps.web.service import Service            # noqa: E402
 from recsys.v2.online import in_holdout         # noqa: E402
-from tests.portal.test_portal_pages import API, UID, Log, fake_sql  # noqa: E402
+from tests.web.fakes import API, UID, Log, fake_sql  # noqa: E402
 
 HOLD = next(str(i) for i in range(3, 500) if in_holdout(i))
 FREE = next(str(i) for i in range(3, 500) if not in_holdout(i))

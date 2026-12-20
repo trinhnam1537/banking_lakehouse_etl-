@@ -1,11 +1,8 @@
 #!/bin/sh
 # Profile AWS trong container: credential lay tu role EC2 (IMDSv2, hop 2) roi assume role hep tung viec.
-# Chi persona trong FINGRAPH_PERSONAS duoc cau hinh; role may chi duoc phep assume dung cac role do (IAM).
-#
-# Mot image, hai giao dien. FINGRAPH_UI chon cai nao o cong 8501 (link cong khai, bat dang nhap):
-#   streamlit (mac dinh) | web (React + FastAPI)
-# Dat FINGRAPH_INTERNAL_PORT thi giao dien con lai chay o cong do, KHONG dang nhap: may chu chi duoc mo cong nay o
-# 127.0.0.1 (vao bang SSM port forward, IAM la cua kiem soat).
+# Mot app duy nhat (React + FastAPI) o cong 8501, bat dang nhap Cognito; che do (khach / nhan vien / data-platform) theo nhom.
+# Role data engineer KHONG co profile: app tu assume kem session policy chi doc (DE_ROLE_ARN, apps/web/platform.py).
+# Bien FINGRAPH_UI / FINGRAPH_INTERNAL_PORT cu (thoi con Streamlit) duoc bo qua.
 set -eu
 mkdir -p "$HOME/.aws"
 : > "$HOME/.aws/config"
@@ -16,35 +13,26 @@ profile() {
 if [ -n "${ANALYST_ROLE_ARN:-}" ]; then
   profile "${FINGRAPH_PROFILE_ANALYST:-fg-analyst-mcp}" "$ANALYST_ROLE_ARN"
 fi
-# Role chi doc so lieu van hanh (trang Van hanh he thong)
+# Role chi doc so lieu van hanh (trang Giam sat)
 if [ -n "${OPS_ROLE_ARN:-}" ]; then
   export FINGRAPH_PROFILE_OPS=fg-ops
   profile fg-ops "$OPS_ROLE_ARN"
 fi
-# Role duyet mo hinh: chi doc bao cao va khoi dong vong MLOps (app web, nhom data-platform)
+# Role duyet mo hinh: chi doc bao cao va khoi dong vong MLOps (nhom data-platform)
 if [ -n "${MLOPS_ROLE_ARN:-}" ]; then
   export FINGRAPH_PROFILE_MLOPS=fg-mlops
   profile fg-mlops "$MLOPS_ROLE_ARN"
 fi
-
-run_streamlit() { exec streamlit run apps/portal/app.py --server.port "$1"; }
-# keep-alive dai hon CloudFront (60 s): ngan hon thi thinh thoang CloudFront gui vao ket noi vua dong va tra 502
-run_web() { exec uvicorn apps.web.main:app --host 0.0.0.0 --port "$1" --timeout-keep-alive 75 --no-server-header --no-access-log; }
-
-case "${FINGRAPH_UI:-streamlit}" in
-  web) main=run_web; other=run_streamlit ;;
-  *)   main=run_streamlit; other=run_web ;;
-esac
-
-if [ -n "${FINGRAPH_INTERNAL_PORT:-}" ]; then
-  (
-    unset FINGRAPH_AUTH_REQUIRED STREAMLIT_BROWSER_SERVER_ADDRESS
-    export FINGRAPH_INTERNAL=1
-    while true; do
-      ("$other" "$FINGRAPH_INTERNAL_PORT") || true
-      echo "[entrypoint] giao dien noi bo dung, chay lai sau 10 giay"
-      sleep 10
-    done
-  ) &
+# Che do khach: moi khach mot role co filter dong Lake Formation. CUSTOMER_ROLES="2=arn:...:role/...-customer-client-2,..."
+if [ -n "${CUSTOMER_ROLES:-}" ]; then
+  map=""
+  for pair in $(echo "$CUSTOMER_ROLES" | tr ',' ' '); do
+    cid=${pair%%=*}; arn=${pair#*=}
+    profile "fg-customer-$cid" "$arn"
+    map="${map:+$map,}$cid=fg-customer-$cid"
+  done
+  export FINGRAPH_CUSTOMER_PROFILES="$map"
 fi
-"$main" 8501
+
+# keep-alive dai hon CloudFront (60 s): ngan hon thi thinh thoang CloudFront gui vao ket noi vua dong va tra 502
+exec uvicorn apps.web.main:app --host 0.0.0.0 --port 8501 --timeout-keep-alive 75 --no-server-header --no-access-log
