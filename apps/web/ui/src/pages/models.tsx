@@ -4,7 +4,8 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../app";
 import { get, post, type Online, type Overview, type Reports, type Run } from "../api";
 import { day, dec, int, pct, signed, when } from "../format";
-import { Confirm, Load, Md, Notice, Page, Stat, Tag } from "../ui";
+import { Md } from "../md";
+import { Confirm, Load, Notice, Page, Stat, Tag } from "../ui";
 
 type Tone = "good" | "warn" | "bad" | "plain";
 const TONE: Record<string, Tone> = { cho_duyet: "warn", da_duyet: "good", loi_du_lieu: "bad" };

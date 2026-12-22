@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMe } from "../app";
 import { ask, type AiEvent, type Source } from "../api";
 import { numberCites, order, stripCites } from "../cite";
-import { Md, Notice, Page } from "../ui";
+import { Md } from "../md";
+import { Notice, Page } from "../ui";
 import { recentCustomers } from "./customer";
 
 type Turn = { q: string; steps: string[]; draft: string; text?: string; sources: Source[]; grounded?: boolean; error?: string };

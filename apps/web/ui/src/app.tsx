@@ -1,19 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { type ComponentType, createContext, lazy, Suspense, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ApiError, get, post, type Me, type Mode } from "./api";
 import * as P from "./pending";
 import { CustomerSearch, Notice, Wait } from "./ui";
-import { Assistant } from "./pages/assistant";
-import { Campaign } from "./pages/campaign";
-import { CustomerPage } from "./pages/customer";
-import { DataPage } from "./pages/data";
-import { HomePage } from "./pages/home";
-import { MyAccountPage, MyOffersPage } from "./pages/mine";
-import { Models } from "./pages/models";
-import { Monitor } from "./pages/monitor";
-import { Offers } from "./pages/offers";
-import { Fraud, Sanctions } from "./pages/risk";
+
+// Mỗi trang một file JS, tải khi mở: khách hàng không phải tải mã đồ thị, SQL, giám sát của nhân viên.
+const page = <M,>(load: () => Promise<M>, name: keyof M) =>
+  lazy(() => load().then((m) => ({ default: m[name] as unknown as ComponentType })));
+const Assistant = page(() => import("./pages/assistant"), "Assistant");
+const Campaign = page(() => import("./pages/campaign"), "Campaign");
+const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
+const DataPage = page(() => import("./pages/data"), "DataPage");
+const HomePage = page(() => import("./pages/home"), "HomePage");
+const MyAccountPage = page(() => import("./pages/mine"), "MyAccountPage");
+const MyOffersPage = page(() => import("./pages/mine"), "MyOffersPage");
+const Models = page(() => import("./pages/models"), "Models");
+const Monitor = page(() => import("./pages/monitor"), "Monitor");
+const Offers = page(() => import("./pages/offers"), "Offers");
+const Fraud = page(() => import("./pages/risk"), "Fraud");
+const Sanctions = page(() => import("./pages/risk"), "Sanctions");
 
 const MeCtx = createContext<Me>(null!);
 export const useMe = () => useContext(MeCtx);
@@ -90,6 +96,7 @@ export function App() {
             {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
           <main id="noi-dung">
             <PendingBar />
+            <Suspense fallback={<Wait lines={4} />}>
             {u.mode === "customer" ? <Routes>
               <Route path="/" element={<MyAccountPage />} />
               <Route path="/uu-dai" element={<MyOffersPage />} />
@@ -112,6 +119,7 @@ export function App() {
               <Route path="/uu-dai/:cid" element={<Offers />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>}
+            </Suspense>
           </main>
         </div>
       </div>
