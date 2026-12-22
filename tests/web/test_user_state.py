@@ -1,4 +1,5 @@
 """Hạn mức AI ở DynamoDB và trạng thái tài khoản Cognito: không cần AWS, dùng client giả."""
+import pytest
 from botocore.exceptions import ClientError
 
 from apps.portal import auth as A
@@ -68,6 +69,8 @@ def test_directory_loi_cognito_thi_giu_lan_truoc():
 
 
 def test_tai_khoan_bi_khoa_thi_401(monkeypatch):
+    pytest.importorskip("fastapi")              # job Python 3.9 không cài app web
+    pytest.importorskip("authlib")
     from fastapi import HTTPException
     from apps.web import login
 
