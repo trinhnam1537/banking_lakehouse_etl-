@@ -1,4 +1,4 @@
-# FinGraph Portal: image chay tren EC2 portal (repo ha tang modules/portal). Build tu GOC repo:
+# FinGraph app (React + FastAPI, mot giao dien duy nhat): image chay tren EC2 portal (repo ha tang modules/portal). Build tu GOC repo:
 #   docker buildx build --platform linux/arm64 -f apps/portal/docker/Dockerfile -t portal:dev .
 # Giao dien React: ket qua build la file tinh, khong phu thuoc kien truc may nen build bang may goc (khong qua QEMU)
 FROM --platform=$BUILDPLATFORM node:22-slim AS ui
@@ -11,8 +11,6 @@ RUN npm run build
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    STREAMLIT_SERVER_HEADLESS=true STREAMLIT_BROWSER_GATHER_USAGE_STATS=false STREAMLIT_CLIENT_TOOLBAR_MODE=minimal \
-    STREAMLIT_SERVER_ADDRESS=0.0.0.0 \
     FINGRAPH_PERSONAS=analyst FINGRAPH_PROVIDER=bedrock-runtime AWS_DEFAULT_REGION=ap-southeast-1
 
 WORKDIR /app
@@ -33,7 +31,7 @@ RUN chmod +x /entrypoint.sh && mkdir -p /app/recsys/v2/events && chown portal /a
 ARG GIT_SHA=dev
 ENV FINGRAPH_RELEASE=${GIT_SHA}
 USER portal
-EXPOSE 8501 8502
+EXPOSE 8501
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD python apps/portal/docker/healthcheck.py
 ENTRYPOINT ["/entrypoint.sh"]

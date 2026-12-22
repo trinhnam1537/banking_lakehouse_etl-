@@ -18,7 +18,7 @@ from apps.web import main as W                  # noqa: E402
 from apps.web import mlops as M                 # noqa: E402
 from apps.web.service import Service            # noqa: E402
 from recsys.v2.online import in_holdout         # noqa: E402
-from tests.portal.test_portal_pages import API, UID, Log, fake_sql  # noqa: E402
+from tests.web.fakes import API, UID, Log, fake_sql  # noqa: E402
 
 HOLD = next(str(i) for i in range(3, 500) if in_holdout(i))
 FREE = next(str(i) for i in range(3, 500) if not in_holdout(i))
@@ -77,7 +77,7 @@ def test_moi_api_du_lieu_deu_doi_dang_nhap(env):
     for p in sorted(paths):
         url = (p.replace("{cid}", "3").replace("{product}", "loan").replace("{run_id}", "r").replace("{version}", "v")
                .replace("{alert_id}", "0" * 16))
-        post = p.endswith(("/feedback", "/event", "/approve", "/rollback", "/assistant"))
+        post = p.endswith(("/feedback", "/event", "/approve", "/rollback", "/assistant", "/query"))
         r = c.post(url, headers=H, json={"question": "abc", "product": "loan", "event": "click", "event_id": EID}) if post else c.get(url)
         assert r.status_code == 401, p
 

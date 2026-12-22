@@ -1,68 +1,19 @@
-# FinGraph Portal: ứng dụng cho nhân viên
+# apps/portal: lớp dữ liệu dùng chung của app FinGraph
 
-> App mới (React + FastAPI) nằm ở [apps/web](../web/README.md), chạy cùng image với portal này. Link công khai phục vụ bản
-> nào là do con trỏ `/fingraph/dev/portal/ui`; bản còn lại luôn mở được qua SSM. Trang truy vấn SQL, danh mục dữ liệu và
-> vận hành chỉ có ở đây.
+Giao diện nằm ở [apps/web](../web/README.md) (React + FastAPI, một app duy nhất). Thư mục này chỉ còn phần không phụ thuộc
+giao diện, được app web gọi lại:
 
-Ứng dụng web (Streamlit) để nhân viên ngân hàng dùng dữ liệu mà không cần biết Athena hay Glue. Portal **không có quyền
-riêng**: chạy bằng role persona, Lake Formation che cột PII và lọc dòng ở tầng dữ liệu.
+| File | Việc |
+|---|---|
+| `auth.py` | Đánh giá ID token Cognito → người dùng và **chế độ** (`customer` / `staff` / `platform`), nhật ký `[audit]`, hạn mức trợ lý AI |
+| `data.py` | Persona, chạy Athena, SQL chỉ đọc (`readonly_sql`), câu SQL dùng chung, dịch lỗi Lake Formation |
+| `ops.py` | Câu SQL trên bảng `ops.*` (job, chi phí, Spark, sức khoẻ bảng) và hiện trạng AWS (máy, báo động) |
+| `reco.py` | Gợi ý từ Reco API hoặc bảng gold cho cùng một nội dung; tạo sự kiện phản hồi |
+| `docker/` | Image của app: `Dockerfile`, `entrypoint.sh` (profile AWS theo role), `healthcheck.py`, `smoke.sh` |
 
-```
-Nhân viên ──(SSM port forward)──▶ Portal trên EC2 (container, chỉ persona analyst)
-                 ├──▶ Reco API (DynamoDB)        gợi ý, "vì sao không", ghi phản hồi
-                 ├──▶ Athena ──▶ Lake Formation  hồ sơ khách, chiến dịch, AML, gian lận, SQL
-                 └──▶ agent/ ──▶ Claude trên Bedrock
-```
-
-## Trang
-
-| Công việc | Trang | Làm được gì |
-|---|---|---|
-| Mọi người | Trang chủ, Trợ lý AI | Tình trạng bộ gợi ý, lối tắt; hỏi đáp có trích dẫn (mỗi câu độc lập), dùng chung bộ lọc khách đối chứng với app web (`StaffTools`) |
-| Quan hệ khách hàng | Gợi ý cho khách | Nên chào gì, lý do, vì sao không chào sản phẩm khác; ghi phản hồi của khách |
-| | Khách hàng 360 | Hồ sơ, số dư, dòng tiền, gợi ý, quan hệ trên đồ thị (bấm mới tải) |
-| Marketing | Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV |
-| | Giám sát gợi ý | Chất lượng mô hình đang phục vụ, phản hồi, báo cáo đánh giá và độ lệch |
-| Rủi ro | Điều tra AML, Gian lận thẻ | Hàng đợi trùng tên cấm vận; chất lượng luật cảnh báo |
-| Phân tích | Danh mục dữ liệu, Truy vấn SQL | Bảng được đọc; SELECT/WITH, tải CSV |
-
-Ô "Công việc" chỉ rút gọn menu, không phải phân quyền.
-
-## Quy tắc nghiệp vụ
-
-- **Khách nhóm đối chứng (holdout, 10%) không bao giờ hiện lời chào**: ở trang gợi ý, 360, danh sách chiến dịch và trợ lý AI. Định nghĩa
-  duy nhất: `recsys.v2.online.in_holdout`.
-- **Một bộ gợi ý.** Có `FINGRAPH_RECO_API_URL` thì đọc Reco API, không có thì đọc `reco_topk` / `reco_reason`; hai đường cho
-  cùng nội dung (`apps/portal/reco.py`, có test).
-- **Phản hồi không mất.** Gửi lỗi thì giữ trong phiên và hiện nút "Gửi lại"; `event_id` cố định nên không đếm hai lần. Đóng
-  trình duyệt khi còn phản hồi chờ thì mất.
-- Phản hồi lên Giám sát sau lần nạp dữ liệu kế tiếp (`recsys.v2.refresh --source`), không phải ngay.
-
-## Dùng và deploy
-
-Trên EC2 (repo hạ tầng): `.\scripts\portal.ps1 start | open | status | logs | stop`, rồi mở `http://localhost:8501`.
-
-**Merge vào `main` là deploy:** CI build image theo git SHA, đổi con trỏ `/fingraph/dev/etl/release`; máy portal kéo image mới
-trong khoảng 2 phút. Phiên bản hiện ở cuối thanh bên. Lùi lại: đặt con trỏ về SHA cũ.
-
-Chạy trên máy cá nhân (đủ ba persona):
-
-```powershell
-. ..\Hai_nam_graduation_project\docs\iam\assume-all.ps1
-python -m venv ..\portal-venv
-..\portal-venv\Scripts\python.exe -m pip install -r apps\portal\requirements.txt
-..\portal-venv\Scripts\streamlit.exe run apps\portal\app.py
-```
-
-Biến môi trường: `FINGRAPH_PERSONAS` (khoá persona), `FINGRAPH_RECO_API_URL`, `FINGRAPH_PROVIDER`, `FINGRAPH_PROFILE_*`.
+Portal Streamlit cũ đã bỏ ngày 20-12-2026. Mọi trang của nó (danh mục dữ liệu, SQL, vận hành, trang khách) đã chuyển sang app
+web; quyền theo tài khoản đăng nhập thay cho ô chọn persona.
 
 ## Test
 
-`pytest tests/portal`: logic và đi qua từng trang bằng Streamlit `AppTest` với dữ liệu giả, không cần AWS. Phần `AppTest` cần
-`streamlit` (có trong `portal-venv` và CI 3.12), thiếu thì tự bỏ qua.
-
-## Hạn chế
-
-- Cổng nội bộ (SSM) không có đăng nhập: phản hồi ghi ở đó không biết ai bấm. Link công khai thì có, qua Cognito.
-- Dữ liệu các tháng gần đây do hệ thống mô phỏng sinh ra; giá trị sản phẩm và chi phí liên hệ là giả định.
-- Trang khách hàng (persona customer) chỉ chạy trên máy cá nhân.
+`pytest tests/portal tests/web`: không cần AWS.

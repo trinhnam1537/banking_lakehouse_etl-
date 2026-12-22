@@ -1,27 +1,45 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { type ComponentType, createContext, lazy, Suspense, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { ApiError, get, post, type Me } from "./api";
+import { ApiError, get, post, type Me, type Mode } from "./api";
 import * as P from "./pending";
 import { CustomerSearch, Notice, Wait } from "./ui";
-import { AlertCase, Alerts, Compliance } from "./pages/aml";
-import { Assistant } from "./pages/assistant";
-import { Campaign } from "./pages/campaign";
-import { CustomerPage } from "./pages/customer";
-import { HomePage } from "./pages/home";
-import { Models } from "./pages/models";
-import { Offers } from "./pages/offers";
-import { Fraud, Sanctions } from "./pages/risk";
+
+// Mỗi trang một file JS, tải khi mở: khách hàng không phải tải mã đồ thị, SQL, giám sát của nhân viên.
+const page = <M,>(load: () => Promise<M>, name: keyof M) =>
+  lazy(() => load().then((m) => ({ default: m[name] as unknown as ComponentType })));
+const AlertCase = page(() => import("./pages/aml"), "AlertCase");
+const Alerts = page(() => import("./pages/aml"), "Alerts");
+const Compliance = page(() => import("./pages/aml"), "Compliance");
+const Assistant = page(() => import("./pages/assistant"), "Assistant");
+const Campaign = page(() => import("./pages/campaign"), "Campaign");
+const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
+const DataPage = page(() => import("./pages/data"), "DataPage");
+const HomePage = page(() => import("./pages/home"), "HomePage");
+const MyAccountPage = page(() => import("./pages/mine"), "MyAccountPage");
+const MyOffersPage = page(() => import("./pages/mine"), "MyOffersPage");
+const Models = page(() => import("./pages/models"), "Models");
+const Monitor = page(() => import("./pages/monitor"), "Monitor");
+const Offers = page(() => import("./pages/offers"), "Offers");
+const Fraud = page(() => import("./pages/risk"), "Fraud");
+const Sanctions = page(() => import("./pages/risk"), "Sanctions");
 
 const MeCtx = createContext<Me>(null!);
 export const useMe = () => useContext(MeCtx);
 
-const NAV = [
+type Group = { group: string; items: (readonly [string, string])[] };
+const STAFF: Group[] = [
   { group: "Khách hàng", items: [["/", "Trang chủ"], ["/khach", "Tư vấn khách"], ["/tro-ly", "Trợ lý AI"]] },
   { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"]] },
   { group: "Rủi ro", items: [["/tuan-thu", "Tổng quan tuân thủ"], ["/canh-bao", "Cảnh báo rửa tiền"], ["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
+  { group: "Phân tích", items: [["/du-lieu", "Dữ liệu (danh mục, SQL)"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
-] as const;
+];
+const PLATFORM: Group[] = [{ group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"]] },
+  ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => to !== "/du-lieu" && to !== "/mo-hinh") })).filter((g) => g.items.length)];
+const CUSTOMER: Group[] = [{ group: "Ngân hàng của tôi", items: [["/", "Tài khoản của tôi"], ["/uu-dai", "Ưu đãi cho bạn"]] }];
+export const navFor = (m: Mode): Group[] => (m === "platform" ? PLATFORM : m === "customer" ? CUSTOMER : STAFF);
+const MODE_VI: Record<Mode, string> = { platform: "Nhóm data-platform", staff: "Nhân viên", customer: "Khách hàng" };
 
 function SignIn({ why }: { why: string }) {
   const failed = new URLSearchParams(location.search).get("login") === "failed";
@@ -30,6 +48,7 @@ function SignIn({ why }: { why: string }) {
       <img src={new URL("./icon.svg", import.meta.url).href} alt="" width="44" height="44" /><h1>FinGraph</h1><p>Cổng dữ liệu cho nhân viên ngân hàng.</p>
       {why === "no_group" ? <Notice tone="warn" title="Tài khoản chưa được cấp quyền">Hãy liên hệ quản trị hệ thống để được thêm vào nhóm.</Notice>
         : why === "expired" ? <Notice title="Phiên đăng nhập đã hết hạn" />
+        : why === "disabled" ? <Notice tone="warn" title="Tài khoản đã bị khoá">Hãy liên hệ quản trị hệ thống.</Notice>
         : failed ? <Notice tone="warn" title="Chưa đăng nhập được">Hãy thử lại từ nút bên dưới.</Notice> : null}
       <a className="button primary" href="/auth/login">Đăng nhập</a>
       <small>Dùng tài khoản nội bộ và mã xác thực trên điện thoại. Chưa có tài khoản: liên hệ quản trị hệ thống.</small>
@@ -68,20 +87,28 @@ export function App() {
         <a className="skip" href="#noi-dung">Tới nội dung</a>
         <nav className={menu ? "open" : ""} aria-label="Chính">
           <div className="brand"><img src={new URL("./icon.svg", import.meta.url).href} alt="" width="28" height="28" />FinGraph</div>
-          {NAV.map((g) => <div key={g.group} className="group"><h2>{g.group}</h2>{g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</div>)}
+          {navFor(u.mode).map((g) => <div key={g.group} className="group"><h2>{g.group}</h2>{g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</div>)}
           <footer>
-            <b title={u.name}>{u.name}</b><span>{u.data_platform ? "Nhóm data-platform" : "Nhân viên"}</span>
+            <b title={u.name}>{u.name}</b><span>{MODE_VI[u.mode]}{u.mode === "customer" && u.client_id ? ` · KH ${u.client_id}` : ""}</span>
             {u.signed_in ? <button type="button" className="link" onClick={logout}>Đăng xuất</button> : <span>Cổng nội bộ, chưa đăng nhập</span>}
-            <small>Dữ liệu cá nhân được che ở tầng dữ liệu. Bản {u.release || "máy cá nhân"}</small>
+            <small>{u.mode === "customer" ? "Bạn chỉ thấy dữ liệu của chính mình." : "Dữ liệu cá nhân được che ở tầng dữ liệu."} Bản {u.release || "máy cá nhân"}</small>
           </footer>
         </nav>
         <div className="main">
           <div className="topbar"><button type="button" className="burger" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
-            {pathname !== "/" && !pathname.startsWith("/uu-dai") && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
+            {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
           <main id="noi-dung">
             <PendingBar />
-            <Routes>
+            <Suspense fallback={<Wait lines={4} />}>
+            {u.mode === "customer" ? <Routes>
+              <Route path="/" element={<MyAccountPage />} />
+              <Route path="/uu-dai" element={<MyOffersPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes> : <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/du-lieu" element={<DataPage />} />
+              {u.mode === "platform" && <Route path="/giam-sat" element={<Monitor />} />}
+              {u.mode === "platform" && <Route path="/giam-sat/:tab" element={<Monitor />} />}
               <Route path="/khach" element={<CustomerPage />} />
               <Route path="/khach/:cid" element={<Navigate to="goi-y" replace />} />
               <Route path="/khach/:cid/:tab" element={<CustomerPage />} />
@@ -97,7 +124,8 @@ export function App() {
               <Route path="/uu-dai" element={<Offers />} />
               <Route path="/uu-dai/:cid" element={<Offers />} />
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            </Routes>}
+            </Suspense>
           </main>
         </div>
       </div>
