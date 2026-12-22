@@ -245,3 +245,10 @@ dialog .actions { justify-content: end; }
 .bar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: var(--sunk); vertical-align: middle; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--s2); }
 @media (max-width: 860px) { .data { grid-template-columns: minmax(0, 1fr); } .catalog { position: static; max-height: 50vh; } }
+
+/* ---- sơ đồ dòng tiền (hồ sơ cảnh báo rửa tiền) ---- */
+.flow svg { width: 100%; height: auto; display: block; }
+.flow .node { fill: var(--surface); stroke: var(--line-2); stroke-width: 2; }
+.flow .node.main { fill: var(--brand); stroke: var(--brand); }
+.flow text { font-size: 11px; fill: var(--ink-2); }
+.flow text.count { fill: var(--ink); font-weight: 600; }

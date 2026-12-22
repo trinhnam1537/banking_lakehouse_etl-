@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 import { get, type Fraud as F, type Match } from "../api";
 import { Chart } from "../charts";
 import { day, dec, int, pct } from "../format";
@@ -19,7 +20,8 @@ export function Sanctions() {
           <tbody>{rows.map((r) => <tr key={r.customer_uid + r.matched_uid}><td>{r.customer}</td><td>{r.matched}</td><td className="num">{dec(r.confidence, 2)}</td><td>{r.basis}</td><td>{r.source}</td>
             <td><code title={r.customer_uid}>{r.customer_uid.slice(0, 8)}</code> ~ <code title={r.matched_uid}>{r.matched_uid.slice(0, 8)}</code></td></tr>)}</tbody>
         </table></div>}</Load>
-      <p className="note">Cần tìm đường liên hệ giữa hai thực thể: gửi hai mã cho data engineer, đồ thị điều tra chỉ bật theo phiên.</p>
+      <p className="note">Cần tìm đường liên hệ giữa hai thực thể: gửi hai mã cho data engineer, đồ thị điều tra chỉ bật theo phiên.
+        Dòng tiền đáng ngờ giữa các tài khoản nằm ở trang <NavLink to="/canh-bao">Cảnh báo rửa tiền</NavLink>.</p>
     </Page>
   );
 }

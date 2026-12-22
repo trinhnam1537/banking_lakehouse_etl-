@@ -8,6 +8,9 @@ import { CustomerSearch, Notice, Wait } from "./ui";
 // Mỗi trang một file JS, tải khi mở: khách hàng không phải tải mã đồ thị, SQL, giám sát của nhân viên.
 const page = <M,>(load: () => Promise<M>, name: keyof M) =>
   lazy(() => load().then((m) => ({ default: m[name] as unknown as ComponentType })));
+const AlertCase = page(() => import("./pages/aml"), "AlertCase");
+const Alerts = page(() => import("./pages/aml"), "Alerts");
+const Compliance = page(() => import("./pages/aml"), "Compliance");
 const Assistant = page(() => import("./pages/assistant"), "Assistant");
 const Campaign = page(() => import("./pages/campaign"), "Campaign");
 const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
@@ -28,7 +31,7 @@ type Group = { group: string; items: (readonly [string, string])[] };
 const STAFF: Group[] = [
   { group: "Khách hàng", items: [["/", "Trang chủ"], ["/khach", "Tư vấn khách"], ["/tro-ly", "Trợ lý AI"]] },
   { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"]] },
-  { group: "Rủi ro", items: [["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
+  { group: "Rủi ro", items: [["/tuan-thu", "Tổng quan tuân thủ"], ["/canh-bao", "Cảnh báo rửa tiền"], ["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
   { group: "Phân tích", items: [["/du-lieu", "Dữ liệu (danh mục, SQL)"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ];
@@ -113,6 +116,9 @@ export function App() {
               <Route path="/mo-hinh" element={<Models />} />
               <Route path="/mo-hinh/:runId" element={<Models />} />
               <Route path="/chien-dich" element={<Campaign />} />
+              <Route path="/tuan-thu" element={<Compliance />} />
+              <Route path="/canh-bao" element={<Alerts />} />
+              <Route path="/canh-bao/:id" element={<AlertCase />} />
               <Route path="/aml" element={<Sanctions />} />
               <Route path="/gian-lan" element={<Fraud />} />
               <Route path="/uu-dai" element={<Offers />} />

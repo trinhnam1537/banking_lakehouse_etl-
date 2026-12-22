@@ -18,6 +18,8 @@ REGISTRY = {
     "gold.card_baseline": "transforms.gold.card_baseline",
     # Precision/recall rule gian lan the: backtest tren silver + nhan chargeback (den tre 20 ngay)
     "gold.card_fraud_eval": "transforms.gold.card_fraud_eval",
+    # Phat hien rua tien theo kieu hinh do thi tren silver_aml + danh gia voi nhan IBM (chay tay, nhu card_fraud_eval)
+    "gold.aml_detect": "transforms.gold.aml_detect",
     "pretrain.uc2_next_product": "transforms.pretrain.uc2_next_product",
     "pretrain.uc2_next_product_corebank": "transforms.pretrain.uc2_next_product_corebank",
     # Santander (Kaggle): nhan = san pham them moi thang sau, lich su nam giu nen bitmask

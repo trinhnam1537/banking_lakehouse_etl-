@@ -187,6 +187,23 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def fraud(user: User):
         return svc.fraud()
 
+    @app.get("/api/aml/alerts")
+    def aml_alerts(user: User, rule: Annotated[str, Query(pattern=r"^(|FAN_OUT|FAN_IN|CYCLE|SCATTER_GATHER)$")] = "",
+                   severity: Annotated[str, Query(pattern=r"^(|high|medium)$")] = ""):
+        return svc.risk.alerts(rule or None, severity or None)
+
+    @app.get("/api/aml/alerts/{alert_id}")
+    def aml_alert(user: User, alert_id: Annotated[str, Path(pattern=r"^[0-9a-f]{16}$")]):
+        a = svc.risk.alert(alert_id)
+        if a is None:
+            raise HTTPException(404, "Không có cảnh báo này, hoặc bảng cảnh báo chưa được dựng.")
+        A.audit(user, "aml_alert_view", alert_id=alert_id, rule=a["rule"], app="web")       # ai đã mở hồ sơ điều tra nào
+        return a
+
+    @app.get("/api/compliance")
+    def compliance(user: User):
+        return svc.risk.compliance()
+
     # ------------------------------------------------------------ trợ lý
     @app.post("/api/assistant")
     async def assistant(user: User, body: QuestionIn):

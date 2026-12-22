@@ -70,6 +70,9 @@ class Service:
         self.recent: Dict[Tuple[str, str], Dict[str, str]] = {}       # phản hồi vừa ghi, chưa kịp vào lake
         self._sessions: Dict[str, Any] = {}
         self._slock = threading.Lock()
+        from apps.web.risk import Risk
+
+        self.risk = Risk(self.q)
 
     # ---------------------------------------------------------------- nền
     def session(self, profile: Optional[str] = None):
