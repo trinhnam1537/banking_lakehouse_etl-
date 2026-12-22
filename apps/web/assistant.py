@@ -105,7 +105,7 @@ def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], No
 class Assistant:
     def __init__(self, svc):
         self.svc = svc
-        self.quota = A.DailyQuota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
+        self.quota = A.make_quota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
         self.slots = threading.BoundedSemaphore(MAX_PARALLEL)
 
     def tools(self, user: A.User) -> StaffTools:

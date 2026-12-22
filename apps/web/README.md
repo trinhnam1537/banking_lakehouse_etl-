@@ -82,6 +82,8 @@ python -m uvicorn apps.web.main:app --port 8600
 - Nhóm Cognito `customer` và thuộc tính `custom:client_id` (chỉ admin ghi).
 - Role máy portal được assume: `analyst`, `ops_viewer`, `data_engineer` (app tự cắt về chỉ đọc), các role `customer_<id>`.
 - Biến cho container: `DE_ROLE_ARN`, `CUSTOMER_ROLES="2=arn:...customer-client-2"` (entrypoint tạo profile `fg-customer-2`).
+- `FINGRAPH_APP_TABLE`: bảng DynamoDB trạng thái app (`pk`, TTL `expires_at`). Có thì hạn mức trợ lý AI đếm ở đó (đúng qua deploy, nhiều container); không có thì đếm trong bộ nhớ (máy cá nhân).
+- `FINGRAPH_USER_POOL_ID`: có thì mỗi 5 phút app hỏi lại Cognito nhóm / mã khách / trạng thái khoá của người đang dùng, nên khoá tài khoản hay đổi nhóm có hiệu lực ngay, không chờ phiên 12 giờ hết.
 - `ops_viewer` được đọc DynamoDB `*-job-config`, `*-job-log` (bảng xếp hạng job, streaming).
 
 ## Test
