@@ -43,7 +43,7 @@ def test_khach_khong_goi_duoc_api_nhan_vien_va_giam_sat(env):
 
 def test_nhan_vien_khong_xem_duoc_giam_sat_va_trang_khach(env):
     c = client(env)
-    for p in ("/api/monitor/jobs", "/api/monitor/cost", "/api/monitor/streaming", "/api/my/account", "/api/my/offers"):
+    for p in ("/api/monitor/jobs", "/api/monitor/cost", "/api/monitor/streaming", "/api/monitor/audit", "/api/my/account", "/api/my/offers"):
         assert c.get(p).status_code == 403, p
 
 
@@ -111,3 +111,44 @@ def test_streaming_dang_chay_khong_co_lo_moi_va_tat():
     assert v["state"] == "flowing" and v["records_24h"] == 150
     assert PF.streaming_view(st, on, NOW, [run(2, "SUCCESS")])["state"] == "idle"
     assert PF.streaming_view(st, [{**on[0], "state": "stopped"}], NOW, fresh)["state"] == "off"
+
+
+def test_audit_view_tong_hop_theo_nguoi_va_viec_nhay_cam():
+    from apps.web import platform as PF
+
+    ev = [{"ts": "2026-12-21T01:00:00+00:00", "user": "a@x", "sub": "1", "action": "login", "app": "web"},
+          {"ts": "2026-12-21T02:00:00+00:00", "user": "a@x", "sub": "1", "action": "sql", "sql": "SELECT 1", "role": "data-engineer"},
+          {"ts": "2026-12-21T03:00:00+00:00", "user": "b@x", "sub": "2", "action": "campaign_export", "product": "loan", "rows": 50}]
+    v = PF.audit_view(ev)
+    assert v["total"] == 3 and v["people"] == 2 and v["sensitive"] == 2
+    assert v["rows"][0]["action"] == "campaign_export"                   # mới nhất trước
+    assert v["rows"][1]["detail"] == {"sql": "SELECT 1", "role": "data-engineer"}
+    assert v["by_user"][0]["user"] == "a@x" and v["by_user"][0]["actions"] == {"login": 1, "sql": 1}
+
+
+def test_audit_events_bo_dong_khong_phai_json():
+    from apps.web import platform as PF
+
+    class Logs:
+        def __init__(self):
+            self.pages = [{"events": [{"message": '[audit] {"action": "login", "user": "a"}'}, {"message": "[audit] hỏng"}], "nextToken": "t"},
+                          {"events": [{"message": 'x [audit] {"action": "sql", "user": "b"}'}]}]
+
+        def start_query(self, **kw):
+            raise RuntimeError("AccessDenied")              # role chưa có quyền Insights: lùi về FilterLogEvents
+
+        def filter_log_events(self, **kw):
+            return self.pages.pop(0)
+
+    s = type("S", (), {"client": lambda self, name: Logs()})()
+    assert [e["action"] for e in PF.audit_events(s, 0)] == ["login", "sql"]
+
+    class Insights:
+        def start_query(self, **kw):
+            return {"queryId": "q"}
+
+        def get_query_results(self, queryId):
+            return {"status": "Complete", "results": [[{"field": "@message", "value": '[audit] {"action": "sql"}'}], [{"field": "@ptr", "value": "p"}]]}
+
+    s = type("S", (), {"client": lambda self, name: Insights()})()
+    assert PF.audit_events(s, 0) == [{"action": "sql"}]

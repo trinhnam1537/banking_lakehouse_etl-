@@ -1,8 +1,6 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Markdown from "react-markdown";
 import { useNavigate } from "react-router-dom";
-import remarkGfm from "remark-gfm";
 import { get, type Card } from "./api";
 
 export function Page({ title, lead, actions, children }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode }) {
@@ -33,16 +31,6 @@ export function Load<T>({ q, children, lines }: { q: UseQueryResult<T, Error>; c
   return <Wait lines={lines} />;
 }
 
-/** Markdown từ báo cáo / trợ lý: không mở link ngoài, không nạp ảnh. */
-export const Md = ({ text, cite }: { text: string; cite?: (id: string, label: ReactNode) => ReactNode }) => (
-  <div className="md">
-    <Markdown remarkPlugins={[remarkGfm]} components={{
-      a: ({ href, children }) => (cite && href?.startsWith("#nguon-") ? <>{cite(href.slice(7), children)}</> : <>{children}</>),
-      img: () => null,
-      table: ({ children }) => <div className="scroll"><table>{children}</table></div>,
-    }}>{text}</Markdown>
-  </div>
-);
 
 export function Confirm({ open, title, action, busy, onYes, onNo, children }: {
   open: boolean; title: string; action: string; busy?: boolean; onYes: () => void; onNo: () => void; children: ReactNode;

@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
-import { get, type Cost, type Infra, type Result, type Standing, type Standings, type Streaming, type Tables } from "../api";
+import { get, type Audit, type AuditRow, type Cost, type Infra, type Result, type Standing, type Standings, type Streaming, type Tables } from "../api";
 import { Chart } from "../charts";
 import { dec, int, pct, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 
-const TABS = [["", "Tổng quan"], ["job", "Bảng xếp hạng job"], ["streaming", "Streaming"], ["chi-phi", "Chi phí"], ["bang", "Bảng & Spark"]] as const;
+const TABS = [["", "Tổng quan"], ["job", "Bảng xếp hạng job"], ["streaming", "Streaming"], ["chi-phi", "Chi phí"], ["bang", "Bảng & Spark"], ["nhat-ky", "Nhật ký truy cập"]] as const;
 const RES: Record<Result, { label: string; mark: string; cls: string }> = {
   SUCCESS: { label: "Thành công", mark: "✓", cls: "win" }, NO_DATA: { label: "Chạy đúng, không có dữ liệu mới", mark: "–", cls: "draw" },
   FAILED: { label: "Lỗi", mark: "✕", cls: "loss" },
@@ -177,12 +177,61 @@ function TablesTab() {
   </>}</Load>;
 }
 
+const ACTION: Record<string, string> = {
+  login: "Đăng nhập", sql: "Chạy SQL", campaign_export: "Xuất danh sách chiến dịch", assistant: "Hỏi trợ lý AI",
+  feedback: "Phản hồi gợi ý", mlops_approve: "Duyệt mô hình", mlops_rollback: "Quay lại mô hình cũ",
+};
+const act = (a: string) => ACTION[a] ?? a;
+const brief = (r: AuditRow) => {
+  const d = r.detail;
+  if (r.action === "sql") return `${String(d.role ?? "")}: ${String(d.sql ?? "").slice(0, 140)}`;
+  if (r.action === "campaign_export") return `${String(d.product ?? "")}, ${int(Number(d.rows ?? 0))} dòng`;
+  if (r.action === "feedback") return `khách ${String(d.client_id ?? "")} · ${String(d.product ?? "")} · ${String(d.event ?? "")}`;
+  if (r.action === "mlops_approve") return `${String(d.candidate ?? "")} thay ${String(d.replaces ?? "")}`;
+  if (r.action === "mlops_rollback") return `về ${String(d.version ?? "")}`;
+  return Object.entries(d).filter(([k]) => k !== "usage").map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join(" · ");
+};
+
+function AuditTab() {
+  const [days, setDays] = useState(7);
+  const [who, setWho] = useState("");
+  const [only, setOnly] = useState(false);
+  const q = useQuery({ queryKey: ["mon-audit", days], queryFn: () => get<Audit>(`/api/monitor/audit?days=${days}`) });
+  return <Load q={q} lines={6}>{(d) => {
+    const rows = d.rows.filter((r) => (!who || r.user === who) && (!only || r.sensitive));
+    return <>
+      <div className="filters">
+        <label>Khoảng <select value={days} onChange={(e) => setDays(+e.target.value)}>{[1, 7, 30].map((n) => <option key={n} value={n}>{n} ngày</option>)}</select></label>
+        <label>Người <select value={who} onChange={(e) => setWho(e.target.value)}><option value="">Tất cả</option>{d.by_user.map((u) => <option key={u.user}>{u.user}</option>)}</select></label>
+        <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Chỉ việc nhạy cảm</label>
+      </div>
+      <div className="stats">
+        <Stat label="Sự kiện" value={int(d.total)} /><Stat label="Người dùng" value={int(d.people)} />
+        <Stat label="Việc nhạy cảm" value={int(d.sensitive)} sub="SQL, xuất danh sách, duyệt / quay lại mô hình" />
+      </div>
+      <h2>Theo người dùng</h2>
+      <div className="panel scroll"><table>
+        <thead><tr><th>Người dùng</th><th className="num">Sự kiện</th><th className="num">Nhạy cảm</th><th>Việc đã làm</th><th>Lần cuối</th></tr></thead>
+        <tbody>{d.by_user.map((u) => <tr key={u.user}><td><button type="button" className="link" onClick={() => setWho(u.user)}>{u.user}</button></td>
+          <td className="num">{int(u.events)}</td><td className="num">{u.sensitive ? <Tag tone="warn">{int(u.sensitive)}</Tag> : 0}</td>
+          <td>{Object.entries(u.actions).map(([a, n]) => `${act(a)} ${n}`).join(" · ")}</td><td>{when(u.last)}</td></tr>)}</tbody>
+      </table></div>
+      <h2>Mới nhất{who ? ` của ${who}` : ""} ({rows.length} / {d.rows.length})</h2>
+      {rows.length ? <div className="panel scroll tall"><table>
+        <thead><tr><th>Lúc</th><th>Người</th><th>Việc</th><th>Chi tiết</th></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}><td>{when(r.ts)}</td><td>{r.user}</td>
+          <td>{r.sensitive ? <Tag tone="warn">{act(r.action)}</Tag> : act(r.action)}</td><td><small>{brief(r)}</small></td></tr>)}</tbody>
+      </table></div> : <Notice title="Không có sự kiện trong khoảng này" />}
+    </>;
+  }}</Load>;
+}
+
 export function Monitor() {
   const { tab = "" } = useParams();
   return (
     <Page title="Giám sát nền tảng" lead="Job nguồn và silver, luồng streaming, chi phí, bảng dữ liệu. Số liệu job cập nhật tức thì từ nhật ký chạy.">
       <nav className="tabs" aria-label="Phần giám sát">{TABS.map(([to, label]) => <NavLink key={to} to={`/giam-sat${to ? `/${to}` : ""}`} end>{label}</NavLink>)}</nav>
-      {tab === "job" ? <JobsTab /> : tab === "streaming" ? <StreamingTab /> : tab === "chi-phi" ? <CostTab /> : tab === "bang" ? <TablesTab /> : <Overview />}
+      {tab === "job" ? <JobsTab /> : tab === "streaming" ? <StreamingTab /> : tab === "chi-phi" ? <CostTab /> : tab === "bang" ? <TablesTab /> : tab === "nhat-ky" ? <AuditTab /> : <Overview />}
     </Page>
   );
 }

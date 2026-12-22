@@ -144,3 +144,9 @@ export async function ask(question: string, on: (e: AiEvent) => void, signal: Ab
   }
   if (!ended) throw new ApiError(0, "Kết nối bị ngắt giữa chừng. Hãy hỏi lại.");
 }
+
+export type AuditRow = { ts: string; user: string; action: string; sensitive: boolean; detail: Record<string, unknown> };
+export type Audit = {
+  total: number; people: number; sensitive: number; by_action: { action: string; n: number }[];
+  by_user: { user: string; events: number; sensitive: number; last: string; actions: Record<string, number> }[]; rows: AuditRow[];
+};
