@@ -309,3 +309,73 @@ def my_account(session, workgroup: str) -> Dict[str, Any]:
         raise D.QueryError("Tài khoản của bạn chưa được cấp quyền xem dữ liệu. Hãy liên hệ ngân hàng.")
     return {"accounts": acc or [], "transactions": tr or [], "loans": ln or [],
             "balance": [{"month": str(r["month"])[:7], "end_balance": _f(r.get("end_balance")), "net": _f(r.get("net"))} for r in bal or []]}
+
+
+# ------------------------------------------------------------ nhật ký truy cập: dòng [audit] trong CloudWatch của portal
+AUDIT_LOG_GROUP = os.environ.get("FINGRAPH_AUDIT_LOG_GROUP") or "/" + D.PREFIX.replace("-", "/") + "/portal"
+SENSITIVE = {"sql", "campaign_export", "mlops_approve", "mlops_rollback"}     # việc chạm dữ liệu nhiều dòng hoặc đổi hệ thống
+_NOT_DETAIL = {"ts", "user", "sub", "action", "app"}
+
+
+def _parse_audit(m: str) -> Optional[Dict[str, Any]]:
+    i = m.find("[audit] ")
+    if i < 0:
+        return None
+    try:
+        return json.loads(m[i + 8:])
+    except ValueError:
+        return None
+
+
+def audit_events(session, since_ms: int, limit: int = 2000, group: str = AUDIT_LOG_GROUP) -> List[Dict[str, Any]]:
+    """Dòng `[audit] {...}` (apps/portal/auth.py audit). Logs Insights chạy truy vấn phía AWS (vài giây);
+    role chưa có quyền StartQuery thì lùi về FilterLogEvents (quét từng stream, chậm hơn nhiều)."""
+    c = session.client("logs")
+    try:
+        qid = c.start_query(logGroupName=group, startTime=since_ms // 1000, endTime=int(time.time()) + 60, limit=min(limit, 10000),
+                            queryString='fields @message | filter @message like "[audit]" | sort @timestamp desc')["queryId"]
+        for _ in range(60):
+            r = c.get_query_results(queryId=qid)
+            if r["status"] in ("Complete", "Failed", "Cancelled", "Timeout"):
+                break
+            time.sleep(0.5)
+        if r["status"] == "Complete":
+            msgs = (next((f["value"] for f in row if f["field"] == "@message"), "") for row in r.get("results", []))
+            return [e for e in map(_parse_audit, msgs) if e is not None]
+    except Exception as e:  # noqa: BLE001
+        print(f"[audit] insights: {type(e).__name__}: {str(e)[:120]}", flush=True)
+    return _filter_audit(c, since_ms, limit, group)
+
+
+def _filter_audit(c, since_ms: int, limit: int, group: str) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    token = None
+    while len(out) < limit:
+        kw: Dict[str, Any] = {"logGroupName": group, "startTime": since_ms, "filterPattern": '"[audit]"', "limit": 1000}
+        if token:
+            kw["nextToken"] = token
+        r = c.filter_log_events(**kw)
+        out.extend(e for e in (_parse_audit(x.get("message", "")) for x in r.get("events", [])) if e is not None)
+        token = r.get("nextToken")
+        if not token:
+            break
+    return out
+
+
+def audit_view(events: List[Dict[str, Any]], recent: int = 200) -> Dict[str, Any]:
+    """Tổng hợp cho trang Giám sát: ai làm gì, bao nhiêu lần, việc nhạy cảm, 200 dòng mới nhất."""
+    ev = sorted(events, key=lambda e: str(e.get("ts", "")), reverse=True)
+    by_action: Dict[str, int] = {}
+    people: Dict[str, Dict[str, Any]] = {}
+    for e in ev:
+        a, u = str(e.get("action", "?")), str(e.get("user", "?"))
+        by_action[a] = by_action.get(a, 0) + 1
+        p = people.setdefault(u, {"user": u, "events": 0, "sensitive": 0, "last": e.get("ts"), "actions": {}})
+        p["events"] += 1
+        p["sensitive"] += a in SENSITIVE
+        p["actions"][a] = p["actions"].get(a, 0) + 1
+    rows = [{"ts": e.get("ts"), "user": e.get("user"), "action": e.get("action"), "sensitive": e.get("action") in SENSITIVE,
+             "detail": {k: v for k, v in e.items() if k not in _NOT_DETAIL}} for e in ev[:recent]]
+    return {"total": len(ev), "people": len(people), "sensitive": sum(p["sensitive"] for p in people.values()),
+            "by_action": sorted(({"action": k, "n": v} for k, v in by_action.items()), key=lambda r: -r["n"]),
+            "by_user": sorted(people.values(), key=lambda p: -p["events"]), "rows": rows}

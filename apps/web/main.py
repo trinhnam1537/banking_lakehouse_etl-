@@ -301,6 +301,14 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         q = lambda sql: svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
         return PF.tables_view(q(O.SQL_TABLES), q(O.sql_spark(14)))
 
+    @app.get("/api/monitor/audit")
+    def monitor_audit(user: Platform, days: Annotated[int, Query(ge=1, le=30)] = 7):
+        """Nhật ký truy cập: ai đăng nhập, chạy SQL, xuất danh sách, duyệt mô hình (dòng [audit], log giữ 90 ngày)."""
+        import time as _t
+        p, s = _ops()
+        since = int((_t.time() - days * 86400) * 1000)
+        return PF.audit_view(svc.cache.get(("audit", days), 60, lambda: PF.audit_events(s, since)))
+
     # ------------------------------------------------------------ chế độ khách: chỉ dữ liệu của chính mình (mã khách từ tài khoản)
     @app.get("/api/my/account")
     def my_account(user: Customer):
