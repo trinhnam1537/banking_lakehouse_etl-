@@ -89,3 +89,14 @@ def test_tai_khoan_bi_khoa_thi_401(monkeypatch):
     # nhóm đổi trên Cognito (data-platform -> staff) có hiệu lực ngay, không chờ hết phiên
     u = login.current_user(Req(A.Directory("pool", client=FakeIdp(groups=("staff",)))))
     assert u.mode == "staff"
+
+
+def test_issuer_cognito_tu_pool_id(monkeypatch):
+    pytest.importorskip("authlib")
+    from apps.web import login
+
+    monkeypatch.setenv("FINGRAPH_USER_POOL_ID", "ap-southeast-1_qs5885p2d")
+    assert login.issuer({}) == "https://cognito-idp.ap-southeast-1.amazonaws.com/ap-southeast-1_qs5885p2d"
+    assert login.issuer({"issuer": "https://x"}) == "https://x"
+    monkeypatch.delenv("FINGRAPH_USER_POOL_ID")
+    assert login.issuer({}) == ""

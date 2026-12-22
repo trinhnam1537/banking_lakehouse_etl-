@@ -28,6 +28,15 @@ def settings(path: Path = AUTH_FILE) -> Optional[Dict[str, Any]]:
         return None
 
 
+def issuer(cfg) -> str:
+    """Issuer Cognito mà metadata phải khai. authlib >= 1.10 so issuer với tham số này; không có thì nó đòi URL metadata
+    dựng từ issuer, mà URL của ta là bản sao trên CloudFront (/.well-known/portal-oidc.json) nên đăng nhập hỏng."""
+    if cfg.get("issuer"):
+        return str(cfg["issuer"])
+    pool = os.environ.get("FINGRAPH_USER_POOL_ID", "")
+    return f"https://cognito-idp.{pool.split('_')[0]}.amazonaws.com/{pool}" if "_" in pool else ""
+
+
 def setup(app) -> None:
     app.state.oauth = None
     app.state.directory = A.directory() if A.required() else None
@@ -36,8 +45,9 @@ def setup(app) -> None:
         from authlib.integrations.starlette_client import OAuth
 
         oauth = OAuth()
+        extra = {"issuer": iss} if (iss := issuer(cfg)) else {}
         oauth.register("cognito", client_id=cfg["client_id"], client_secret=cfg["client_secret"],
-                       server_metadata_url=cfg["server_metadata_url"],
+                       server_metadata_url=cfg["server_metadata_url"], **extra,
                        client_kwargs={**dict(cfg.get("client_kwargs") or {}), "code_challenge_method": "S256"})
         app.state.oauth, app.state.redirect_uri = oauth.cognito, cfg["redirect_uri"]
     # Khoá ký tách khỏi cookie của Streamlit. Không có cấu hình thì khoá ngẫu nhiên: không phiên nào hợp lệ qua lần khởi động sau
