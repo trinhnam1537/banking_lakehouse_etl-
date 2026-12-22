@@ -1,7 +1,7 @@
 # Đánh giá offline hệ gợi ý v2: mbd (2026-11-22)
 
 Mô hình `v2-20261119-2300`; tập test 200,448 dòng (khách × tháng), tháng 2022-12-31, 2023-01-31.
-Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: docs/RECSYS-V2.md mục 4.
+Sinh bởi `python -m recsys.v2.run evaluate`. Giải thích từng nhóm chỉ số: fingraph-docs/etl/RECSYS-V2.md mục 4.
 
 ## 1. Độ chính xác xếp hạng (từng khách, dòng có ít nhất 1 sản phẩm được mua)
 

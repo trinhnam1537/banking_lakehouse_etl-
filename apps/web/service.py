@@ -70,6 +70,9 @@ class Service:
         self.recent: Dict[Tuple[str, str], Dict[str, str]] = {}       # phản hồi vừa ghi, chưa kịp vào lake
         self._sessions: Dict[str, Any] = {}
         self._slock = threading.Lock()
+        from apps.web.risk import Risk
+
+        self.risk = Risk(self.q)
 
     # ---------------------------------------------------------------- nền
     def session(self, profile: Optional[str] = None):
@@ -252,10 +255,13 @@ class Service:
         return [{"client_id": i, "name": self.card(i)["name"]} for i in self.demo_ids()]
 
     def demo_offers(self, cid: str) -> Dict[str, Any]:
-        """Bản khách thấy: không xác suất, không giá trị kỳ vọng, không "vì sao không", không mã mô hình, không câu mở lời của RM. Sản phẩm khách đã ẩn
-        hay đã đăng ký trong thời gian chờ thì không chào lại (cùng chính sách với gợi ý cho nhân viên)."""
         if cid not in self.demo_ids():
             raise LookupError("Không có khách mẫu này.")
+        return self.customer_offers(cid)
+
+    def customer_offers(self, cid: str) -> Dict[str, Any]:
+        """Bản khách thấy: không xác suất, không giá trị kỳ vọng, không "vì sao không", không mã mô hình, không câu mở lời của RM. Sản phẩm khách đã ẩn
+        hay đã đăng ký trong thời gian chờ thì không chào lại (cùng chính sách với gợi ý cho nhân viên). Chế độ khách: cid lấy từ tài khoản đăng nhập."""
         v, done = self.view(cid), self.responded()
         out = []
         for i in self._offers(v):
@@ -272,6 +278,9 @@ class Service:
         if cid not in self.demo_ids():
             raise LookupError("Không có khách mẫu này.")
         return self._record(user, cid, product, event, event_id, "portal_customer", "customer_demo", demo=True)
+
+    def customer_event(self, user: A.User, product: str, event: str, event_id: str) -> Dict[str, Any]:
+        return self._record(user, user.client_id, product, event, event_id, "portal_customer", "customer")
 
     # ---------------------------------------------------------------- chiến dịch, rủi ro
     def campaign(self, product: str, n: int, cost: float) -> Dict[str, Any]:

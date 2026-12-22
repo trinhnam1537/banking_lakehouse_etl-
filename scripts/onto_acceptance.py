@@ -1,15 +1,21 @@
-"""Nghiệm thu dữ liệu đồ thị trên AWS (ONTOLOGY-BUILD.md O5-O11) bằng SQL CHỈ ĐỌC, ghi báo cáo docs/onto-acceptance.md."""
+"""Nghiệm thu dữ liệu đồ thị trên AWS (ONTOLOGY-BUILD.md O5-O11) bằng SQL CHỈ ĐỌC, ghi báo cáo fingraph-docs/etl/onto-acceptance.md."""
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
 import json
+import os
 import pathlib
 import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+def docs_dir() -> pathlib.Path:
+    """Repo tai lieu fingraph-docs (thu muc etl/): bien FINGRAPH_DOCS, mac dinh nam canh repo code."""
+    base = os.environ.get("FINGRAPH_DOCS") or str(ROOT.parent / "fingraph-docs")
+    return pathlib.Path(base) / "etl"
+
 sys.path.insert(0, str(ROOT))
 
 DB = "track_a_onto"
@@ -31,7 +37,7 @@ def main(argv=None) -> int:
     ap.add_argument("--workgroup", default="fingraph-dev-data-engineer")
     ap.add_argument("--neptune", default=None, help="Lambda neptune-ops: doi soat dinh/canh Neptune")
     ap.add_argument("--admin-profile", default="fingraph-mcp", help="profile goi Lambda neptune-ops")
-    ap.add_argument("--out", default=str(ROOT / "docs" / "onto-acceptance.md"))
+    ap.add_argument("--out", default=str(docs_dir() / "onto-acceptance.md"))
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     be = AthenaBackend(a.workgroup, session=boto3.Session(profile_name=a.profile), timeout_s=300)

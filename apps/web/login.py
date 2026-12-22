@@ -16,7 +16,7 @@ from apps.portal import auth as A
 from apps.portal import data as D
 
 AUTH_FILE = Path(os.environ.get("FINGRAPH_AUTH_FILE") or Path(__file__).resolve().parents[2] / ".streamlit" / "secrets.toml")
-CLAIMS = ("sub", "email", "cognito:username", "cognito:groups", "auth_time", "iat")
+CLAIMS = ("sub", "email", "cognito:username", "cognito:groups", "custom:client_id", "auth_time", "iat")
 router = APIRouter()
 
 
@@ -28,15 +28,26 @@ def settings(path: Path = AUTH_FILE) -> Optional[Dict[str, Any]]:
         return None
 
 
+def issuer(cfg) -> str:
+    """Issuer Cognito mà metadata phải khai. authlib >= 1.10 so issuer với tham số này; không có thì nó đòi URL metadata
+    dựng từ issuer, mà URL của ta là bản sao trên CloudFront (/.well-known/portal-oidc.json) nên đăng nhập hỏng."""
+    if cfg.get("issuer"):
+        return str(cfg["issuer"])
+    pool = os.environ.get("FINGRAPH_USER_POOL_ID", "")
+    return f"https://cognito-idp.{pool.split('_')[0]}.amazonaws.com/{pool}" if "_" in pool else ""
+
+
 def setup(app) -> None:
     app.state.oauth = None
+    app.state.directory = A.directory() if A.required() else None
     cfg = settings() if A.required() else None
     if cfg:
         from authlib.integrations.starlette_client import OAuth
 
         oauth = OAuth()
+        extra = {"issuer": iss} if (iss := issuer(cfg)) else {}
         oauth.register("cognito", client_id=cfg["client_id"], client_secret=cfg["client_secret"],
-                       server_metadata_url=cfg["server_metadata_url"],
+                       server_metadata_url=cfg["server_metadata_url"], **extra,
                        client_kwargs={**dict(cfg.get("client_kwargs") or {}), "code_challenge_method": "S256"})
         app.state.oauth, app.state.redirect_uri = oauth.cognito, cfg["redirect_uri"]
     # Khoá ký tách khỏi cookie của Streamlit. Không có cấu hình thì khoá ngẫu nhiên: không phiên nào hợp lệ qua lần khởi động sau
@@ -48,15 +59,42 @@ def setup(app) -> None:
 def current_user(request: Request) -> A.User:
     """Mọi API dữ liệu đi qua đây. 401 kèm lý do để giao diện hiện đúng câu."""
     if not A.required():
-        return A.LOCAL
+        return A.local_user()
     if request.app.state.oauth is None:
         raise HTTPException(503, "Cổng chưa được cấu hình đăng nhập. Hãy báo quản trị hệ thống.")
     claims = request.session.get("claims")
     if not claims:
         raise HTTPException(401, "login")
+    d = request.app.state.directory
+    if d is not None:            # nhóm, mã khách, trạng thái khoá lấy từ Cognito (hỏi lại mỗi 5 phút), không tin mãi token lúc đăng nhập
+        st = d.status(str(claims.get("cognito:username") or claims["sub"]))
+        if st is not None:
+            if not st["enabled"]:
+                request.session.clear()
+                raise HTTPException(401, "disabled")
+            claims = {**claims, "cognito:groups": st["groups"], "custom:client_id": st["client_id"]}
     user, why = A.evaluate(claims)
     if user is None:
         raise HTTPException(401, why)
+    return user
+
+
+def staff_user(user: A.User = Depends(current_user)) -> A.User:
+    """Trang nghiệp vụ và trang Dữ liệu: nhân viên và nhóm nền tảng. Tài khoản khách không gọi được."""
+    if not user.staff_like:
+        raise HTTPException(403, "Tài khoản của bạn không dùng được chức năng này.")
+    return user
+
+
+def platform_user(user: A.User = Depends(current_user)) -> A.User:
+    if user.mode != "platform":
+        raise HTTPException(403, "Chỉ nhóm data-platform xem được giám sát nền tảng.")
+    return user
+
+
+def customer_user(user: A.User = Depends(current_user)) -> A.User:
+    if user.mode != "customer" or not user.client_id:
+        raise HTTPException(403, "Chỉ tài khoản khách hàng dùng được trang này.")
     return user
 
 

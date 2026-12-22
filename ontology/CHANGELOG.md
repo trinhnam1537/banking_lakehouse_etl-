@@ -10,7 +10,7 @@ Phiên bản (semver) ghi vào cột `ontology_version` của mọi dòng `track
 
 ## 1.1.0 (05-12-2026)
 
-Danh mục sản phẩm chào, luật đủ điều kiện và lý do gợi ý chuyển vào ontology (docs/ARCHITECTURE-ROLES.md): ontology là
+Danh mục sản phẩm chào, luật đủ điều kiện và lý do gợi ý chuyển vào ontology (fingraph-docs/etl/ARCHITECTURE-ROLES.md): ontology là
 nguồn duy nhất cho hệ gợi ý, portal, agent và mapping; trước đó danh mục lặp ở 5 nơi trong code.
 
 - Annotation trên lớp sản phẩm: `fin:offerCode`, `fin:offerRank` (thứ tự = chỉ số `product` của model),

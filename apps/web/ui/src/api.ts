@@ -1,7 +1,8 @@
 // Gọi API: mọi lỗi thành một câu tiếng Việt; 401 đưa về màn đăng nhập.
 
+export type Mode = "platform" | "staff" | "customer";
 export type Me = {
-  id: string; name: string; data_platform: boolean; can_approve: boolean; signed_in: boolean; release: string;
+  id: string; name: string; mode: Mode; client_id?: string; data_platform: boolean; can_approve: boolean; signed_in: boolean; release: string;
   ai_left: number; ai_limit: number; products: { code: string; label: string }[];
 };
 export type Home = { month: string; clients?: number; recommendations?: number; published: string; model_version?: string };
@@ -35,6 +36,26 @@ export type Rule = {
   precision: number | null; recall: number | null; eval_from: string; eval_to: string;
 };
 export type Fraud = { summary: Rule[]; daily: { date: string; rule: string; label: string; precision: number | null; recall: number | null }[] };
+export type AmlAlert = {
+  id: string; rule: string; rule_label: string; severity: "high" | "medium"; from: string; to: string; account: string; counterpart: string | null;
+  score: number | null; score_text: string; n_txn: number | null; n_edges: number | null; first: string | null; last: string | null;
+  currencies: string; n_laundering: number | null; typologies: string[];
+};
+export type AmlAlerts = { ready: boolean; rows: AmlAlert[]; rules: Record<string, string>; labels: Record<string, string>; counts: { rule: string; label: string; severity: string; n: number; last: string }[] };
+export type AmlTxn = { id: string; ts: string; from: string; to: string; amount: number | null; currency: string; format: string; laundering: boolean };
+export type AmlAccount = { id: string; main: boolean; bank?: string; entity?: string; entity_id?: string; type?: string };
+export type AmlCase = AmlAlert & { rule_help: string; transactions: AmlTxn[]; accounts: AmlAccount[] };
+export type AmlEval = {
+  rule: string; label: string; severity: string; n: number; n_laundering: number; tp: number; fp: number; fn: number; precision: number | null;
+  recall: number | null; f1: number | null; alert_rate: number; n_alerts: number; eval_from: string; eval_to: string;
+  window_days: number; fan_min: number; sg_min: number; hub_max: number;
+};
+export type Compliance = {
+  kpi: { cases?: number; accounts?: number; sanctioned?: number; review_queue?: number };
+  aml: AmlEval[]; typology: { rule: string; label: string; typology: string; typology_label: string; attempts: number; detected: number; recall: number }[];
+  card: { n: number; n_fraud: number; tp: number; fp: number; fn: number; precision: number | null; recall: number | null; eval_from: string; eval_to: string } | null;
+  review_bands: { band: string; pairs: number }[];
+};
 export type Run = {
   run_id: string; status: string; status_label: string; updated: string | null; champion?: string; candidate?: string; version?: string;
   by?: string; scored?: { version: string; month: string; clients: number };
@@ -48,6 +69,44 @@ export type Overview = { champion: string | null; runs: Run[]; versions: Version
 export type Online = {
   rows: { variant: string; product: string; impression: number; click: number; accept: number; dismiss: number }[];
   test: { control: number; treatment: number; p_value: number; split_ok: boolean } | null;
+};
+
+// ---------------------------------------------------------------- Dữ liệu (danh mục + SQL)
+export type Column = { name: string; type: string; partition?: boolean };
+export type Catalog = { role: string; databases: { database: string; description: string; tables: { name: string; columns: Column[]; updated: string; format: string | null }[] }[] };
+export type QueryResult = { sql: string; columns: string[]; rows: Record<string, string | null>[]; seconds: number; truncated: boolean };
+
+// ---------------------------------------------------------------- Giám sát nền tảng
+export type Result = "SUCCESS" | "NO_DATA" | "FAILED";
+export type Standing = {
+  rank: number; layer: "src" | "slv"; layer_label: string; job: string; source_type: string; schedule: string | null; played: number;
+  win: number; draw: number; loss: number; points: number; rate: number | null; form: Result[]; running: boolean;
+  streak: { status: Result; n: number } | null; last_at: string | null; hours_since: number | null; p50_s: number | null;
+  p95_s: number | null; records: number; last_error: string;
+};
+export type Standings = {
+  days: number; rows: Standing[]; attention: Standing[]; idle_jobs: number; daily: { day: string; win: number; draw: number; loss: number }[];
+  summary: { jobs: number; played: number; rate: number | null; loss: number; attention: number };
+};
+export type Machine = { name: string; state: string; type: string; id: string; since: string; spot: boolean };
+export type Streaming = {
+  state: "flowing" | "idle" | "off"; machine: { state: string; type: string; spot: boolean } | null; minutes_since_batch: number | null;
+  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: Standing[]; records_24h: number;
+};
+export type Infra = { machines: Machine[] | null; alarms: { name: string; state: string; since: string }[] | null; reco_api: boolean | null };
+export type Cost = {
+  month: string | null; spent: number; forecast: number | null; budget: number; months: { month: string; usd: number | null }[];
+  components: { component: string; usd: number }[]; daily: { day: string; component: string; usd: number | null }[];
+};
+export type Tables = {
+  tables: { db: string; table: string; rows: number | null; rows_delta: number | null; files: number | null; size_mb: number | null; last_write: string | null; flag: string }[];
+  spark: { job: string; entry: string; runs: number | null; workers: number | null; worker_type: string | null; cpu_avg: number | null; heap_max: number | null; seconds: number | null; verdict: string }[];
+};
+
+// ---------------------------------------------------------------- Chế độ khách
+export type MyAccount = {
+  accounts: Record<string, string>[]; transactions: Record<string, string>[]; loans: Record<string, string>[];
+  balance: { month: string; end_balance: number | null; net: number | null }[];
 };
 
 export class ApiError extends Error {
@@ -105,3 +164,9 @@ export async function ask(question: string, on: (e: AiEvent) => void, signal: Ab
   }
   if (!ended) throw new ApiError(0, "Kết nối bị ngắt giữa chừng. Hãy hỏi lại.");
 }
+
+export type AuditRow = { ts: string; user: string; action: string; sensitive: boolean; detail: Record<string, unknown> };
+export type Audit = {
+  total: number; people: number; sensitive: number; by_action: { action: string; n: number }[];
+  by_user: { user: string; events: number; sensitive: number; last: string; actions: Record<string, number> }[]; rows: AuditRow[];
+};

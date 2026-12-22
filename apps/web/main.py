@@ -1,4 +1,5 @@
-"""App nhân viên FinGraph: FastAPI phục vụ API và giao diện React đã build (uvicorn apps.web.main:app). Xem apps/web/README.md."""
+"""App FinGraph (một app cho mọi người): FastAPI phục vụ API và giao diện React đã build (uvicorn apps.web.main:app).
+Ba chế độ theo nhóm Cognito: khách hàng, nhân viên, nền tảng dữ liệu. Xem apps/web/README.md."""
 
 from __future__ import annotations
 
@@ -16,8 +17,10 @@ from pydantic import BaseModel, Field
 
 from apps.portal import auth as A
 from apps.portal import data as D
+from apps.portal import ops as O
 from apps.web import login as LG
 from apps.web import mlops as M
+from apps.web import platform as PF
 from apps.web.assistant import Assistant
 from apps.web.service import Service
 
@@ -25,7 +28,11 @@ DIST = FsPath(os.environ.get("FINGRAPH_WEB_DIST") or FsPath(__file__).parent / "
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; "
        "frame-ancestors 'none'; form-action 'self'")
 Cid = Annotated[str, Path(pattern=r"^\d{1,9}$")]
-User = Annotated[A.User, Depends(LG.current_user)]
+Me = Annotated[A.User, Depends(LG.current_user)]
+User = Annotated[A.User, Depends(LG.staff_user)]           # nghiệp vụ + Dữ liệu: nhân viên và nhóm nền tảng
+Platform = Annotated[A.User, Depends(LG.platform_user)]    # giám sát nền tảng
+Customer = Annotated[A.User, Depends(LG.customer_user)]    # chế độ khách
+Days = Annotated[int, Query(ge=1, le=90)]
 Approver = Annotated[A.User, Depends(LG.approver)]
 N = Annotated[int, Query(ge=10, le=5000)]
 Cost = Annotated[float, Query(ge=0, le=10000)]
@@ -42,11 +49,23 @@ class QuestionIn(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
 
 
+class SqlIn(BaseModel):
+    sql: str = Field(min_length=6, max_length=20000)
+
+
+class OfferEventIn(BaseModel):
+    product: str = Field(max_length=40)
+    event: Literal["impression", "click", "accept", "dismiss"]
+    event_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
 def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> FastAPI:
     app = FastAPI(title="FinGraph", docs_url=None, redoc_url=None, openapi_url=None)
     svc = svc or Service()
     ml, ai = mlops or M.MLOps(svc), Assistant(svc)
     app.state.svc, app.state.ai = svc, ai
+    sessions = getattr(svc, "sessions", None) or PF.Sessions()
+    app.state.sessions = sessions
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -55,6 +74,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, 403)
         resp = await call_next(request)
         resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if A.required():
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if not request.url.path.startswith("/static/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -79,8 +103,12 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return {"ok": True}
 
     @app.get("/api/me")
-    def me(user: User):
-        return {"id": user.id, "name": user.name, "data_platform": user.data_platform, "can_approve": LG.may_approve(user),
+    def me(user: Me):
+        if user.mode == "customer":
+            return {"id": user.id, "name": user.name, "mode": "customer", "client_id": user.client_id, "data_platform": False,
+                    "can_approve": False, "signed_in": A.required(), "release": os.environ.get("FINGRAPH_RELEASE", "")[:7],
+                    "ai_left": 0, "ai_limit": 0, "products": []}
+        return {"id": user.id, "name": user.name, "mode": user.mode, "data_platform": user.data_platform, "can_approve": LG.may_approve(user),
                 "signed_in": A.required(), "release": os.environ.get("FINGRAPH_RELEASE", "")[:7], "ai_left": ai.quota.left(user.id),
                 "ai_limit": ai.quota.limit, "products": [{"code": c, "label": v} for c, v in svc.labels.items()]}
 
@@ -159,14 +187,31 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def fraud(user: User):
         return svc.fraud()
 
+    @app.get("/api/aml/alerts")
+    def aml_alerts(user: User, rule: Annotated[str, Query(pattern=r"^(|FAN_OUT|FAN_IN|CYCLE|SCATTER_GATHER)$")] = "",
+                   severity: Annotated[str, Query(pattern=r"^(|high|medium)$")] = ""):
+        return svc.risk.alerts(rule or None, severity or None)
+
+    @app.get("/api/aml/alerts/{alert_id}")
+    def aml_alert(user: User, alert_id: Annotated[str, Path(pattern=r"^[0-9a-f]{16}$")]):
+        a = svc.risk.alert(alert_id)
+        if a is None:
+            raise HTTPException(404, "Không có cảnh báo này, hoặc bảng cảnh báo chưa được dựng.")
+        A.audit(user, "aml_alert_view", alert_id=alert_id, rule=a["rule"], app="web")       # ai đã mở hồ sơ điều tra nào
+        return a
+
+    @app.get("/api/compliance")
+    def compliance(user: User):
+        return svc.risk.compliance()
+
     # ------------------------------------------------------------ trợ lý
     @app.post("/api/assistant")
     async def assistant(user: User, body: QuestionIn):
-        if A.required() and ai.quota.left(user.id) == 0:
-            raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         if not ai.slots.acquire(blocking=False):
             raise HTTPException(429, "Trợ lý đang trả lời nhiều người. Hãy thử lại sau một phút.")
-        ai.quota.take(user.id)
+        if A.required() and not ai.quota.take(user.id):         # đếm nguyên tử: hai tab cùng hỏi không vượt hạn mức
+            ai.slots.release()
+            raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         return StreamingResponse(ai.stream(user, body.question), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
     # ------------------------------------------------------------ vòng đời mô hình
@@ -197,6 +242,106 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.post("/api/mlops/versions/{version}/rollback", status_code=202)
     def mlops_rollback(user: Approver, version: str):
         return ml.rollback(user, version)
+
+    # ------------------------------------------------------------ Dữ liệu: danh mục + SQL theo vai trò của chế độ đăng nhập
+    def _data(user: A.User):
+        p = PF.data_persona(user.mode)
+        return p, sessions.get(p)
+
+    @app.get("/api/data/catalog")
+    def data_catalog(user: User):
+        p, s = _data(user)
+        return {"role": p.label, "databases": svc.cache.get(("catalog", p.key), 600, lambda: PF.catalog(s))}
+
+    @app.post("/api/data/query")
+    def data_query(user: User, body: SqlIn):
+        try:                                    # kiểm câu lệnh trước khi chạm AWS
+            safe = D.readonly_sql(body.sql)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        p, s = _data(user)
+        A.audit(user, "sql", sql=safe[:500], role=p.key, app="web")
+        return PF.query(s, p.workgroup, safe)
+
+    # ------------------------------------------------------------ Giám sát nền tảng (nhóm data-platform)
+    def _ops():
+        p = D.ops_persona()
+        return p, sessions.get(p)
+
+    def _standing(days: int):
+        p, s = _ops()
+        return svc.cache.get(("standings", days), 120, lambda: PF.job_standings(s, days))
+
+    def _machines():
+        p, s = _ops()
+        return svc.cache.get(("machines",), 60, lambda: [{**m, "since": str(m["since"])} for m in O.machines(s, D.PREFIX)])
+
+    @app.get("/api/monitor/jobs")
+    def monitor_jobs(user: Platform, days: Days = 30):
+        return _standing(days)
+
+    @app.get("/api/monitor/streaming")
+    def monitor_streaming(user: Platform):
+        import datetime as _dt
+        p, s = _ops()
+        now = _dt.datetime.now(_dt.timezone.utc)
+        batches = svc.cache.get(("stream-batches",), 60, lambda: PF.stream_batches(s, now))
+        try:
+            ms = _machines()
+        except Exception as e:  # noqa: BLE001
+            print(f"[monitor] machines: {type(e).__name__}", flush=True)
+            ms = None
+        return PF.streaming_view(_standing(7), ms, now, batches)
+
+    @app.get("/api/monitor/infra")
+    def monitor_infra(user: Platform):
+        p, s = _ops()
+        out = {"machines": None, "alarms": None, "reco_api": None}
+        for k, fn in (("machines", _machines),
+                      ("alarms", lambda: svc.cache.get(("alarms",), 60, lambda: [{**a, "since": str(a["since"])} for a in O.alarms(s, D.PREFIX)])),
+                      ("reco_api", lambda: (lambda h: None if h is None else bool(h.get("ok", True)))(svc.health()))):
+            try:
+                out[k] = fn()
+            except Exception as e:  # noqa: BLE001  (một nguồn hỏng không làm mất phần còn lại)
+                print(f"[monitor] {k}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+        return out
+
+    @app.get("/api/monitor/cost")
+    def monitor_cost(user: Platform, days: Days = 30):
+        p, s = _ops()
+        q = lambda sql: svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
+        return PF.cost_view(q(O.SQL_COST_MONTH), q(O.sql_cost(days)))
+
+    @app.get("/api/monitor/tables")
+    def monitor_tables(user: Platform):
+        p, s = _ops()
+        q = lambda sql: svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
+        return PF.tables_view(q(O.SQL_TABLES), q(O.sql_spark(14)))
+
+    @app.get("/api/monitor/audit")
+    def monitor_audit(user: Platform, days: Annotated[int, Query(ge=1, le=30)] = 7):
+        """Nhật ký truy cập: ai đăng nhập, chạy SQL, xuất danh sách, duyệt mô hình (dòng [audit], log giữ 90 ngày)."""
+        import time as _t
+        p, s = _ops()
+        since = int((_t.time() - days * 86400) * 1000)
+        return PF.audit_view(svc.cache.get(("audit", days), 60, lambda: PF.audit_events(s, since)))
+
+    # ------------------------------------------------------------ chế độ khách: chỉ dữ liệu của chính mình (mã khách từ tài khoản)
+    @app.get("/api/my/account")
+    def my_account(user: Customer):
+        p = PF.customer_persona(user.client_id)
+        if p is None:
+            raise HTTPException(403, "Tài khoản của bạn chưa được cấp quyền xem dữ liệu. Hãy liên hệ ngân hàng.")
+        s = sessions.get(p)
+        return svc.cache.get(("my", user.client_id), 300, lambda: PF.my_account(s, p.workgroup))
+
+    @app.get("/api/my/offers")
+    def my_offers(user: Customer):
+        return svc.customer_offers(user.client_id)
+
+    @app.post("/api/my/offers/event")
+    def my_offer_event(user: Customer, body: OfferEventIn):
+        return svc.customer_event(user, body.product, body.event, body.event_id)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
     def unknown(rest: str):

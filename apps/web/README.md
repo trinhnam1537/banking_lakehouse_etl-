@@ -1,46 +1,63 @@
-# App nhân viên FinGraph (React + FastAPI)
+# App FinGraph (React + FastAPI): một app cho khách hàng, nhân viên và nhóm nền tảng dữ liệu
 
-Thay phần portal Streamlit mà nhân viên dùng hằng ngày. Chạy **cùng image, cùng máy, cùng link, cùng đăng nhập Cognito** với
-portal. Không có quyền dữ liệu riêng: mọi truy vấn đi bằng role persona `analyst`, Lake Formation che cột và lọc dòng.
+Một link, một đăng nhập Cognito. **Nhóm Cognito quyết định chế độ**, chế độ quyết định role AWS, role quyết định Lake Formation
+cho xem gì. Không có ô chọn vai trò trên giao diện: muốn xem như vai trò khác thì đăng nhập tài khoản khác.
 
 ```
-Trình duyệt ─▶ CloudFront ─▶ máy portal :8501 ─▶ FastAPI ─┬▶ Reco API, Athena      (role analyst)
-                                                         ├▶ agent/ ─▶ Bedrock     (role máy)
-                                                         └▶ Step Functions, S3    (role duyệt mô hình)
-Kỹ thuật ─▶ SSM port forward ─▶ 127.0.0.1:8502 ─▶ Streamlit (SQL, danh mục dữ liệu, vận hành)
+Trình duyệt ─▶ CloudFront ─▶ máy portal :8501 ─▶ FastAPI ─┬▶ Reco API, Athena            role analyst (nghiệp vụ, mọi nhân viên)
+                                                         ├▶ Athena, Glue Catalog        role theo chế độ (trang Dữ liệu)
+                                                         ├▶ DynamoDB, CloudWatch, ops.* role ops (trang Giám sát)
+                                                         ├▶ Athena                      role của khách (chế độ khách, LF lọc dòng)
+                                                         ├▶ agent/ ─▶ Bedrock           role máy
+                                                         └▶ Step Functions, S3          role duyệt mô hình
 ```
+
+## Ba chế độ
+
+| Nhóm Cognito | Chế độ | Thấy gì | Dữ liệu chạy bằng |
+|---|---|---|---|
+| `customer` (+ thuộc tính `custom:client_id`) | Khách hàng | Tài khoản của tôi (số dư, giao dịch, khoản vay), Ưu đãi cho bạn | Role của chính khách đó (filter dòng Lake Formation); mã khách lấy từ tài khoản, không bao giờ từ trình duyệt |
+| `staff` | Nhân viên | Trang chủ, Tư vấn khách, Trợ lý AI, Chiến dịch, Vòng đời mô hình (xem), AML, Gian lận, **Dữ liệu**, Ưu đãi (demo) | `analyst` (che cột PII) |
+| `data-platform` | Nền tảng dữ liệu | Mọi trang của nhân viên + **Giám sát** + duyệt mô hình; trang Dữ liệu thấy toàn bộ catalog | `data-engineer` thu về **chỉ đọc** bằng session policy (`platform.READONLY_POLICY`) |
+
+Thuộc nhiều nhóm thì lấy chế độ cao nhất: `data-platform` > `staff` > `customer`. Tài khoản `customer` chưa gắn `custom:client_id`
+bị từ chối đăng nhập (`no_client`).
 
 ## Trang
 
-| Trang | Làm được gì | Ai dùng |
-|---|---|---|
-| Trang chủ, Tư vấn khách | Tìm khách, lời chào và lý do, vì sao không chào sản phẩm khác, ghi phản hồi; hồ sơ 360 và đồ thị quan hệ | `staff` |
-| Trợ lý AI | Câu trả lời hiện dần, trích dẫn bấm được về nguồn | `staff` |
-| Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV | `staff` |
-| Trùng tên cấm vận, Gian lận thẻ | Hàng đợi AML; chất lượng luật cảnh báo | `staff` |
-| Vòng đời mô hình | Đọc báo cáo từng lượt huấn luyện; báo cáo đánh giá và độ lệch của bản đang phục vụ | `staff` |
-| | Duyệt bản mới, quay về bản cũ | chỉ `data-platform` |
-| Ưu đãi cho bạn (demo) | Mô phỏng màn hình app ngân hàng của một khách mẫu: lời chào và lý do, nút Đăng ký / Tìm hiểu / Ẩn; mỗi lần bấm là sự kiện kênh `customer_app` | `staff` |
+| Trang | Làm được gì |
+|---|---|
+| Tư vấn khách | Tìm khách, lời chào và lý do, vì sao không chào sản phẩm khác, ghi phản hồi; hồ sơ 360 và đồ thị quan hệ |
+| Trợ lý AI | Câu trả lời hiện dần, trích dẫn bấm được về nguồn |
+| Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV |
+| Trùng tên cấm vận, Gian lận thẻ | Hàng đợi AML; chất lượng luật cảnh báo |
+| Vòng đời mô hình | Báo cáo từng lượt huấn luyện, đánh giá và độ lệch; duyệt / quay về bản cũ (chỉ `data-platform`) |
+| **Dữ liệu** | Cây database → bảng → cột mà role thấy được, cạnh khung SQL (`SELECT`/`WITH`, 1.000 dòng, tải CSV). Bấm "Truy vấn" ở một bảng là có câu mẫu |
+| **Giám sát** | Tổng quan (tỉ lệ job ổn, job cần chú ý, streaming, chi phí, máy, Reco API); **bảng xếp hạng job** kiểu bóng đá (thắng = thành công, hoà = không có dữ liệu mới, thua = lỗi, 5 lần gần nhất, chuỗi, lỗi gần nhất); streaming (lô 5 phút của kafka-sink, bản ghi mỗi giờ); chi phí; sức khoẻ bảng Iceberg và cỡ máy Spark |
+| Ưu đãi cho bạn | Chế độ khách: ưu đãi của chính mình. Nhân viên: bản mô phỏng với khách mẫu |
+
+Giám sát đọc nhật ký chạy trong DynamoDB (`*-job-log`, bản ghi `RUN#`) nên thấy ngay lần chạy vừa xong; chi phí và sức khoẻ bảng
+đọc bảng `ops.*` (job ops-spark cập nhật mỗi ngày). Redpanda Console và Grafana không còn là công cụ hằng ngày: chỉ quản trị máy
+Kafka mở qua SSM khi cần xem topic hoặc lag.
 
 ## Quy tắc giữ ở máy chủ, không dựa vào giao diện
 
-- **Khách nhóm đối chứng không bao giờ hiện lời chào**, kể cả khi hỏi trợ lý AI (`assistant.StaffTools`) và ở trang demo.
+- **Chế độ kiểm ở từng API** (`login.staff_user`, `platform_user`, `customer_user`): khách gọi API nhân viên, nhân viên gọi API giám sát đều nhận 403.
+- **Khách nhóm đối chứng không bao giờ hiện lời chào**, kể cả khi hỏi trợ lý AI (`assistant.StaffTools`), ở trang demo và chế độ khách.
 - **Trang demo chỉ mở khách mẫu.** `FINGRAPH_DEMO_CLIENTS` (ví dụ `2,19,25`); không đặt thì lấy 6 khách đầu không thuộc nhóm đối chứng.
-  Khách thấy lời chào và lý do; không thấy xác suất, giá trị kỳ vọng, câu mở lời của RM hay "vì sao không". Ẩn một ưu đãi thì không chào lại
-  trong thời gian chờ (cùng chính sách với trang tư vấn).
-- **Duyệt mô hình cần biết đích danh ai bấm.** Cổng nội bộ không có đăng nhập nên chỉ xem được. Từ chối khi lượt đó không chờ
-  duyệt, khi bản đang phục vụ đã đổi từ lúc mở trang, hoặc khi có vòng khác đang chạy. Chỉ quay về được bản đã từng phục vụ.
+- **SQL chỉ đọc hai lớp**: `readonly_sql` chặn câu ghi / DDL trước khi tới Athena; role bên dưới (analyst, hoặc data engineer bị session policy cắt) cũng không ghi được.
+- **Duyệt mô hình cần biết đích danh ai bấm.** Từ chối khi lượt đó không chờ duyệt, khi bản đang phục vụ đã đổi, hoặc khi có vòng khác đang chạy.
 - **Bản nháp của trợ lý chưa được kiểm chứng.** Chữ hiện dần là nháp; câu cuối mới qua bước kiểm trích dẫn và thay nháp.
-- Yêu cầu ghi phải có header `x-fingraph: 1` (chống giả mạo từ trang khác). Phiên đăng nhập sống 12 giờ.
-- Mỗi hành động đáng kể là một dòng `[audit]` trong log máy chủ: ai, lúc nào, làm gì.
+- Yêu cầu ghi phải có header `x-fingraph: 1`. Phiên đăng nhập sống 12 giờ. Mỗi hành động đáng kể (kể cả mỗi câu SQL) là một dòng `[audit]`.
 
 ## Mã nguồn
 
 | File | Việc |
 |---|---|
-| `main.py` | Địa chỉ API, lỗi, header bảo mật, phục vụ giao diện |
-| `login.py` | Đăng nhập Cognito, phân quyền theo nhóm |
-| `service.py` | Dữ liệu khách, gợi ý, chiến dịch, rủi ro (dùng lại `apps/portal/data.py`, `reco.py`) |
+| `main.py` | Địa chỉ API theo chế độ, lỗi, header bảo mật, phục vụ giao diện |
+| `login.py` | Đăng nhập Cognito, chế độ theo nhóm |
+| `service.py` | Dữ liệu khách, gợi ý, chiến dịch, rủi ro, ưu đãi của khách |
+| `platform.py` | Danh mục + SQL theo vai trò, bảng xếp hạng job, streaming, chi phí, bảng; phiên chỉ đọc; dữ liệu của khách |
 | `assistant.py` | Trả lời hiện dần, ẩn khách đối chứng, gắn nguồn |
 | `mlops.py` | Đọc báo cáo, duyệt, quay về bản cũ |
 | `ui/` | React + TypeScript (Vite) |
@@ -48,25 +65,35 @@ Kỹ thuật ─▶ SSM port forward ─▶ 127.0.0.1:8502 ─▶ Streamlit (SQL
 ## Chạy trên máy cá nhân
 
 ```powershell
-. ..\Hai_nam_graduation_project\docs\iam\assume-all.ps1
+. ..\Hai_nam_graduation_project\scripts\iam\assume-all.ps1
 python -m pip install -r apps\portal\requirements.txt -r apps\web\requirements.txt
 cd apps\web\ui; npm ci; npm run build; cd ..\..\..
 $env:FINGRAPH_RECO_EVENTS = "$env:TEMP\events.jsonl"     # không đặt thì phản hồi thử ghi vào recsys/v2/events
+$env:FINGRAPH_LOCAL_MODE = "platform"                     # hoặc staff | customer (khách 2): thử từng chế độ
 python -m uvicorn apps.web.main:app --port 8600
 ```
 
-Sửa giao diện thì chạy thêm `npm run dev` trong `ui/` (tự chuyển `/api` sang cổng 8600). Muốn thử trang Vòng đời mô hình: đặt
-`FINGRAPH_MLOPS_SFN` và `FINGRAPH_LAKEHOUSE_BUCKET`. **Nút duyệt trên máy cá nhân chạy thật** bằng profile `fg-de-mcp`.
+`FINGRAPH_LOCAL_MODE` chỉ có hiệu lực khi không bật đăng nhập (`FINGRAPH_AUTH_REQUIRED` khác 1); máy chủ luôn bật. Profile mặc định:
+`fg-analyst-mcp`, `fg-de-mcp` (Dữ liệu chế độ platform, Giám sát), `fg-client2-mcp` (chế độ khách). Sửa giao diện thì chạy thêm
+`npm run dev` trong `ui/` (tự chuyển `/api` sang cổng 8600). **Nút duyệt mô hình trên máy cá nhân chạy thật.**
+
+## Máy chủ cần gì (repo hạ tầng)
+
+- Nhóm Cognito `customer` và thuộc tính `custom:client_id` (chỉ admin ghi).
+- Role máy portal được assume: `analyst`, `ops_viewer`, `data_engineer` (app tự cắt về chỉ đọc), các role `customer_<id>`.
+- Biến cho container: `DE_ROLE_ARN`, `CUSTOMER_ROLES="2=arn:...customer-client-2"` (entrypoint tạo profile `fg-customer-2`).
+- `FINGRAPH_APP_TABLE`: bảng DynamoDB trạng thái app (`pk`, TTL `expires_at`). Có thì hạn mức trợ lý AI đếm ở đó (đúng qua deploy, nhiều container); không có thì đếm trong bộ nhớ (máy cá nhân).
+- `FINGRAPH_USER_POOL_ID`: có thì mỗi 5 phút app hỏi lại Cognito nhóm / mã khách / trạng thái khoá của người đang dùng, nên khoá tài khoản hay đổi nhóm có hiệu lực ngay, không chờ phiên 12 giờ hết.
+- `ops_viewer` được đọc DynamoDB `*-job-config`, `*-job-log` (bảng xếp hạng job, streaming).
 
 ## Test
 
-- `pytest tests/web`: API, phân quyền, ẩn khách đối chứng, luật duyệt mô hình; không cần AWS.
+- `pytest tests/web`: API, ba chế độ và quyền từng API, mã khách lấy từ tài khoản, bảng xếp hạng, ẩn khách đối chứng, luật duyệt mô hình; không cần AWS.
 - `npm test` trong `ui/`; `npm run build` gồm cả kiểm kiểu.
-- CI chạy `pip-audit` (thư viện app) và `npm audit --omit=dev --audit-level=high`; có lỗ hổng thì không merge được.
-- Kiểm thủ công sau khi deploy: [docs/KIEM-THU-APP.md](../../docs/KIEM-THU-APP.md).
-- `bash apps/portal/docker/smoke.sh <image>`: dựng image thật, chạy cả hai cách chọn giao diện (CI chạy ở mỗi PR).
+- CI chạy `pip-audit` và `npm audit --omit=dev --audit-level=high`; có lỗ hổng thì không merge được.
+- `bash apps/portal/docker/smoke.sh <image>`: dựng image thật, kiểm app lên, không còn Streamlit (CI chạy ở mỗi PR).
 
-## Deploy và chuyển link
+## Deploy
 
-Merge vào `main` là deploy, giống portal. Merge **không** đổi giao diện của link. Đổi bằng con trỏ, có hiệu lực trong khoảng
-2 phút, không cần apply (repo hạ tầng): `.\scripts\portal.ps1 ui web`, quay lại bằng `.\scripts\portal.ps1 ui streamlit`.
+Merge vào `main` là deploy: CI build image theo git SHA, đổi con trỏ `/fingraph/dev/etl/release`; máy portal kéo image mới trong
+khoảng 2 phút. Lùi lại: đặt con trỏ về SHA cũ.
