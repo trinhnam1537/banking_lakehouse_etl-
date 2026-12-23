@@ -23,6 +23,7 @@ const Monitor = page(() => import("./pages/monitor"), "Monitor");
 const Offers = page(() => import("./pages/offers"), "Offers");
 const Fraud = page(() => import("./pages/risk"), "Fraud");
 const Sanctions = page(() => import("./pages/risk"), "Sanctions");
+const Santander = page(() => import("./pages/santander"), "Santander");
 
 const MeCtx = createContext<Me>(null!);
 export const useMe = () => useContext(MeCtx);
@@ -30,7 +31,7 @@ export const useMe = () => useContext(MeCtx);
 type Group = { group: string; items: (readonly [string, string])[] };
 const STAFF: Group[] = [
   { group: "Khách hàng", items: [["/", "Trang chủ"], ["/khach", "Tư vấn khách"], ["/tro-ly", "Trợ lý AI"]] },
-  { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"]] },
+  { group: "Marketing", items: [["/chien-dich", "Chiến dịch"], ["/mo-hinh", "Vòng đời mô hình"], ["/santander", "Gợi ý trên Santander"]] },
   { group: "Rủi ro", items: [["/tuan-thu", "Tổng quan tuân thủ"], ["/canh-bao", "Cảnh báo rửa tiền"], ["/aml", "Trùng tên cấm vận"], ["/gian-lan", "Gian lận thẻ"]] },
   { group: "Phân tích", items: [["/du-lieu", "Dữ liệu (danh mục, SQL)"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
@@ -96,7 +97,7 @@ export function App() {
         </nav>
         <div className="main">
           <div className="topbar"><button type="button" className="burger" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
-            {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
+            {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat|santander)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
           <main id="noi-dung">
             <PendingBar />
             <Suspense fallback={<Wait lines={4} />}>
@@ -116,6 +117,7 @@ export function App() {
               <Route path="/mo-hinh" element={<Models />} />
               <Route path="/mo-hinh/:runId" element={<Models />} />
               <Route path="/chien-dich" element={<Campaign />} />
+              <Route path="/santander" element={<Santander />} />
               <Route path="/tuan-thu" element={<Compliance />} />
               <Route path="/canh-bao" element={<Alerts />} />
               <Route path="/canh-bao/:id" element={<AlertCase />} />

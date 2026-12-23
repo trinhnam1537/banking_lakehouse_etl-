@@ -204,6 +204,12 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def compliance(user: User):
         return svc.risk.compliance()
 
+    @app.get("/api/santander")
+    def santander(user: User):
+        from apps.web import santander as ST
+
+        return svc.cache.get(("santander",), 1800, lambda: ST.page(svc.q))
+
     # ------------------------------------------------------------ trợ lý
     @app.post("/api/assistant")
     async def assistant(user: User, body: QuestionIn):

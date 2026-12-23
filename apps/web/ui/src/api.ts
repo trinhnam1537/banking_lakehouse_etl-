@@ -56,6 +56,20 @@ export type Compliance = {
   card: { n: number; n_fraud: number; tp: number; fp: number; fn: number; precision: number | null; recall: number | null; eval_from: string; eval_to: string } | null;
   review_bands: { band: string; pairs: number }[];
 };
+export type SantanderEval = {
+  model_version: string; test_months: string[]; n_test: number; buyers: number; mean_eligible: number | null; mean_positive: number | null;
+  random_hit1: number | null; baseline: string; vs_baseline: Record<string, { diff: number | null; lo: number | null; hi: number | null }>;
+  ranking: { key: string; model: string; note: string; champion: boolean; hit1: number | null; map3: number | null; recall3: number | null; map7: number | null; map7_all: number | null }[];
+  products: { code: string; label: string; positives: number; rate: number | null; auc: number | null; lift1: number | null; recall5: number | null; ece_before: number | null; ece_after: number | null; reliable: boolean }[];
+  campaign: { code: string; label: string; contacts: number; conversions: number; random: number | null; lift: number | null }[];
+  segments: { dimension: string; segment: string; rows: number; hit1: number | null; map3: number | null }[];
+  importance: { feature: string; share: number }[];
+};
+export type Santander = {
+  ready: boolean; eval: SantanderEval | null; data_error: string | null;
+  months: { month: string; clients: number | null; buyers: number | null; added: number | null }[];
+  added: { code: string; label: string; added: number | null }[];
+};
 export type Run = {
   run_id: string; status: string; status_label: string; updated: string | null; champion?: string; candidate?: string; version?: string;
   by?: string; scored?: { version: string; month: string; clients: number };
