@@ -184,3 +184,31 @@ export type Audit = {
   total: number; people: number; sensitive: number; by_action: { action: string; n: number }[];
   by_user: { user: string; events: number; sensitive: number; last: string; actions: Record<string, number> }[]; rows: AuditRow[];
 };
+
+// ---------------------------------------------------------------- Workspace (data-platform): job, entry, streaming, truy cập AWS
+export type WsRun = {
+  run_id: string; status: string | null; started_at: string | null; ended_at: string | null; seconds: number | null; records: number | null;
+  error: string; glue_job: string | null; glue_run_id: string | null; execution_arn: string | null; trigger: string | null; by: string | null;
+  workers?: number; worker_type?: string; dpu_seconds?: number | null;
+};
+export type WsJob = {
+  id: string; layer: "src" | "slv" | "xfm"; layer_label: string; name: string; enabled: boolean; kind: string; owner: string; description: string;
+  schedule: string | null; schedule_on: boolean; paused: boolean; paused_by: string | null; paused_at: string | null; target: string | null;
+  last: WsRun | null; running: boolean; recent: (string | null)[];
+};
+export type WsJobs = { jobs: WsJob[]; layers: Record<string, string>; summary: { jobs: number; enabled: number; scheduled: number; paused: number; running: number; failing: number } };
+export type WsJobDetail = Omit<WsJob, "last" | "recent" | "running"> & {
+  glue_job?: string; paused_reason?: string | null; config_sha?: string; config: Record<string, unknown> | null; yaml: string | null; runs: WsRun[];
+};
+export type WsLogs = { glue_run_id: string | null; stream: string; lines: { ts: string; text: string }[]; note: string | null };
+export type WsEntry = {
+  id: string; layer: "src" | "slv"; layer_label: string; name: string; enabled: boolean; kind: string; owner: string; description: string;
+  dataset: string | null; target: string | null; schedule: string | null; paused: boolean; domain: string; upstream: string[]; downstream: string[];
+};
+export type WsEntries = { entries: WsEntry[]; domains: string[]; summary: { src: number; slv: number; disabled: number; orphans: number } };
+export type WsStreaming = { machine: { id: string; state: string; type: string; spot: boolean; since: string } | null; grafana: string; console: string; actions: string[] };
+export type WsCommand = { status: string; done: boolean; output: string; error: string };
+export type WsAccess = {
+  user: string; source_identity: string; role: string | null; profile: string | null; signed_in_at: number | null; stepup_left: number;
+  stepup_minutes: number; can_operate: boolean; policies: Record<"read" | "operator" | "console", { Statement: { Action: string | string[]; Resource?: string | string[] }[] }>;
+};
