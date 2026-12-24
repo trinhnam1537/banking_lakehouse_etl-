@@ -21,6 +21,8 @@ from apps.portal import ops as O
 from apps.web import login as LG
 from apps.web import mlops as M
 from apps.web import platform as PF
+from apps.web import proxy as PX
+from apps.web import workspace as WS
 from apps.web.assistant import Assistant
 from apps.web.service import Service
 
@@ -34,6 +36,10 @@ Platform = Annotated[A.User, Depends(LG.platform_user)]    # giám sát nền t�
 Customer = Annotated[A.User, Depends(LG.customer_user)]    # chế độ khách
 Days = Annotated[int, Query(ge=1, le=90)]
 Approver = Annotated[A.User, Depends(LG.approver)]
+Operator = Annotated[A.User, Depends(LG.operator)]       # thao tác AWS: data-platform + vừa đăng nhập lại (MFA)
+JobId = Annotated[str, Path(pattern=WS.JOB_ID.pattern)]
+RunId = Annotated[str, Path(pattern=WS.RUN_ID.pattern)]
+PROXIED = tuple(f"/{p}" for p in PX.TARGETS)
 N = Annotated[int, Query(ge=10, le=5000)]
 Cost = Annotated[float, Query(ge=0, le=10000)]
 CONTACT_COST = 60.0                     # giả định, khớp recsys.v2.config.COREBANK.contact_cost (có test)
@@ -53,6 +59,14 @@ class SqlIn(BaseModel):
     sql: str = Field(min_length=6, max_length=20000)
 
 
+class RunIn(BaseModel):
+    dry_run: bool = False
+
+
+class PauseIn(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
 class OfferEventIn(BaseModel):
     product: str = Field(max_length=40)
     event: Literal["impression", "click", "accept", "dismiss"]
@@ -69,6 +83,16 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        # Grafana / Redpanda Console (apps/web/proxy.py) có giao diện, CSP và chống CSRF của riêng chúng;
+        # cookie phiên của app là SameSite=lax nên form POST từ trang khác không mang được đăng nhập vào đây.
+        if request.url.path.startswith(PROXIED):
+            resp = await call_next(request)
+            resp.headers["X-Content-Type-Options"] = "nosniff"
+            resp.headers["Referrer-Policy"] = "same-origin"
+            resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+            if A.required():
+                resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            return resp
         # Chống giả mạo yêu cầu từ trang khác: form / fetch khác nguồn không gắn được header này nếu không qua preflight (app không cho)
         if request.method not in ("GET", "HEAD") and request.headers.get("x-fingraph") != "1":
             return JSONResponse({"detail": "Yêu cầu không hợp lệ."}, 403)
@@ -92,7 +116,8 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             print(f"[api] {request.method} {request.url.path}: {type(e).__name__}: {str(e)[:300]}", flush=True)
             return JSONResponse({"detail": text or str(e)}, status)
         return handler
-    for exc, status, text in ((D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (M.NotConfigured, 503, None),
+    for exc, status, text in ((D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (WS.Refused, 409, None),
+                              (M.NotConfigured, 503, None),
                               (ConnectionError, 503, None), (Exception, 500, "Chưa lấy được dữ liệu. Hãy thử lại sau ít phút.")):
         app.add_exception_handler(exc, fail(status, text))
     app.add_exception_handler(KeyError, fail(500, "Chưa lấy được dữ liệu. Hãy thử lại sau ít phút."))
@@ -332,6 +357,114 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         since = int((_t.time() - days * 86400) * 1000)
         return PF.audit_view(svc.cache.get(("audit", days), 60, lambda: PF.audit_events(s, since)))
 
+    # ------------------------------------------------------------ Workspace (kiểu Databricks): job, entry, streaming, truy cập AWS
+    aws = WS.Aws(sessions)
+
+    def _drop(*keys):
+        for k in keys:
+            svc.cache.items.pop(k, None)
+
+    def _kafka():
+        return svc.cache.get(("ws-kafka",), 30, lambda: WS.kafka_instance(aws.read()))
+
+    @app.get("/api/ws/jobs")
+    def ws_jobs(user: Platform):
+        return svc.cache.get(("ws-jobs",), 30, lambda: WS.job_catalog(aws.read()))
+
+    @app.get("/api/ws/jobs/{job_id}")
+    def ws_job(user: Platform, job_id: JobId):
+        return svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(aws.read(), job_id))
+
+    @app.get("/api/ws/jobs/{job_id}/runs/{run_id}/logs")
+    def ws_logs(user: Platform, job_id: JobId, run_id: RunId, stream: Literal["output", "error"] = "output"):
+        s = aws.read()
+        layer, _ = WS.check_job(job_id)
+        if layer == "xfm":
+            gid = run_id
+        else:
+            d = svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(s, job_id))
+            run = next((r for r in d["runs"] if r["run_id"] == run_id), None)
+            if run is None:
+                raise HTTPException(404, "Không có lần chạy này.")
+            gid = run.get("glue_run_id") or WS.find_glue_run(s.client("glue", region_name=D.REGION), run.get("glue_job") or "", run.get("started_at"))
+            if not gid:
+                return {"glue_run_id": None, "stream": stream, "lines": [], "note": "Chưa tìm thấy lần chạy Glue tương ứng (job chưa khởi động?)."}
+        return svc.cache.get(("ws-log", gid, stream), 5, lambda: WS.run_logs(s, gid, stream))
+
+    @app.post("/api/ws/jobs/{job_id}/run", status_code=202)
+    def ws_run(user: Operator, job_id: JobId, body: RunIn):
+        A.audit(user, "ws_job_run", job_id=job_id, dry_run=body.dry_run, app="web")
+        out = WS.run_job(aws.operator(user.name), job_id, user.name, body.dry_run)
+        _drop(("ws-jobs",), ("ws-job", job_id))
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/validate")
+    def ws_validate(user: Operator, job_id: JobId):
+        return WS.validate_job(aws.operator(user.name), job_id)
+
+    @app.post("/api/ws/jobs/{job_id}/runs/{run_id}/stop", status_code=202)
+    def ws_stop(user: Operator, job_id: JobId, run_id: RunId):
+        A.audit(user, "ws_job_stop", job_id=job_id, run_id=run_id, app="web")
+        out = WS.stop_run(aws.operator(user.name), aws.read(), job_id, run_id)
+        _drop(("ws-jobs",), ("ws-job", job_id))
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/pause")
+    def ws_pause(user: Operator, job_id: JobId, body: PauseIn):
+        A.audit(user, "ws_job_pause", job_id=job_id, reason=body.reason, app="web")
+        out = WS.set_paused(aws.operator(user.name), job_id, True, user.name, body.reason)
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/resume")
+    def ws_resume(user: Operator, job_id: JobId):
+        A.audit(user, "ws_job_resume", job_id=job_id, app="web")
+        out = WS.set_paused(aws.operator(user.name), job_id, False, user.name)
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        return out
+
+    @app.get("/api/ws/entries")
+    def ws_entries(user: Platform):
+        return svc.cache.get(("ws-entries",), 60, lambda: WS.entries_view(WS.configs(aws.read())))
+
+    @app.get("/api/ws/streaming")
+    def ws_streaming(user: Platform):
+        k = _kafka()
+        return {"machine": k and {x: k[x] for x in ("id", "state", "type", "spot", "since")},
+                "grafana": "/grafana/", "console": "/kafka-console/", "actions": list(WS.STREAM_ACTIONS)}
+
+    @app.post("/api/ws/streaming/{action}", status_code=202)
+    def ws_stream(user: Operator, action: Literal["status", "start", "stop"]):
+        k = _kafka()
+        if not k or k["state"] != "running":
+            raise WS.Refused("Máy Kafka đang tắt. Bật máy trước (scripts\\console.ps1 hoặc runbook khởi động).")
+        if action != "status":
+            A.audit(user, f"ws_streaming_{action}", instance=k["id"], app="web")
+        return WS.stream_command(aws.operator(user.name), k["id"], action, user.name)
+
+    @app.get("/api/ws/streaming/commands/{command_id}")
+    def ws_command(user: Platform, command_id: Annotated[str, Path(pattern=WS.COMMAND_ID.pattern)]):
+        k = _kafka()
+        if not k:
+            raise HTTPException(404, "Không thấy máy Kafka.")
+        return WS.command_result(aws.read(), k["id"], command_id)
+
+    @app.get("/api/ws/access")
+    def ws_access(user: Platform, request: Request):
+        """Phiên AWS app đang dùng cho người này: role, policy theo việc, còn bao lâu được thao tác."""
+        left = LG.stepup_left(request)
+        return {"user": user.name, "source_identity": WS.session_name(user.name), "role": os.environ.get("DE_ROLE_ARN") or None,
+                "profile": None if os.environ.get("DE_ROLE_ARN") else os.environ.get("FINGRAPH_PROFILE_DE", "fg-de-mcp"),
+                "signed_in_at": LG.signed_in_at(request), "stepup_left": left, "stepup_minutes": LG.STEPUP_S // 60,
+                "can_operate": left > 0 and not (not A.required() and D.locked()),
+                "policies": {"read": WS.read_policy(), "operator": WS.operator_policy(), "console": WS.console_policy()}}
+
+    @app.post("/api/ws/console")
+    def ws_console(user: Operator, request: Request):
+        A.audit(user, "ws_aws_console", app="web")
+        issuer = f"https://{request.url.hostname}" if request.url.hostname else "FinGraph"
+        return {"url": WS.console_url(aws.console_credentials(user.name), issuer), "minutes": 60}
+
     # ------------------------------------------------------------ chế độ khách: chỉ dữ liệu của chính mình (mã khách từ tài khoản)
     @app.get("/api/my/account")
     def my_account(user: Customer):
@@ -348,6 +481,9 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.post("/api/my/offers/event")
     def my_offer_event(user: Customer, body: OfferEventIn):
         return svc.customer_event(user, body.product, body.event, body.event_id)
+
+    # Grafana + Redpanda Console sau đăng nhập (trước route giao diện bắt mọi đường dẫn)
+    PX.mount(app, LG.platform_user, PX.Upstream(lambda: (_kafka() or {}).get("ip")), A.audit)
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
     def unknown(rest: str):

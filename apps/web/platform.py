@@ -71,6 +71,49 @@ class Sessions:
             self._cache[p.key] = (time.time() + ttl, s)
             return s
 
+    def _assume(self, policy: Dict[str, Any], name: str, source: Optional[str]) -> Optional[Dict[str, Any]]:
+        """Assume DE_ROLE_ARN kèm session policy; None khi không có DE_ROLE_ARN (máy cá nhân dùng profile)."""
+        import boto3
+
+        role = os.environ.get("DE_ROLE_ARN")
+        if not role:
+            return None
+        kw: Dict[str, Any] = {"RoleArn": role, "RoleSessionName": name, "DurationSeconds": 3600,
+                              "Policy": json.dumps(policy, separators=(",", ":"))}
+        if source:
+            kw["SourceIdentity"] = source          # CloudTrail ghi đích danh người bấm; phiên con không xoá được
+        return boto3.client("sts", region_name=D.REGION).assume_role(**kw)["Credentials"]
+
+    def scoped(self, key: str, policy: Dict[str, Any], name: str, source: Optional[str] = None, ttl: int = 50 * 60):
+        """Phiên role data-engineer cắt theo việc (apps/web/workspace.py). Máy cá nhân: profile data engineer."""
+        import boto3
+
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and hit[0] > time.time():
+                return hit[1]
+            c = self._assume(policy, name, source)
+            if c is None:
+                s, ttl = boto3.Session(profile_name=os.environ.get("FINGRAPH_PROFILE_DE", "fg-de-mcp"), region_name=D.REGION), 11 * 3600
+            else:
+                s = boto3.Session(aws_access_key_id=c["AccessKeyId"], aws_secret_access_key=c["SecretAccessKey"],
+                                  aws_session_token=c["SessionToken"], region_name=D.REGION)
+                ttl = min(ttl, 50 * 60)
+            self._cache[key] = (time.time() + ttl, s)
+            return s
+
+    def credentials(self, policy: Dict[str, Any], name: str, source: Optional[str] = None) -> Dict[str, str]:
+        """Credential tạm, không cache, cho link AWS Console."""
+        import boto3
+
+        c = self._assume(policy, name, source)
+        if c is None:
+            f = boto3.Session(profile_name=os.environ.get("FINGRAPH_PROFILE_DE", "fg-de-mcp")).get_credentials().get_frozen_credentials()
+            if not f.token:
+                raise ConnectionError("Profile máy cá nhân không có credential tạm: không tạo được link Console.")
+            return {"AccessKeyId": f.access_key, "SecretAccessKey": f.secret_key, "SessionToken": f.token}
+        return {k: c[k] for k in ("AccessKeyId", "SecretAccessKey", "SessionToken")}
+
 
 # ------------------------------------------------------------------ danh mục dữ liệu
 
@@ -313,7 +356,8 @@ def my_account(session, workgroup: str) -> Dict[str, Any]:
 
 # ------------------------------------------------------------ nhật ký truy cập: dòng [audit] trong CloudWatch của portal
 AUDIT_LOG_GROUP = os.environ.get("FINGRAPH_AUDIT_LOG_GROUP") or "/" + D.PREFIX.replace("-", "/") + "/portal"
-SENSITIVE = {"sql", "campaign_export", "mlops_approve", "mlops_rollback"}     # việc chạm dữ liệu nhiều dòng hoặc đổi hệ thống
+SENSITIVE = {"sql", "campaign_export", "mlops_approve", "mlops_rollback", "ws_job_run", "ws_job_stop", "ws_job_pause", "ws_job_resume",
+             "ws_streaming_start", "ws_streaming_stop", "ws_aws_console"}     # việc chạm dữ liệu nhiều dòng hoặc đổi hệ thống
 _NOT_DETAIL = {"ts", "user", "sub", "action", "app"}
 
 

@@ -229,6 +229,10 @@ class Trigger:
         if not item.get("enabled", True):
             return {"ok": True, "job_id": job_id, "status": "SKIPPED",
                     "reason": "enabled=false (khong co Glue job cho entry tat)"}
+        # Tam dung chay TU DONG tu app: tick lich con sot (Scheduler chua kip go) va luong sau (upstream) bo qua; chay tay / tu app van duoc
+        if item.get("paused") and str(req.trigger.get("type", "manual")) in ("schedule", "upstream"):
+            return {"ok": True, "job_id": job_id, "status": "SKIPPED",
+                    "reason": f"lich dang tam dung boi {item.get('paused_by') or '?'} tu {item.get('paused_at') or '?'}"}
 
         run_id = req.run_id or self.make_run_id(job_id, req.trigger)
         prep = jt.prepare(name, item, req, run_id)
