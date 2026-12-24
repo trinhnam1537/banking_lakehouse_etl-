@@ -460,7 +460,8 @@ def kafka_instance(session, prefix: str = D.PREFIX) -> Optional[Dict[str, Any]]:
     r = ec2.describe_instances(Filters=[{"Name": "tag:Name", "Values": [f"{prefix}-kafka"]},
                                         {"Name": "instance-state-name", "Values": ["pending", "running", "stopping", "stopped"]}])
     ins = [i for res in r.get("Reservations", []) for i in res.get("Instances", [])]
-    ins.sort(key=lambda i: (i["State"]["Name"] != "running", str(i.get("LaunchTime"))), reverse=False)
+    ins.sort(key=lambda i: str(i.get("LaunchTime")), reverse=True)          # mới nhất trước,
+    ins.sort(key=lambda i: i["State"]["Name"] != "running")                 # rồi máy đang chạy lên đầu (sort ổn định)
     if not ins:
         return None
     i = ins[0]

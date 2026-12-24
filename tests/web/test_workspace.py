@@ -206,7 +206,7 @@ def test_proxy_khong_cho_gia_danh_va_khong_lo_cookie_app():
     h = PX.request_headers({"X-WEBAUTH-USER": "admin", "Cookie": "__Host-fingraph=abc; grafana_session=g1", "Accept": "*/*",
                             "Host": "app.example", "Authorization": "Basic x"}, "a@x.vn", "grafana", "app.example")
     assert h["X-WEBAUTH-USER"] == "a@x.vn" and h["Cookie"] == "grafana_session=g1" and "Authorization" not in h
-    assert "Host" not in h and h["X-Forwarded-Prefix"] == "/grafana"
+    assert h["Host"] == "app.example" and h["X-Forwarded-Prefix"] == "/grafana"
     c = PX.request_headers({"Cookie": "__Host-fingraph=abc"}, "a@x.vn", "kafka-console", "app.example")
     assert "Cookie" not in c and "X-WEBAUTH-USER" not in c
 

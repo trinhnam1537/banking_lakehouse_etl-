@@ -73,3 +73,29 @@ def test_proxy_bao_ro_khi_may_kafka_tat(env):
     c = client(env, claims={**PLATFORM, "auth_time": time.time()})
     r = c.get("/grafana/api/health")
     assert r.status_code == 503 and "Kafka" in r.json()["detail"]
+
+
+def test_proxy_chuyen_tiep_grafana_dung_nguoi_va_giu_cookie_grafana(env):
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from apps.portal import auth as A
+    from apps.web import proxy as PX
+
+    seen = []
+
+    def upstream(req: httpx.Request):
+        seen.append(req)
+        return httpx.Response(200, headers={"content-type": "application/json", "set-cookie": "grafana_session=g2; Path=/grafana"}, json={"ok": 1})
+
+    app = FastAPI()
+    user = A.User("p1", "de@x.vn", frozenset({"data-platform"}))
+    PX.mount(app, lambda: user, PX.Upstream(lambda: "10.0.1.5"), lambda *a, **k: None, transport=httpx.MockTransport(upstream))
+    c = TestClient(app, base_url="https://app.example")
+    r = c.post("/grafana/api/ds/query?from=now-1h", json={"q": 1}, headers={"X-WEBAUTH-USER": "admin", "Origin": "https://app.example"},
+               cookies={"__Host-fingraph": "secret", "grafana_session": "g1"})
+    assert r.status_code == 200 and r.json() == {"ok": 1} and "grafana_session=g2" in r.headers["set-cookie"]
+    q = seen[0]
+    assert str(q.url) == "http://10.0.1.5:3000/grafana/api/ds/query?from=now-1h" and q.method == "POST"
+    assert q.headers["x-webauth-user"] == "de@x.vn" and q.headers["host"] == "app.example"
+    assert "secret" not in q.headers.get("cookie", "") and "grafana_session=g1" in q.headers["cookie"]

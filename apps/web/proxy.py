@@ -15,7 +15,8 @@ from typing import Callable, Dict, Optional, Tuple
 TARGETS = {"grafana": 3000, "kafka-console": 8080}
 ENV = {"grafana": "FINGRAPH_GRAFANA_UPSTREAM", "kafka-console": "FINGRAPH_CONSOLE_UPSTREAM"}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade",
-       "host", "content-length"}
+       "content-length"}
+# Host giữ nguyên tên miền người dùng thấy: Grafana so Origin với Host để chống CSRF, khác nhau là chặn mọi POST
 APP_COOKIES = ("__Host-fingraph", "fingraph-local")
 # Header người dùng tự gửi không được đi tới Grafana (giả danh): xoá rồi app gắn lại
 STRIP_IN = {"x-webauth-user", "x-webauth-role", "x-webauth-email", "x-forwarded-prefix", "x-forwarded-for", "x-forwarded-host",
@@ -49,6 +50,10 @@ def response_headers(headers) -> Dict[str, str]:
     return {k: v for k, v in headers.multi_items() if k.lower() not in HOP and k.lower() != "set-cookie"}
 
 
+async def _once(b: bytes):
+    yield b
+
+
 class Upstream:
     """Địa chỉ dịch vụ trên máy Kafka. FINGRAPH_*_UPSTREAM đè (máy cá nhân: http://localhost:3000 qua SSM port forward)."""
 
@@ -70,13 +75,13 @@ class Upstream:
         return f"http://{ip}:{TARGETS[prefix]}" if ip else None
 
 
-def mount(app, platform_dep, upstream: Upstream, audit: Callable[..., None]) -> None:
+def mount(app, platform_dep, upstream: Upstream, audit: Callable[..., None], transport=None) -> None:
     import httpx
     from fastapi import Depends, Request
     from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
     from starlette.background import BackgroundTask
 
-    client = httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5), follow_redirects=False)
+    client = httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5), follow_redirects=False, transport=transport)
     seen: Dict[Tuple[str, str], float] = {}
 
     for prefix in TARGETS:
@@ -99,7 +104,8 @@ def mount(app, platform_dep, upstream: Upstream, audit: Callable[..., None]) -> 
                 except httpx.HTTPError as e:
                     print(f"[proxy] {prefix}: {type(e).__name__}", flush=True)
                     return JSONResponse({"detail": f"Chưa nối được tới {prefix} trên máy Kafka. Hãy thử lại sau ít phút."}, 502)
-                resp = StreamingResponse(r.aiter_raw(), status_code=r.status_code, headers=response_headers(r.headers),
+                body = r.aiter_raw() if not r.is_stream_consumed else _once(r.content)     # transport đã đọc sẵn (test)
+                resp = StreamingResponse(body, status_code=r.status_code, headers=response_headers(r.headers),
                                          background=BackgroundTask(r.aclose))
                 for c in r.headers.get_list("set-cookie"):
                     resp.raw_headers.append((b"set-cookie", c.encode("latin-1")))
