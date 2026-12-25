@@ -52,7 +52,8 @@ def read_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
             "glue:GetJob", "glue:GetJobs", "glue:GetJobRun", "glue:GetJobRuns", "states:DescribeExecution",
             "ec2:DescribeInstances", "ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]},
         {"Effect": "Allow", "Action": ["dynamodb:Query", "dynamodb:Scan", "dynamodb:GetItem"],
-         "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-*"},
+         # + trạng thái cảnh báo của watchdog (sự cố đang mở ở trang Giám sát)
+         "Resource": [f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-*", f"arn:aws:dynamodb:*:*:table/{prefix}-ops-alert-state"]},
         {"Effect": "Allow", "Action": ["logs:GetLogEvents", "logs:FilterLogEvents", "logs:DescribeLogStreams"],
          "Resource": ["arn:aws:logs:*:*:log-group:/aws-glue/*", f"arn:aws:logs:*:*:log-group:/aws/lambda/{prefix}-*"]},
     ]}
