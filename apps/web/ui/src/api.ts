@@ -91,31 +91,75 @@ export type Catalog = { role: string; databases: { database: string; description
 export type QueryResult = { sql: string; columns: string[]; rows: Record<string, string | null>[]; seconds: number; truncated: boolean };
 
 // ---------------------------------------------------------------- Giám sát nền tảng
-export type Result = "SUCCESS" | "NO_DATA" | "FAILED";
-export type Standing = {
-  rank: number; layer: "src" | "slv"; layer_label: string; job: string; source_type: string; schedule: string | null; played: number;
-  win: number; draw: number; loss: number; points: number; rate: number | null; form: Result[]; running: boolean;
-  streak: { status: Result; n: number } | null; last_at: string | null; hours_since: number | null; p50_s: number | null;
-  p95_s: number | null; records: number; last_error: string;
+// Link của một job / lần chạy: Workspace trong app, YAML trên GitHub, các trang AWS Console (mở qua /api/ws/console)
+export type MonLinks = {
+  workspace: string; yaml?: string; yaml_edit?: string; ddb_config?: string; ddb_log?: string;
+  glue_job?: string; glue_run?: string; logs?: string; sfn?: string;
 };
-export type Standings = {
-  days: number; rows: Standing[]; attention: Standing[]; idle_jobs: number; daily: { day: string; win: number; draw: number; loss: number }[];
-  summary: { jobs: number; played: number; rate: number | null; loss: number; attention: number };
+export type MonRun = {
+  run_id: string; status: string; started_at: string | null; ended_at: string | null; seconds: number | null; records: number | null;
+  error: string; glue_job: string | null; glue_run_id: string | null; execution_arn: string | null; trigger: string | null; by: string | null;
+  job_id: string; layer: string; layer_label: string; name: string; links: MonLinks;
 };
+export type Flag = { kind: string; text: string; hint?: string };
+export type JobHealth = {
+  id: string; layer: string; layer_label: string; name: string; kind: string; schedule: string | null; schedule_on: boolean;
+  paused: boolean; paused_by: string | null; target: string | null; max_age_hours: number | null; always: boolean;
+  runs: number; ok: number; failed: number; rate: number | null; last: MonRun | null; last_status: string | null; streak: number;
+  fail_since: string | null; last_error: string; last_ok_at: string | null; hours_since_ok: number | null;
+  running: boolean; stuck: boolean; stuck_minutes: number; p50_s: number | null; p95_s: number | null; records_median: number | null;
+  flags: Flag[]; timeline: string[]; durations: (number | null)[]; links: MonLinks;
+};
+export type Incident = {
+  kind: "failed" | "stuck" | "stale" | "backlog" | "nodata"; level: "bad" | "warn"; label: string; job_id: string; name: string;
+  layer: string; since: string | null; hours: number | null; streak: number | null; detail: string; links: MonLinks;
+  can_run?: boolean; can_stop?: boolean; run_id?: string;
+};
+export type RateWin = { runs: number; failed: number; rate: number | null };
+export type Kpi = { day: RateWin; prev_day: RateWin; week: RateWin; prev_week: RateWin; running: number; failing: number; jobs: number; idle: number };
+export type LayerState = { layer: string; label: string; jobs: number; ok: number; failing: number; running: number; idle: number; last_ok_at: string | null };
+export type FreshSummary = { tracked: number; late: number; ok_share: number | null; off: number; none: number };
 export type Machine = { name: string; state: string; type: string; id: string; since: string; spot: boolean };
+export type Alarm = { name: string; state: string; since: string };
+export type MonOverview = {
+  kpi: Kpi; incidents: Incident[]; alerts_ok: boolean; layers: LayerState[]; daily: { day: string; ok: number; failed: number; rate: number | null }[];
+  freshness: FreshSummary; cost: { month: string | null; spent: number; forecast: number | null; budget: number } | null;
+  machines: Machine[] | null; alarms: Alarm[] | null; reco_api: boolean | null; now: string;
+};
+export type ErrGroup = {
+  signature: string; sample: string; count: number; jobs: string[]; first: string | null; last: string | null;
+  last_run: { job_id: string; run_id: string; links: MonLinks };
+};
+export type MonRuns = { days: number; health: JobHealth[]; runs: MonRun[]; total_runs: number; errors: ErrGroup[]; summary: Kpi };
+export type FreshRow = {
+  id: string; name: string; layer: string; layer_label: string; dataset: string | null; target: string | null; last_ok_at: string | null;
+  hours_since_ok: number | null; max_age_hours: number | null; left_hours: number | null; state: "late" | "ok" | "off" | "none";
+  schedule: string | null; schedule_on: boolean; paused: boolean; downstream: string[]; links: MonLinks;
+};
+export type TableHealth = {
+  db: string; table: string; rows: number | null; rows_delta: number | null; files: number; size_mb: number; snapshots: number | null;
+  last_write: string | null; flags: Flag[]; maintenance: string | null;
+};
+export type MonFresh = { rows: FreshRow[]; summary: FreshSummary; backlog: Incident[]; alerts_ok: boolean; tables: TableHealth[] | null };
 export type Streaming = {
   state: "flowing" | "idle" | "off"; machine: { state: string; type: string; spot: boolean } | null; minutes_since_batch: number | null;
-  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: Standing[]; records_24h: number;
+  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; records_24h: number; incidents: Incident[];
 };
-export type Infra = { machines: Machine[] | null; alarms: { name: string; state: string; since: string }[] | null; reco_api: boolean | null };
-export type Cost = {
+export type Tip = { level: "bad" | "warn" | "info"; text: string; hint: string };
+export type MonCost = {
   month: string | null; spent: number; forecast: number | null; budget: number; months: { month: string; usd: number | null }[];
-  components: { component: string; usd: number }[]; daily: { day: string; component: string; usd: number | null }[];
+  components: { component: string; usd: number }[]; components_top: string[]; daily_stacked: Record<string, number | string>[];
+  spike: { day: string; usd: number; avg7: number; ratio: number } | null;
+  resources: { component: string; service: string; usage_type: string; resource: string; usd: number; running: boolean | null }[];
+  jobs: { layer: string; entry: string; runs: number; usd: number; usd_per_run: number; p50_s: number | null; dpu_hours: number | null }[];
+  failed: { runs: number; usd: number; dpu_hours: number }; tips: Tip[];
 };
-export type Tables = {
-  tables: { db: string; table: string; rows: number | null; rows_delta: number | null; files: number | null; size_mb: number | null; last_write: string | null; flag: string }[];
-  spark: { job: string; entry: string; runs: number | null; workers: number | null; worker_type: string | null; cpu_avg: number | null; heap_max: number | null; seconds: number | null; verdict: string }[];
+export type SparkRow = {
+  job: string; entry: string; runs: number | null; workers: number | null; worker_type: string | null; cpu_avg: number | null;
+  heap_max: number | null; tasks_failed: number | null; seconds: number | null; read_gb: number | null; write_gb: number | null;
+  verdict: string; trend: number | null; slower: boolean; series: { day: string; p50_s: number | null }[]; usd: number | null; dpu_hours: number | null;
 };
+export type MonSpark = { rows: SparkRow[]; summary: { jobs: number; slower: number; under: number; over: number } };
 
 // ---------------------------------------------------------------- Chế độ khách
 export type MyAccount = {

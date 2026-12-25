@@ -1,25 +1,13 @@
 // Workspace của nhóm data-platform (kiểu Databricks): Job & luồng chạy, Entry, Streaming, Truy cập AWS.
 // Xem thì vào là xem được. Việc có ghi trên AWS (chạy, dừng, tạm dừng lịch, bật tắt streaming, mở Console) đòi đăng nhập lại
 // Cognito (mật khẩu + mã TOTP) trong vài phút gần nhất: máy chủ trả 403 "stepup" và trang mời đăng nhập lại, quay về đúng chỗ.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation, useParams } from "react-router-dom";
-import { ApiError, get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, type WsJobDetail, type WsJobs, type WsLogs, type WsRun, type WsStreaming } from "../api";
-import { dec, int, when } from "../format";
-import { Confirm, Load, Notice, Page, Stat, Tag } from "../ui";
-
-type Tone = "good" | "warn" | "bad" | "plain";
-const STATUS: Record<string, [string, Tone]> = {
-  SUCCESS: ["Thành công", "good"], NO_DATA: ["Không có dữ liệu mới", "plain"], FAILED: ["Lỗi", "bad"], RUNNING: ["Đang chạy", "warn"],
-  STARTED: ["Đã kích", "warn"], STOPPED: ["Đã dừng", "plain"], SUCCEEDED: ["Thành công", "good"], START_FAILED: ["Không khởi động được", "bad"],
-};
-const secs = (v: number | null | undefined) => (v == null ? "–" : v < 90 ? `${dec(v, 0)} giây` : `${dec(v / 60, 1)} phút`);
-
-export const Status = ({ s }: { s: string | null | undefined }) => {
-  if (!s) return <Tag>chưa chạy</Tag>;
-  const [label, tone] = STATUS[s] ?? [s, "plain" as Tone];
-  return <Tag tone={tone}>{label}</Tag>;
-};
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
+import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, type WsJobDetail, type WsJobs, type WsLogs, type WsRun, type WsStreaming } from "../api";
+import { int, when } from "../format";
+import { Load, Notice, Page, Stat, Tag } from "../ui";
+import { OpError, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
 const Dots = ({ recent }: { recent: (string | null)[] }) => (
   <span className="form" aria-label={`5 lần gần nhất: ${recent.map((r) => (r && STATUS[r]?.[0]) || r).join(", ") || "chưa có"}`}>
@@ -31,37 +19,6 @@ const Dots = ({ recent }: { recent: (string | null)[] }) => (
 
 export const TABS = [["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] as const;
 const Tabs = () => <nav className="tabs" aria-label="Workspace">{TABS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}</nav>;
-
-/** Mời đăng nhập lại (mật khẩu + TOTP) rồi quay về đúng trang. */
-export function StepUp({ minutes }: { minutes?: number }) {
-  const { pathname } = useLocation();
-  return (
-    <Notice tone="warn" title="Cần xác thực lại trước khi thao tác trên AWS">
-      Việc này thay đổi hệ thống thật nên app chỉ cấp quyền khi bạn vừa đăng nhập bằng mật khẩu và mã xác thực{minutes ? ` (trong ${minutes} phút gần nhất)` : ""}.{" "}
-      <a className="button primary" href={`/auth/login?fresh=1&next=${encodeURIComponent(pathname)}`}>Xác thực lại</a>
-    </Notice>
-  );
-}
-
-const isStepUp = (e: unknown) => e instanceof ApiError && e.status === 403 && e.message === "stepup";
-export const OpError = ({ e }: { e: unknown }) => (isStepUp(e) ? <StepUp /> : e ? <Notice tone="bad" title={(e as Error).message} /> : null);
-
-type Ask = { title: string; action: string; path: string; body?: unknown | (() => unknown); text: ReactNode };
-
-function useOperate(keys: unknown[][]) {
-  const qc = useQueryClient();
-  const [ask, setAsk] = useState<Ask | null>(null);
-  const m = useMutation({
-    mutationFn: (a: Ask) => post<Record<string, unknown>>(a.path, typeof a.body === "function" ? (a.body as () => unknown)() : a.body),
-    onSuccess: () => { setAsk(null); keys.forEach((k) => void qc.invalidateQueries({ queryKey: k })); },
-  });
-  const dialog = (
-    <Confirm open={!!ask} title={ask?.title ?? ""} action={ask?.action ?? ""} busy={m.isPending} onNo={() => { setAsk(null); m.reset(); }} onYes={() => ask && m.mutate(ask)}>
-      {ask?.text}<OpError e={m.error} />
-    </Confirm>
-  );
-  return { ask: (a: Ask) => { m.reset(); setAsk(a); }, dialog, result: m.data, error: ask ? null : m.error };
-}
 
 // ---------------------------------------------------------------- Job & luồng chạy
 export function Jobs() {
@@ -120,8 +77,9 @@ export function JobPage() {
   const { id = "" } = useParams();
   const q = useQuery({ queryKey: ["ws", "job", id], queryFn: () => get<WsJobDetail>(`/api/ws/jobs/${id}`),
     refetchInterval: (qq) => (qq.state.data?.runs.some((r) => r.status === "RUNNING" || r.status === "STARTED") ? 10_000 : 60_000) });
-  const op = useOperate([["ws", "job", id], ["ws", "jobs"]]);
-  const [open, setOpen] = useState<string | null>(null);
+  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["mon"]]);
+  const [sp] = useSearchParams();
+  const [open, setOpen] = useState<string | null>(sp.get("run"));   // ?run=<id>: mở sẵn log lần chạy (link từ trang Giám sát)
   const reason = useRef("");
   const d = q.data;
   const pipe = d && d.layer !== "xfm";
