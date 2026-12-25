@@ -21,7 +21,8 @@ def desired_expression(item: Optional[Dict[str, Any]]) -> Optional[str]:
     if not item:
         return None
     expr = (item.get("schedule_expression") or "").strip()
-    if item.get("enabled", True) and item.get("schedule_enabled") and expr:
+    # paused: nhom data-platform tam dung lich tu app (apps/web/workspace.py set_paused); YAML va CI khong ghi de cot nay
+    if item.get("enabled", True) and item.get("schedule_enabled") and expr and not item.get("paused"):
         return expr
     return None
 

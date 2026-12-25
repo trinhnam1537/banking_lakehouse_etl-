@@ -24,6 +24,11 @@ const Offers = page(() => import("./pages/offers"), "Offers");
 const Fraud = page(() => import("./pages/risk"), "Fraud");
 const Sanctions = page(() => import("./pages/risk"), "Sanctions");
 const Santander = page(() => import("./pages/santander"), "Santander");
+const Jobs = page(() => import("./pages/workspace"), "Jobs");
+const JobPage = page(() => import("./pages/workspace"), "JobPage");
+const Entries = page(() => import("./pages/workspace"), "Entries");
+const Streaming = page(() => import("./pages/workspace"), "Streaming");
+const Access = page(() => import("./pages/workspace"), "Access");
 
 const MeCtx = createContext<Me>(null!);
 export const useMe = () => useContext(MeCtx);
@@ -36,7 +41,8 @@ const STAFF: Group[] = [
   { group: "Phân tích", items: [["/du-lieu", "Dữ liệu (danh mục, SQL)"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ];
-const PLATFORM: Group[] = [{ group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"]] },
+const PLATFORM: Group[] = [{ group: "Workspace", items: [["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] },
+  { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"]] },
   ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => to !== "/du-lieu" && to !== "/mo-hinh") })).filter((g) => g.items.length)];
 const CUSTOMER: Group[] = [{ group: "Ngân hàng của tôi", items: [["/", "Tài khoản của tôi"], ["/uu-dai", "Ưu đãi cho bạn"]] }];
 export const navFor = (m: Mode): Group[] => (m === "platform" ? PLATFORM : m === "customer" ? CUSTOMER : STAFF);
@@ -97,7 +103,7 @@ export function App() {
         </nav>
         <div className="main">
           <div className="topbar"><button type="button" className="burger" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
-            {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat|santander)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
+            {u.mode !== "customer" && pathname !== "/" && !/^\/(uu-dai|du-lieu|giam-sat|santander|jobs|entries|streaming|aws)/.test(pathname) && <CustomerSearch tab={pathname.endsWith("/ho-so") ? "ho-so" : "goi-y"} />}</div>
           <main id="noi-dung">
             <PendingBar />
             <Suspense fallback={<Wait lines={4} />}>
@@ -110,6 +116,11 @@ export function App() {
               <Route path="/du-lieu" element={<DataPage />} />
               {u.mode === "platform" && <Route path="/giam-sat" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/giam-sat/:tab" element={<Monitor />} />}
+              {u.mode === "platform" && <Route path="/jobs" element={<Jobs />} />}
+              {u.mode === "platform" && <Route path="/jobs/:id" element={<JobPage />} />}
+              {u.mode === "platform" && <Route path="/entries" element={<Entries />} />}
+              {u.mode === "platform" && <Route path="/streaming" element={<Streaming />} />}
+              {u.mode === "platform" && <Route path="/aws" element={<Access />} />}
               <Route path="/khach" element={<CustomerPage />} />
               <Route path="/khach/:cid" element={<Navigate to="goi-y" replace />} />
               <Route path="/khach/:cid/:tab" element={<CustomerPage />} />

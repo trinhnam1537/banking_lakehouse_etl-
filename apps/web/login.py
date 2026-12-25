@@ -109,11 +109,52 @@ def approver(user: A.User = Depends(current_user)) -> A.User:
     return user
 
 
+STEPUP_S = int(os.environ.get("FINGRAPH_STEPUP_MINUTES", "15")) * 60
+
+
+def safe_next(v: Optional[str]) -> str:
+    """Chỉ đường dẫn trong app (chặn chuyển hướng ra trang khác: //evil, /\\evil, https://...)."""
+    v = v or "/"
+    return v if v.startswith("/") and not v.startswith(("//", "/\\")) and len(v) <= 300 else "/"
+
+
+def signed_in_at(request: Request) -> Optional[float]:
+    try:
+        return float((request.session.get("claims") or {}).get("auth_time") or 0) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def stepup_left(request: Request, now: Optional[float] = None) -> int:
+    """Số giây còn được thao tác AWS trước khi phải đăng nhập lại. Máy cá nhân (không bật đăng nhập): luôn được."""
+    if not A.required():
+        return STEPUP_S
+    import time
+
+    t = signed_in_at(request)
+    return max(0, int(t + STEPUP_S - (now or time.time()))) if t else 0
+
+
+def operator(request: Request, user: A.User = Depends(current_user)) -> A.User:
+    """Việc có ghi trên AWS (chạy / dừng job, tạm dừng lịch, bật tắt streaming, mở AWS Console):
+    nhóm data-platform, đã đăng nhập Cognito (mật khẩu + TOTP) trong STEPUP_S giây. Quá hạn -> 403 "stepup", giao diện mời đăng nhập lại."""
+    if user.mode != "platform":
+        raise HTTPException(403, "Chỉ nhóm data-platform được thao tác trên hệ thống.")
+    if A.required() is False and D.locked():
+        raise HTTPException(403, "Cổng nội bộ không đăng nhập: chỉ xem. Hãy vào bằng link có đăng nhập.")
+    if stepup_left(request) <= 0:
+        raise HTTPException(403, "stepup")
+    return user
+
+
 @router.get("/auth/login")
-async def login(request: Request):
+async def login(request: Request, fresh: int = 0, next: str = "/"):
+    """fresh=1: bắt nhập lại mật khẩu + mã TOTP dù Cognito còn phiên (prompt=login), để thao tác AWS."""
     if request.app.state.oauth is None:
         return RedirectResponse("/", 303)
-    return await request.app.state.oauth.authorize_redirect(request, request.app.state.redirect_uri)
+    request.session["next"] = safe_next(next)
+    extra = {"prompt": "login"} if fresh else {}
+    return await request.app.state.oauth.authorize_redirect(request, request.app.state.redirect_uri, **extra)
 
 
 @router.get("/oauth2callback")
@@ -127,6 +168,7 @@ async def callback(request: Request):
         request.session.clear()
         return RedirectResponse("/?login=failed", 303)
     info = token.get("userinfo") or {}
+    nxt = safe_next(request.session.get("next"))
     request.session.clear()
     request.session["claims"] = {k: info[k] for k in CLAIMS if k in info}
     user, why = A.evaluate(request.session["claims"])
@@ -134,7 +176,7 @@ async def callback(request: Request):
         A.audit(user, "login", app="web")
     else:
         print(f"[login] tu choi: {why}", flush=True)
-    return RedirectResponse("/", 303)
+    return RedirectResponse(nxt, 303)
 
 
 @router.post("/api/logout")

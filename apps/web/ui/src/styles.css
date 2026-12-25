@@ -252,3 +252,10 @@ dialog .actions { justify-content: end; }
 .flow .node.main { fill: var(--brand); stroke: var(--brand); }
 .flow text { font-size: 11px; fill: var(--ink-2); }
 .flow text.count { fill: var(--ink); font-weight: 600; }
+
+/* Workspace: log Glue, YAML cấu hình, lệnh trên máy Kafka */
+pre.code { margin: 0; padding: 12px 14px; max-height: 48vh; overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px;
+  font: .82rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.log { display: grid; gap: 10px; }
+.button.disabled { pointer-events: none; opacity: .5; }
+td.actions { white-space: nowrap; }

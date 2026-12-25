@@ -129,7 +129,7 @@ function StreamingTab() {
     </section>}
     <h2>Job của luồng streaming</h2>
     {d.jobs.length ? <League rows={d.jobs} compact /> : <Notice title="Chưa có lần chạy nào trong 7 ngày" />}
-    <p className="note">Topic, consumer lag và dashboard gian lận realtime (Redpanda Console, Grafana) chỉ mở qua SSM cho quản trị máy Kafka; số liệu ở trang này đủ để biết luồng có chảy, chảy bao nhiêu và có lỗi không.</p>
+    <p className="note">Topic, consumer lag và dashboard gian lận realtime: mở Redpanda Console và Grafana ngay trong app ở trang <NavLink to="/streaming">Streaming</NavLink> (bật tắt luồng cũng ở đó).</p>
   </>}</Load>;
 }
 

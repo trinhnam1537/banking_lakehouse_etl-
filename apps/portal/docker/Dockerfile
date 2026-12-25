@@ -23,7 +23,7 @@ COPY --chown=portal apps ./apps
 COPY --chown=portal --from=ui /ui/dist ./apps/web/ui/dist
 COPY --chown=portal agent ./agent
 COPY --chown=portal recsys ./recsys
-COPY --chown=portal transforms/__init__.py ./transforms/__init__.py
+COPY --chown=portal transforms/__init__.py transforms/main.py ./transforms/
 COPY --chown=portal transforms/onto ./transforms/onto
 COPY --chown=portal apps/portal/docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /app/recsys/v2/events && chown portal /app/recsys/v2/events
