@@ -43,15 +43,15 @@ input[type="range"] { padding: 0; accent-color: var(--brand); }
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 12px; top: 12px; z-index: 20; background: var(--surface); padding: 8px; }
-nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 20px 14px; background: var(--surface); border-right: 1px solid var(--line); }
+nav.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 20px 14px; background: var(--surface); border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 600; font-size: 1.1rem; }
 .group { display: grid; gap: 2px; }
 .group h2 { padding: 0 10px 4px; font-size: .8rem; font-weight: 500; color: var(--ink-2); }
 .group a { padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
 .group a:hover { background: var(--sunk); }
 .group a.active { background: var(--brand-soft); font-weight: 600; }
-nav footer { margin-top: auto; display: grid; gap: 3px; justify-items: start; padding: 14px 10px 0; border-top: 1px solid var(--line); font-size: .85rem; color: var(--ink-2); }
-nav footer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+nav.side footer { margin-top: auto; display: grid; gap: 3px; justify-items: start; padding: 14px 10px 0; border-top: 1px solid var(--line); font-size: .85rem; color: var(--ink-2); }
+nav.side footer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .main { min-width: 0; }
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; padding: 12px 32px; background: var(--bg); }
 .burger { display: none; padding: 0 12px; }
@@ -112,7 +112,7 @@ td small { display: block; }
 td button { min-height: 32px; padding: 0 12px; white-space: nowrap; }
 
 /* ---- khách ---- */
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
 .tabs a { padding: 9px 14px; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
 .tabs a.active { color: var(--ink); border-color: var(--brand); }
 .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
@@ -191,8 +191,8 @@ dialog .actions { justify-content: end; }
   .burger { display: inline-flex; }
   .topbar { padding: 10px 16px; }
   #noi-dung { padding: 8px 16px 40px; }
-  nav { display: none; position: fixed; inset: 60px 0 0; height: auto; z-index: 8; }
-  nav.open { display: flex; }
+  nav.side { display: none; position: fixed; inset: 60px 0 0; height: auto; z-index: 8; }
+  nav.side.open { display: flex; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .hero { padding: 20px; }
 }
