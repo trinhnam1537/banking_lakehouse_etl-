@@ -92,7 +92,7 @@ export function App() {
     <MeCtx.Provider value={u}>
       <div className="shell">
         <a className="skip" href="#noi-dung">Tới nội dung</a>
-        <nav className={menu ? "open" : ""} aria-label="Chính">
+        <nav className={menu ? "side open" : "side"} aria-label="Chính">
           <div className="brand"><img src={new URL("./icon.svg", import.meta.url).href} alt="" width="28" height="28" />FinGraph</div>
           {navFor(u.mode).map((g) => <div key={g.group} className="group"><h2>{g.group}</h2>{g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</div>)}
           <footer>
