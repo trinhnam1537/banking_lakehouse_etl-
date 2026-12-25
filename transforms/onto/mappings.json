@@ -1426,5 +1426,52 @@
     "source_key": "concat('ownership=', ownership_id)"
    }
   ]
+ },
+ "santander": {
+  "source_system": "santander",
+  "database": "silver_santander",
+  "reviewed_by": "namth (cho duyet)",
+  "entities": [
+   {
+    "id": "customer",
+    "class": "fin:Customer",
+    "also": [
+     "fin:Person"
+    ],
+    "sql": "SELECT client_id, min(report_month) AS first_month,\n       max_by(segment, report_month) AS segment, max_by(province_name, report_month) AS province\nFROM {silver_santander.customer_month}\nGROUP BY client_id\n",
+    "key": [
+     "client_id"
+    ],
+    "label": "concat('Khách Santander ', cast(client_id AS string))",
+    "valid_from": "trunc(first_month, 'MM')",
+    "attributes": {
+     "segment": "segment",
+     "province": "province"
+    }
+   }
+  ],
+  "holdings": [
+   {
+    "id": "product",
+    "product_notation": "prod",
+    "sql": "WITH h AS (\n  SELECT client_id, report_month,\n         stack(24,\n               'ind_ahor_fin_ult1', ind_ahor_fin_ult1, 'ind_aval_fin_ult1', ind_aval_fin_ult1, 'ind_cco_fin_ult1', ind_cco_fin_ult1,\n               'ind_cder_fin_ult1', ind_cder_fin_ult1, 'ind_cno_fin_ult1', ind_cno_fin_ult1, 'ind_ctju_fin_ult1', ind_ctju_fin_ult1,\n               'ind_ctma_fin_ult1', ind_ctma_fin_ult1, 'ind_ctop_fin_ult1', ind_ctop_fin_ult1, 'ind_ctpp_fin_ult1', ind_ctpp_fin_ult1,\n               'ind_deco_fin_ult1', ind_deco_fin_ult1, 'ind_deme_fin_ult1', ind_deme_fin_ult1, 'ind_dela_fin_ult1', ind_dela_fin_ult1,\n               'ind_ecue_fin_ult1', ind_ecue_fin_ult1, 'ind_fond_fin_ult1', ind_fond_fin_ult1, 'ind_hip_fin_ult1', ind_hip_fin_ult1,\n               'ind_plan_fin_ult1', ind_plan_fin_ult1, 'ind_pres_fin_ult1', ind_pres_fin_ult1, 'ind_reca_fin_ult1', ind_reca_fin_ult1,\n               'ind_tjcr_fin_ult1', ind_tjcr_fin_ult1, 'ind_valo_fin_ult1', ind_valo_fin_ult1, 'ind_viv_fin_ult1', ind_viv_fin_ult1,\n               'ind_nomina_ult1', ind_nomina_ult1, 'ind_nom_pens_ult1', ind_nom_pens_ult1, 'ind_recibo_ult1', ind_recibo_ult1) AS (prod, flag)\n  FROM {silver_santander.customer_month}),\nlast AS (SELECT max(report_month) AS m FROM {silver_santander.customer_month})\nSELECT client_id, prod, min(report_month) AS first_month, max(report_month) AS last_month,\n       count(*) AS held_months, max(report_month) = max(last.m) AS still_held\nFROM h CROSS JOIN last\nWHERE flag\nGROUP BY client_id, prod\n",
+    "key": [
+     "client_id",
+     "prod"
+    ],
+    "customer": {
+     "entity": "customer",
+     "key": [
+      "client_id"
+     ]
+    },
+    "valid_from": "first_month",
+    "valid_to": "CASE WHEN still_held THEN NULL ELSE last_month END",
+    "attributes": {
+     "held_months": "held_months"
+    },
+    "expect_rows": "SELECT count(*) FROM (\n  SELECT DISTINCT client_id, prod FROM (\n    SELECT client_id,\n           stack(24,\n                 'ind_ahor_fin_ult1', ind_ahor_fin_ult1, 'ind_aval_fin_ult1', ind_aval_fin_ult1, 'ind_cco_fin_ult1', ind_cco_fin_ult1,\n                 'ind_cder_fin_ult1', ind_cder_fin_ult1, 'ind_cno_fin_ult1', ind_cno_fin_ult1, 'ind_ctju_fin_ult1', ind_ctju_fin_ult1,\n                 'ind_ctma_fin_ult1', ind_ctma_fin_ult1, 'ind_ctop_fin_ult1', ind_ctop_fin_ult1, 'ind_ctpp_fin_ult1', ind_ctpp_fin_ult1,\n                 'ind_deco_fin_ult1', ind_deco_fin_ult1, 'ind_deme_fin_ult1', ind_deme_fin_ult1, 'ind_dela_fin_ult1', ind_dela_fin_ult1,\n                 'ind_ecue_fin_ult1', ind_ecue_fin_ult1, 'ind_fond_fin_ult1', ind_fond_fin_ult1, 'ind_hip_fin_ult1', ind_hip_fin_ult1,\n                 'ind_plan_fin_ult1', ind_plan_fin_ult1, 'ind_pres_fin_ult1', ind_pres_fin_ult1, 'ind_reca_fin_ult1', ind_reca_fin_ult1,\n                 'ind_tjcr_fin_ult1', ind_tjcr_fin_ult1, 'ind_valo_fin_ult1', ind_valo_fin_ult1, 'ind_viv_fin_ult1', ind_viv_fin_ult1,\n                 'ind_nomina_ult1', ind_nomina_ult1, 'ind_nom_pens_ult1', ind_nom_pens_ult1, 'ind_recibo_ult1', ind_recibo_ult1) AS (prod, flag)\n    FROM {silver_santander.customer_month}) t\n  WHERE flag)\n"
+   }
+  ]
  }
 }

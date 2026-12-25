@@ -1,0 +1,69 @@
+# Mapping Santander Product Recommendation (Kaggle 2016) -> FinGraph: khach ca nhan + 24 san pham dang giu.
+# Ma san pham (ind_*_ult1) quy ve lop qua skos:notation "santander:<ma>" trong TBox (vd ind_tjcr_fin_ult1 -> fin:CreditCard).
+# Mot holding = mot cap (khach, ma san pham) tung giu trong 17 thang: valid_from = thang dau thay giu, valid_to = thang cuoi
+# thay giu neu khach da bo (con giu o thang cuoi cua bo du lieu thi de trong). Giu thang dau tien cua bo du lieu (2015-01-28)
+# nghia la "da giu tu truoc", khong phai lan mua dau.
+
+source_system: santander
+database: silver_santander
+reviewed_by: "namth (cho duyet)"
+
+entities:
+  - id: customer
+    class: fin:Customer
+    also: [fin:Person]
+    sql: |
+      SELECT client_id, min(report_month) AS first_month,
+             max_by(segment, report_month) AS segment, max_by(province_name, report_month) AS province
+      FROM {silver_santander.customer_month}
+      GROUP BY client_id
+    key: [client_id]
+    label: "concat('Khách Santander ', cast(client_id AS string))"
+    valid_from: "trunc(first_month, 'MM')"
+    attributes:
+      segment: segment
+      province: province
+
+holdings:
+  - id: product
+    product_notation: prod
+    sql: |
+      WITH h AS (
+        SELECT client_id, report_month,
+               stack(24,
+                     'ind_ahor_fin_ult1', ind_ahor_fin_ult1, 'ind_aval_fin_ult1', ind_aval_fin_ult1, 'ind_cco_fin_ult1', ind_cco_fin_ult1,
+                     'ind_cder_fin_ult1', ind_cder_fin_ult1, 'ind_cno_fin_ult1', ind_cno_fin_ult1, 'ind_ctju_fin_ult1', ind_ctju_fin_ult1,
+                     'ind_ctma_fin_ult1', ind_ctma_fin_ult1, 'ind_ctop_fin_ult1', ind_ctop_fin_ult1, 'ind_ctpp_fin_ult1', ind_ctpp_fin_ult1,
+                     'ind_deco_fin_ult1', ind_deco_fin_ult1, 'ind_deme_fin_ult1', ind_deme_fin_ult1, 'ind_dela_fin_ult1', ind_dela_fin_ult1,
+                     'ind_ecue_fin_ult1', ind_ecue_fin_ult1, 'ind_fond_fin_ult1', ind_fond_fin_ult1, 'ind_hip_fin_ult1', ind_hip_fin_ult1,
+                     'ind_plan_fin_ult1', ind_plan_fin_ult1, 'ind_pres_fin_ult1', ind_pres_fin_ult1, 'ind_reca_fin_ult1', ind_reca_fin_ult1,
+                     'ind_tjcr_fin_ult1', ind_tjcr_fin_ult1, 'ind_valo_fin_ult1', ind_valo_fin_ult1, 'ind_viv_fin_ult1', ind_viv_fin_ult1,
+                     'ind_nomina_ult1', ind_nomina_ult1, 'ind_nom_pens_ult1', ind_nom_pens_ult1, 'ind_recibo_ult1', ind_recibo_ult1) AS (prod, flag)
+        FROM {silver_santander.customer_month}),
+      last AS (SELECT max(report_month) AS m FROM {silver_santander.customer_month})
+      SELECT client_id, prod, min(report_month) AS first_month, max(report_month) AS last_month,
+             count(*) AS held_months, max(report_month) = max(last.m) AS still_held
+      FROM h CROSS JOIN last
+      WHERE flag
+      GROUP BY client_id, prod
+    key: [client_id, prod]
+    customer: {entity: customer, key: [client_id]}
+    valid_from: first_month
+    valid_to: "CASE WHEN still_held THEN NULL ELSE last_month END"
+    attributes:
+      held_months: held_months
+    expect_rows: |
+      SELECT count(*) FROM (
+        SELECT DISTINCT client_id, prod FROM (
+          SELECT client_id,
+                 stack(24,
+                       'ind_ahor_fin_ult1', ind_ahor_fin_ult1, 'ind_aval_fin_ult1', ind_aval_fin_ult1, 'ind_cco_fin_ult1', ind_cco_fin_ult1,
+                       'ind_cder_fin_ult1', ind_cder_fin_ult1, 'ind_cno_fin_ult1', ind_cno_fin_ult1, 'ind_ctju_fin_ult1', ind_ctju_fin_ult1,
+                       'ind_ctma_fin_ult1', ind_ctma_fin_ult1, 'ind_ctop_fin_ult1', ind_ctop_fin_ult1, 'ind_ctpp_fin_ult1', ind_ctpp_fin_ult1,
+                       'ind_deco_fin_ult1', ind_deco_fin_ult1, 'ind_deme_fin_ult1', ind_deme_fin_ult1, 'ind_dela_fin_ult1', ind_dela_fin_ult1,
+                       'ind_ecue_fin_ult1', ind_ecue_fin_ult1, 'ind_fond_fin_ult1', ind_fond_fin_ult1, 'ind_hip_fin_ult1', ind_hip_fin_ult1,
+                       'ind_plan_fin_ult1', ind_plan_fin_ult1, 'ind_pres_fin_ult1', ind_pres_fin_ult1, 'ind_reca_fin_ult1', ind_reca_fin_ult1,
+                       'ind_tjcr_fin_ult1', ind_tjcr_fin_ult1, 'ind_valo_fin_ult1', ind_valo_fin_ult1, 'ind_viv_fin_ult1', ind_viv_fin_ult1,
+                       'ind_nomina_ult1', ind_nomina_ult1, 'ind_nom_pens_ult1', ind_nom_pens_ult1, 'ind_recibo_ult1', ind_recibo_ult1) AS (prod, flag)
+          FROM {silver_santander.customer_month}) t
+        WHERE flag)

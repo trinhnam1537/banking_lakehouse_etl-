@@ -26,7 +26,8 @@ def test_vi_pham_khop_luat_python():
     rows = []
     for c in range(60):
         r = {"client_id": c, "avg_balance_3m": float(rng.choice([0, 49_999, 50_000, 120_000])),
-             "overdraft_3m": float(rng.choice([0, 0, 2])), "age": float(rng.choice([18, 25, 40, 60, 61, None] and [18, 25, 40, 60, 61]))}
+             "overdraft_3m": float(rng.choice([0, 0, 2])), "age": float(rng.choice([18, 25, 40, 60, 61, None] and [18, 25, 40, 60, 61])),
+             "has_card_gold": float(rng.choice([0, 0, 1]))}
         r.update({f"elig_{p}": bool(rng.random() > 0.2) for p in codes})
         rows.append(r)
     viol, n = E.validate(rows)
