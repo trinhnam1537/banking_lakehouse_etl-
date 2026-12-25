@@ -374,7 +374,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         alerts = _alerts()
         backlog = [i for i in MN.incidents(alerts or [], health, h["now"]) if i["kind"] in ("backlog", "nodata")]
         return MN.jsonable({**MN.freshness(health, h["cfgs"]), "backlog": backlog, "alerts_ok": alerts is not None,
-                            "tables": _safe("tables", lambda: MN.table_rows(_sql(O.SQL_TABLES)))})
+                            "tables": _safe("tables", lambda: MN.table_rows(_sql(O.SQL_TABLES), h.get("glue_jobs")))})
 
     @app.get("/api/monitor/streaming")
     def monitor_streaming(user: Platform):

@@ -152,8 +152,11 @@ def history(session, days: int, now: Optional[dt.datetime] = None) -> Dict[str, 
         for it in items:
             if it.get("enabled", True):
                 cfgs[f"{layer}.{it['job_name']}"] = it
+    deployed = glue_jobs(glue)
     for t in WS.TRANSFORMS:
-        cfgs[f"xfm.{t}"] = {"job_name": t, "enabled": True, "schedule_enabled": False}
+        # Transform có trong code nhưng chưa có Glue job (vd. iceberg-maintenance chưa bật ở hạ tầng): không hiện, tránh nút chạy hỏng
+        if deployed is None or WS.transform_job(t) in deployed:
+            cfgs[f"xfm.{t}"] = {"job_name": t, "enabled": True, "schedule_enabled": False}
 
     def one(jid: str) -> List[Dict[str, Any]]:
         layer, name = jid.split(".", 1)
@@ -161,13 +164,25 @@ def history(session, days: int, now: Optional[dt.datetime] = None) -> Dict[str, 
 
     with ThreadPoolExecutor(12) as ex:
         futs = {jid: ex.submit(one, jid) for jid in cfgs if not jid.startswith("xfm.")}
-        gfuts = [ex.submit(WS._glue_runs, glue, j, 200) for j in sorted({WS.transform_job(t) for t in WS.TRANSFORMS})]
+        gfuts = [ex.submit(WS._glue_runs, glue, j, 200) for j in sorted({WS.transform_job(c["job_name"]) for k, c in cfgs.items()
+                                                                          if k.startswith("xfm.")})]
         runs = {jid: f.result() for jid, f in futs.items()}
         xfm = WS._by_transform([j for f in gfuts for j in f.result()])
     for t, rs in xfm.items():
+        if f"xfm.{t}" not in cfgs:
+            continue
         runs[f"xfm.{t}"] = sorted((r for r in rs if (_ts(r.get("started_at")) or now) >= since),
                                   key=lambda r: str(r.get("started_at") or ""), reverse=True)
-    return {"cfgs": cfgs, "runs": runs, "days": days, "now": now}
+    return {"cfgs": cfgs, "runs": runs, "days": days, "now": now, "glue_jobs": sorted(deployed) if deployed is not None else None}
+
+
+def glue_jobs(glue) -> Optional[set]:
+    """Tên các Glue job đang có (None nếu không đọc được: khi đó không lọc gì)."""
+    try:
+        return {j["Name"] for p in glue.get_paginator("get_jobs").paginate() for j in p.get("Jobs", [])}
+    except Exception as e:  # noqa: BLE001
+        print(f"[monitor] get_jobs: {type(e).__name__}", flush=True)
+        return None
 
 
 def open_alerts(session) -> List[Dict[str, Any]]:
@@ -411,23 +426,28 @@ def freshness(health: List[Dict[str, Any]], cfgs: Dict[str, Dict[str, Any]]) -> 
                      "state": state, "schedule": h["schedule"], "schedule_on": h["schedule_on"], "paused": h["paused"],
                      "downstream": by_ds.get(ds, []) if h["layer"] == "src" and ds else [], "links": h["links"]})
     order = {"late": 0, "ok": 1, "off": 2, "none": 3}
-    rows.sort(key=lambda r: (order[r["state"]], r["left_hours"] if r["left_hours"] is not None else 1e9, r["name"]))
+    # Trong cùng trạng thái: sắp hết hạn trước; không khai ngưỡng thì dữ liệu cũ nhất (hoặc chưa từng có) trước
+    rows.sort(key=lambda r: (order[r["state"]], r["left_hours"] if r["left_hours"] is not None else 1e9,
+                             -(r["hours_since_ok"] if r["hours_since_ok"] is not None else 1e9), r["name"]))
     tracked = [r for r in rows if r["state"] in ("ok", "late")]
     return {"rows": rows, "summary": {"tracked": len(tracked), "late": sum(r["state"] == "late" for r in rows),
                                       "ok_share": (sum(r["state"] == "ok" for r in tracked) / len(tracked)) if tracked else None,
                                       "off": sum(r["state"] == "off" for r in rows), "none": sum(r["state"] == "none" for r in rows)}}
 
 
-def maintenance_job(db: str, transforms=None) -> Optional[str]:
-    """track_a_gold -> xfm.gold.iceberg_maintenance nếu transform đó có (silver chưa có job bảo trì riêng)."""
+def maintenance_job(db: str, transforms=None, deployed: Optional[Iterable[str]] = None) -> Optional[str]:
+    """track_a_gold -> xfm.gold.iceberg_maintenance nếu transform đó có và Glue job của nó đã dựng
+    (silver chưa có job bảo trì riêng)."""
     transforms = WS.TRANSFORMS if transforms is None else transforms
+    deployed = None if deployed is None else set(deployed)
     for layer in ("pretrain", "gold", "onto"):
-        if layer in db and f"{layer}.iceberg_maintenance" in transforms:
-            return f"xfm.{layer}.iceberg_maintenance"
+        t = f"{layer}.iceberg_maintenance"
+        if layer in db and t in transforms and (deployed is None or WS.transform_job(t) in deployed):
+            return f"xfm.{t}"
     return None
 
 
-def table_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def table_rows(rows: List[Dict[str, Any]], deployed: Optional[Iterable[str]] = None) -> List[Dict[str, Any]]:
     """Bảng Iceberg (ops.table_health, mới nhất mỗi bảng): cờ dễ hiểu + gợi ý việc cần làm."""
     out = []
     for r in rows:
@@ -449,7 +469,7 @@ def table_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             flags.append({"kind": "shrink", "text": f"Giảm {int(-delta):,} dòng so với hôm trước", "hint": "Kiểm có ghi đè / xoá nhầm"})
         out.append({"db": r.get("db"), "table": r.get("table_name"), "rows": rows_n, "rows_delta": delta, "files": files, "size_mb": mb,
                     "snapshots": PF._f(r.get("snapshots")), "last_write": r.get("last_write"), "flags": flags,
-                    "maintenance": maintenance_job(str(r.get("db") or ""))})
+                    "maintenance": maintenance_job(str(r.get("db") or ""), deployed=deployed)})
     out.sort(key=lambda t: (0 if t["flags"] else 1, t["db"], str(t["table"])))
     return out
 
@@ -503,6 +523,14 @@ def cost_insights(month_rows: List[Dict[str, Any]], daily_rows: List[Dict[str, A
     if base["forecast"] is not None and base["forecast"] > base["budget"]:
         tips.append({"level": "bad", "text": f"Dự báo {base['forecast']:.0f} USD, vượt ngân sách {base['budget']:.0f} USD.",
                      "hint": f"Thành phần tốn nhất 30 ngày: {top[0] if top else '-'}."})
+    elif base["forecast"] is not None and base["forecast"] >= 0.9 * base["budget"]:
+        tips.append({"level": "warn", "text": f"Dự báo {base['forecast']:.1f} USD, sát ngân sách {base['budget']:.0f} USD "
+                                              f"({base['forecast'] / base['budget']:.0%}).",
+                     "hint": f"Thành phần tốn nhất 30 ngày: {top[0] if top else '-'}."})
+    if res and base["spent"] and res[0]["usd"] >= 0.25 * base["spent"]:
+        tips.append({"level": "warn", "text": f"{res[0]['resource']} ({res[0]['component']}) chiếm {res[0]['usd'] / base['spent']:.0%} "
+                                              f"chi phí tháng ({res[0]['usd']:.2f} USD).",
+                     "hint": "Nếu không dùng thường xuyên thì bật theo phiên (vd. Neptune: scripts/neptune-session.ps1 stop)."})
     if spike:
         tips.append({"level": "warn", "text": f"Ngày {spike['day']} tốn {spike['usd']:.2f} USD, gấp {spike['ratio']:.1f} lần TB 7 ngày trước.",
                      "hint": "Xem bảng tài nguyên tốn nhất để tìm thứ bật quên tắt."})
