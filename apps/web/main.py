@@ -8,7 +8,7 @@ import io
 import os
 import threading
 from pathlib import Path as FsPath
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -20,6 +20,7 @@ from apps.portal import data as D
 from apps.portal import ops as O
 from apps.web import login as LG
 from apps.web import mlops as M
+from apps.web import monitor as MN
 from apps.web import platform as PF
 from apps.web import proxy as PX
 from apps.web import workspace as WS
@@ -65,6 +66,10 @@ class RunIn(BaseModel):
 
 class PauseIn(BaseModel):
     reason: str = Field(default="", max_length=300)
+
+
+class ConsoleIn(BaseModel):
+    destination: str = Field(default="", max_length=600)
 
 
 class OfferEventIn(BaseModel):
@@ -295,59 +300,106 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return PF.query(s, p.workgroup, safe)
 
     # ------------------------------------------------------------ Giám sát nền tảng (nhóm data-platform)
+    # Nhật ký chạy / Glue / cảnh báo watchdog đọc bằng phiên đọc của workspace (cập nhật tức thì, cache 60 giây);
+    # chi phí, bảng, Spark đọc ops.* trong lake bằng persona ops (Athena, mỗi ngày một lần, cache 15 phút).
+    aws = WS.Aws(sessions)
+
     def _ops():
         p = D.ops_persona()
         return p, sessions.get(p)
 
-    def _standing(days: int):
+    def _sql(sql: str):
         p, s = _ops()
-        return svc.cache.get(("standings", days), 120, lambda: PF.job_standings(s, days))
+        return svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
+
+    def _safe(name: str, fn, default=None):
+        """Một nguồn hỏng (vd. Athena chưa có bảng, thiếu quyền) chỉ làm trống khối của nó, không hỏng cả trang."""
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"[monitor] {name}: {type(e).__name__}: {str(e)[:200]}", flush=True)
+            return default
 
     def _machines():
         p, s = _ops()
         return svc.cache.get(("machines",), 60, lambda: [{**m, "since": str(m["since"])} for m in O.machines(s, D.PREFIX)])
 
-    @app.get("/api/monitor/jobs")
-    def monitor_jobs(user: Platform, days: Days = 30):
-        return _standing(days)
+    def _hist(days: int):
+        return svc.cache.get(("mon-hist", days), 60, lambda: MN.history(aws.read(), days))
+
+    def _health(days: int):
+        def build():
+            h = _hist(days)
+            return MN.job_health(h["cfgs"], h["runs"], h["now"])
+        return svc.cache.get(("mon-health", days), 60, build)
+
+    def _alerts():
+        return _safe("alerts", lambda: svc.cache.get(("mon-alerts",), 60, lambda: MN.open_alerts(aws.read())))
+
+    def _drop_monitor():
+        for k in [k for k in list(svc.cache.items) if isinstance(k, tuple) and k and str(k[0]).startswith("mon-")]:
+            svc.cache.items.pop(k, None)
+
+    @app.get("/api/monitor/overview")
+    def monitor_overview(user: Platform):
+        """Hệ thống có ổn không, cái gì cần xử lý ngay."""
+        h, health = _hist(14), _health(14)
+        now, rows = h["now"], MN.flat_runs(h["runs"], h["cfgs"], 100_000)
+        alerts = _alerts()
+        p, s = _ops()
+        cost = _safe("cost", lambda: PF.cost_view(_sql(O.SQL_COST_MONTH), []))
+        return MN.jsonable({
+            "kpi": MN.kpis(rows, health, now), "incidents": MN.incidents(alerts or [], health, now), "alerts_ok": alerts is not None,
+            "layers": MN.layer_strip(health), "daily": MN.daily(rows, 14, now),
+            "freshness": MN.freshness(health, h["cfgs"])["summary"],
+            "cost": cost and {k: cost[k] for k in ("month", "spent", "forecast", "budget")},
+            "machines": _safe("machines", _machines),
+            "alarms": _safe("alarms", lambda: svc.cache.get(("alarms",), 60, lambda: [{**a, "since": str(a["since"])}
+                                                                                      for a in O.alarms(s, D.PREFIX)])),
+            "reco_api": _safe("reco_api", lambda: (lambda x: None if x is None else bool(x.get("ok", True)))(svc.health())),
+            "now": now.isoformat(timespec="seconds")})
+
+    @app.get("/api/monitor/runs")
+    def monitor_runs(user: Platform, days: Annotated[int, Query(ge=1, le=30)] = 7):
+        """Job nào lỗi, vì sao, chạy lại thế nào."""
+        h, health = _hist(days), _health(days)
+        rows = MN.flat_runs(h["runs"], h["cfgs"], 100_000)
+        return MN.jsonable({"days": days, "health": health, "runs": rows[:400], "total_runs": len(rows),
+                            "errors": MN.error_groups(rows), "summary": MN.kpis(rows, health, h["now"])})
+
+    @app.get("/api/monitor/freshness")
+    def monitor_freshness(user: Platform):
+        """Bảng nào quá ngưỡng tươi, kẹt backlog, tăng trưởng bất thường."""
+        h, health = _hist(30), _health(30)
+        alerts = _alerts()
+        backlog = [i for i in MN.incidents(alerts or [], health, h["now"]) if i["kind"] in ("backlog", "nodata")]
+        return MN.jsonable({**MN.freshness(health, h["cfgs"]), "backlog": backlog, "alerts_ok": alerts is not None,
+                            "tables": _safe("tables", lambda: MN.table_rows(_sql(O.SQL_TABLES), h.get("glue_jobs")))})
 
     @app.get("/api/monitor/streaming")
     def monitor_streaming(user: Platform):
         import datetime as _dt
-        p, s = _ops()
         now = _dt.datetime.now(_dt.timezone.utc)
-        batches = svc.cache.get(("stream-batches",), 60, lambda: PF.stream_batches(s, now))
-        try:
-            ms = _machines()
-        except Exception as e:  # noqa: BLE001
-            print(f"[monitor] machines: {type(e).__name__}", flush=True)
-            ms = None
-        return PF.streaming_view(_standing(7), ms, now, batches)
-
-    @app.get("/api/monitor/infra")
-    def monitor_infra(user: Platform):
-        p, s = _ops()
-        out = {"machines": None, "alarms": None, "reco_api": None}
-        for k, fn in (("machines", _machines),
-                      ("alarms", lambda: svc.cache.get(("alarms",), 60, lambda: [{**a, "since": str(a["since"])} for a in O.alarms(s, D.PREFIX)])),
-                      ("reco_api", lambda: (lambda h: None if h is None else bool(h.get("ok", True)))(svc.health()))):
-            try:
-                out[k] = fn()
-            except Exception as e:  # noqa: BLE001  (một nguồn hỏng không làm mất phần còn lại)
-                print(f"[monitor] {k}: {type(e).__name__}: {str(e)[:160]}", flush=True)
-        return out
+        batches = svc.cache.get(("stream-batches",), 60, lambda: PF.stream_batches(aws.read(), now))
+        out = PF.streaming_view({"rows": []}, _safe("machines", _machines), now, batches)
+        health = _health(7)
+        out["jobs"] = [r for r in health if r["kind"] == "kafka" or r["id"] == "slv.cards_authorization"]
+        out["incidents"] = [i for i in MN.incidents(_alerts() or [], health, now) if i["job_id"] in {r["id"] for r in out["jobs"]}]
+        return MN.jsonable(out)
 
     @app.get("/api/monitor/cost")
     def monitor_cost(user: Platform, days: Days = 30):
-        p, s = _ops()
-        q = lambda sql: svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
-        return PF.cost_view(q(O.SQL_COST_MONTH), q(O.sql_cost(days)))
+        """Tiền đi đâu, cái gì nên tắt."""
+        return MN.jsonable(MN.cost_insights(
+            _sql(O.SQL_COST_MONTH), _sql(O.sql_cost(days)), _safe("cost-resource", lambda: _sql(O.SQL_COST_RESOURCE), []),
+            _safe("job-cost", lambda: _sql(O.sql_job_cost(days)), []), _safe("failed-cost", lambda: _sql(MN.sql_failed_cost(days)), []),
+            _safe("machines", _machines)))
 
-    @app.get("/api/monitor/tables")
-    def monitor_tables(user: Platform):
-        p, s = _ops()
-        q = lambda sql: svc.cache.get(("ops-sql", sql), 900, lambda: D.run_sql(s, p.workgroup, sql, max_rows=5000))
-        return PF.tables_view(q(O.SQL_TABLES), q(O.sql_spark(14)))
+    @app.get("/api/monitor/spark")
+    def monitor_spark(user: Platform):
+        """Job nào chậm dần, cấp máy thừa hay thiếu."""
+        return MN.jsonable(MN.spark_view(_sql(O.sql_spark(14)), _safe("spark-daily", lambda: _sql(MN.sql_spark_daily(30)), []),
+                                         _safe("job-cost", lambda: _sql(O.sql_job_cost(30)), [])))
 
     @app.get("/api/monitor/audit")
     def monitor_audit(user: Platform, days: Annotated[int, Query(ge=1, le=30)] = 7):
@@ -358,11 +410,10 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return PF.audit_view(svc.cache.get(("audit", days), 60, lambda: PF.audit_events(s, since)))
 
     # ------------------------------------------------------------ Workspace (kiểu Databricks): job, entry, streaming, truy cập AWS
-    aws = WS.Aws(sessions)
-
     def _drop(*keys):
         for k in keys:
             svc.cache.items.pop(k, None)
+        _drop_monitor()   # thao tác ghi đổi trạng thái job: trang Giám sát đọc lại ngay
 
     def _kafka():
         return svc.cache.get(("ws-kafka",), 30, lambda: WS.kafka_instance(aws.read()))
@@ -460,10 +511,14 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
                 "policies": {"read": WS.read_policy(), "operator": WS.operator_policy(), "console": WS.console_policy()}}
 
     @app.post("/api/ws/console")
-    def ws_console(user: Operator, request: Request):
-        A.audit(user, "ws_aws_console", app="web")
+    def ws_console(user: Operator, request: Request, body: Optional[ConsoleIn] = None):
+        """Link đăng nhập AWS Console (1 giờ, chỉ xem). destination: trang Console cần mở (chỉ trong vùng của hệ thống)."""
+        dest = (body.destination if body else "") or ""
+        if dest and not MN.console_destination_ok(dest):
+            raise HTTPException(422, "Trang Console không hợp lệ.")
+        A.audit(user, "ws_aws_console", destination=dest[:200], app="web")
         issuer = f"https://{request.url.hostname}" if request.url.hostname else "FinGraph"
-        return {"url": WS.console_url(aws.console_credentials(user.name), issuer), "minutes": 60}
+        return {"url": WS.console_url(aws.console_credentials(user.name), issuer, dest), "minutes": 60}
 
     # ------------------------------------------------------------ chế độ khách: chỉ dữ liệu của chính mình (mã khách từ tài khoản)
     @app.get("/api/my/account")

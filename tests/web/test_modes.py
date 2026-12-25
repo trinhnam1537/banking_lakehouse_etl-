@@ -35,7 +35,7 @@ def test_khach_chua_gan_ma_khach_bi_tu_choi():
 def test_khach_khong_goi_duoc_api_nhan_vien_va_giam_sat(env):
     c = client(env, claims=who("customer", **{"custom:client_id": "2"}))
     assert c.get("/api/me").json()["mode"] == "customer"
-    for p in ("/api/customers/2", "/api/campaign/loan", "/api/data/catalog", "/api/monitor/jobs", "/api/aml/sanctions", "/api/mlops"):
+    for p in ("/api/customers/2", "/api/campaign/loan", "/api/data/catalog", "/api/monitor/runs", "/api/aml/sanctions", "/api/mlops"):
         assert c.get(p).status_code == 403, p
     assert c.post("/api/data/query", headers=H, json={"sql": "select 1 x"}).status_code == 403
     assert c.post("/api/assistant", headers=H, json={"question": "abc"}).status_code == 403
@@ -43,7 +43,7 @@ def test_khach_khong_goi_duoc_api_nhan_vien_va_giam_sat(env):
 
 def test_nhan_vien_khong_xem_duoc_giam_sat_va_trang_khach(env):
     c = client(env)
-    for p in ("/api/monitor/jobs", "/api/monitor/cost", "/api/monitor/streaming", "/api/monitor/audit", "/api/my/account", "/api/my/offers"):
+    for p in ("/api/monitor/overview", "/api/monitor/runs", "/api/monitor/freshness", "/api/monitor/cost", "/api/monitor/spark", "/api/monitor/streaming", "/api/monitor/audit", "/api/my/account", "/api/my/offers"):
         assert c.get(p).status_code == 403, p
 
 

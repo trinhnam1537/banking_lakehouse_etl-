@@ -28,15 +28,24 @@ class SyncReport:
 
 
 def _read_yaml_tree(directory: str) -> Dict[str, Dict[str, Any]]:
+    return {name: raw for name, (raw, _path) in _read_yaml_paths(directory).items()}
+
+
+def _read_yaml_paths(directory: str) -> Dict[str, Any]:
+    """name -> (nội dung, đường dẫn file tính từ gốc repo, dấu /). Gốc repo = thư mục cha của cha
+    (sourcing_etl/sources, silver_etl/entries); app dùng đường dẫn này để mở file trên GitHub."""
     import yaml
 
-    out: Dict[str, Dict[str, Any]] = {}
+    base = os.path.dirname(os.path.dirname(os.path.abspath(directory)))
+    out: Dict[str, Any] = {}
     for root, dirs, files in os.walk(directory):
         dirs.sort()
         for fname in sorted(files):
             if fname.endswith((".yml", ".yaml")):
-                with open(os.path.join(root, fname), encoding="utf-8") as f:
-                    out[os.path.splitext(fname)[0]] = yaml.safe_load(f) or {}
+                full = os.path.join(root, fname)
+                with open(full, encoding="utf-8") as f:
+                    raw = yaml.safe_load(f) or {}
+                out[os.path.splitext(fname)[0]] = (raw, os.path.relpath(full, base).replace(os.sep, "/"))
     return out
 
 
@@ -55,9 +64,10 @@ def load_sourcing(directory: str) -> Dict[str, ConfigFields]:
 
     load_all(directory)  # nem ConfigError neu bat ky entry nao sai
     items: Dict[str, ConfigFields] = {}
-    for name, raw in _read_yaml_tree(directory).items():
+    for name, (raw, path) in _read_yaml_paths(directory).items():
         sched = raw.get("schedule") or {}
         items[name] = {
+            "config_path": path,
             "enabled": bool(raw.get("enabled", True)),
             "source_type": raw.get("source_type", "unknown"),
             "cdc_mode": (raw.get("cdc") or {}).get("mode", "cdc1"),
@@ -76,9 +86,10 @@ def load_silver(directory: str) -> Dict[str, ConfigFields]:
 
     load_all(directory)
     items: Dict[str, ConfigFields] = {}
-    for name, raw in _read_yaml_tree(directory).items():
+    for name, (raw, path) in _read_yaml_paths(directory).items():
         target = raw.get("target") or {}
         items[name] = {
+            "config_path": path,
             "enabled": bool(raw.get("enabled", True)),
             "source_dataset": (raw.get("source") or {}).get("dataset", ""),
             "writer": (raw.get("writer") or {}).get("type", "simple"),

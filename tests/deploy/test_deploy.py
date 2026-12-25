@@ -205,7 +205,11 @@ def test_config_sync_entry_that_cua_repo():
     assert src["berka_trans"]["source_type"] == "jdbc" and src["berka_trans"]["cdc_mode"] == "cdc1"
     assert sorted(slv) == sorted(f.stem for f in (REPO / "silver_etl" / "entries").rglob("*.yml"))
     assert slv["corebank_trans"]["source_dataset"] == "corebank/trans"
-    assert all(set(v) >= {"enabled", "config", "config_sha"} for v in src.values())
+    assert all(set(v) >= {"enabled", "config", "config_sha", "config_path"} for v in src.values())
+    # Đường dẫn tính từ gốc repo, dấu / (app mở file này trên GitHub)
+    assert src["berka_trans"]["config_path"] == "sourcing_etl/sources/berka/berka_trans.yml"
+    assert slv["corebank_trans"]["config_path"].startswith("silver_etl/entries/")
+    assert all((REPO / v["config_path"]).is_file() for v in [*src.values(), *slv.values()])
 
 
 # ---------- deploy (dau-cuoi, AWS gia lap) ----------
