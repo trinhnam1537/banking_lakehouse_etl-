@@ -80,7 +80,7 @@ def test_moi_api_du_lieu_deu_doi_dang_nhap(env):
                .replace("{command_id}", "0" * 8 + "-0000-0000-0000-" + "0" * 12)
                .replace("{qid}", "0" * 8 + "-0000-0000-0000-" + "0" * 12))
         post = p.endswith(("/feedback", "/event", "/approve", "/rollback", "/assistant", "/query", "/run", "/validate", "/stop",
-                           "/pause", "/resume", "/streaming/{action}", "/console", "/cancel", "/check", "/resync"))
+                           "/pause", "/resume", "/streaming/{action}", "/console", "/cancel", "/check", "/resync", "/stream-usage"))
         r = c.post(url, headers=H, json={"question": "abc", "product": "loan", "event": "click", "event_id": EID}) if post else c.get(url)
         assert r.status_code == 401, p
 

@@ -538,6 +538,14 @@ def stream_command(session, instance_id: str, action: str, who: str) -> Dict[str
     return {"ok": True, "command_id": r["Command"]["CommandId"], "action": action}
 
 
+def usage_command(session, instance_id: str, script: str, who: str) -> Dict[str, Any]:
+    """Đo CPU từng job streaming (monitor.USAGE_SCRIPT, lệnh cố định, chỉ đọc /sys/fs/cgroup + docker ps)."""
+    ssm = session.client("ssm", region_name=D.REGION)
+    r = ssm.send_command(InstanceIds=[instance_id], DocumentName="AWS-RunShellScript", TimeoutSeconds=120,
+                         Comment=f"fingraph app: do CPU streaming ({who})"[:100], Parameters={"commands": [script]})
+    return {"ok": True, "command_id": r["Command"]["CommandId"]}
+
+
 def command_result(session, instance_id: str, command_id: str) -> Dict[str, Any]:
     if not COMMAND_ID.match(command_id or ""):
         raise LookupError("Không có lệnh này.")
