@@ -135,6 +135,9 @@ class Service:
                 f()
             except Exception as e:  # noqa: BLE001
                 print(f"[warm] {getattr(f, '__name__', 'risk')}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+        after = getattr(self, "after_warm", None)   # app gắn việc nạp sẵn Giám sát (vòng lặp nền) vào đây
+        if after:
+            after()
 
     def health(self) -> Optional[Dict[str, Any]]:
         api = D.reco_api(self.p)
