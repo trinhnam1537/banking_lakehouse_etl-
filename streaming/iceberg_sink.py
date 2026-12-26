@@ -26,7 +26,8 @@ from . import common as C
 class Sink:
     def __init__(self, table, consumer=None, log_table=None, max_records: int = 5000, max_seconds: float = 60,
                  report_seconds: float = 600, housekeeping_seconds: float = 3600,
-                 clock: Callable[[], dt.datetime] = C.now):
+                 clock: Callable[[], dt.datetime] = C.now, seek: Optional[Dict[str, Any]] = None,
+                 retention_days: int = C.RETENTION_DAYS, snapshot_keep_hours: int = C.SNAPSHOT_KEEP_HOURS):
         self.table, self.consumer, self.log = table, consumer, log_table
         self.max_records, self.max_seconds = max_records, max_seconds
         self.report_seconds, self.housekeeping_seconds = report_seconds, housekeeping_seconds
@@ -39,10 +40,35 @@ class Sink:
         self.last_report = time.monotonic()
         self.last_housekeeping = 0.0
         self.error = ""
+        self.retention_days, self.snapshot_keep_hours = retention_days, snapshot_keep_hours
+        # Yêu cầu đọc lại (CKPT#SEEK): áp ở lần assign đầu, xoá sau lô Iceberg đầu tiên ghi xong
+        self.seek = seek
+        self.seek_applied = False
 
     # ---- Kafka ----
+    def seek_offsets(self, consumer, partitions) -> Dict[int, int]:
+        """CKPT#SEEK -> offset kế tiếp từng partition: {"offsets": {"0": 123}} hoặc {"timestamp_ms": ...} (offsets_for_times)."""
+        s = self.seek or {}
+        if s.get("offsets"):
+            return {int(k): int(v) for k, v in s["offsets"].items()}
+        if s.get("timestamp_ms") is not None:
+            from confluent_kafka import TopicPartition
+
+            want = [TopicPartition(C.TOPIC, p.partition, int(s["timestamp_ms"])) for p in partitions]
+            got = consumer.offsets_for_times(want, timeout=20)
+            # offset -1: không có tin nào từ thời điểm đó -> giữ vị trí hiện tại
+            return {t.partition: t.offset for t in got if t.offset is not None and t.offset >= 0}
+        return {}
+
     def on_assign(self, consumer, partitions) -> None:
-        """Đặt vị trí đọc theo snapshot cuối (offset Kafka đã commit có thể chậm hơn nếu chết giữa hai bước)."""
+        """Đặt vị trí đọc theo snapshot cuối (offset Kafka đã commit có thể chậm hơn nếu chết giữa hai bước).
+        Có CKPT#SEEK chưa áp: đọc lại từ vị trí được yêu cầu (lùi cả self.next, nếu không add() bỏ qua vì tưởng đã ghi)."""
+        if self.seek and not self.seek_applied:
+            want = self.seek_offsets(consumer, partitions)
+            for part, off in want.items():
+                self.next[part] = off
+            self.seek_applied = True
+            print(f"SEEK theo yeu cau cua {self.seek.get('by', '?')}: {want}", flush=True)
         for p in partitions:
             if p.partition in self.next:
                 p.offset = self.next[p.partition]
@@ -90,7 +116,21 @@ class Sink:
         self.buf, self.pending = [], {}
         self.opened = time.monotonic()
         self._commit_kafka(offsets)
+        self._clear_seek()
         return n
+
+    def _clear_seek(self) -> None:
+        """Lô đầu sau SEEK đã vào lake: snapshot mang offset mới, khởi động lại đọc từ snapshot. Đánh dấu yêu cầu đã áp
+        (role máy Kafka không có DeleteItem trên job_log; item tự hết hạn theo expires_at)."""
+        if not (self.seek and self.seek_applied) or self.log is None:
+            return
+        try:
+            self.log.update_item(Key={"job_name": C.SINK_JOB, "run_key": C.SEEK_KEY},
+                                 UpdateExpression="SET applied_at = :t", ExpressionAttributeValues={":t": C.iso(self.clock())})
+            self.stats.extra["seek"] = {k: v for k, v in self.seek.items() if k in ("offsets", "timestamp_ms", "by", "at")}
+        except Exception as e:  # noqa: BLE001
+            print(f"!! danh dau CKPT#SEEK loi: {e}", flush=True)
+        self.seek = None
 
     def _commit(self, fn, attempts: int = 3) -> None:
         from pyiceberg.exceptions import CommitFailedException
@@ -118,13 +158,13 @@ class Sink:
         from pyiceberg.expressions import LessThan
 
         now = self.clock()
-        cutoff = (now - dt.timedelta(days=C.RETENTION_DAYS)).replace(hour=0, minute=0, second=0, microsecond=0)
+        cutoff = (now - dt.timedelta(days=self.retention_days)).replace(hour=0, minute=0, second=0, microsecond=0)
         props = {C.OFFSETS_KEY: json.dumps({str(k): v for k, v in sorted(self.next.items())})}
         before = self.table.current_snapshot()
         self._commit(lambda: self.table.delete(delete_filter=LessThan("ingested_at", cutoff.isoformat()), snapshot_properties=props))
         deleted = self.table.current_snapshot() is not before and self.table.current_snapshot() is not None
         expired = 0
-        old = now - dt.timedelta(hours=C.SNAPSHOT_KEEP_HOURS)
+        old = now - dt.timedelta(hours=self.snapshot_keep_hours)
         cur = self.table.current_snapshot()
         ids = [s.snapshot_id for s in self.table.snapshots() if s.timestamp_ms < old.timestamp() * 1000
                and (cur is None or s.snapshot_id != cur.snapshot_id)]
@@ -158,10 +198,10 @@ class Sink:
         self.report()
 
 
-def kafka_consumer():
+def kafka_consumer(group: str = C.GROUP):
     from confluent_kafka import Consumer
 
-    conf = {"bootstrap.servers": C.env("KAFKA_BOOTSTRAP"), "group.id": C.GROUP, "enable.auto.commit": False,
+    conf = {"bootstrap.servers": C.env("KAFKA_BOOTSTRAP"), "group.id": group, "enable.auto.commit": False,
             "auto.offset.reset": "earliest", "client.id": "fingraph-stream-iceberg"}
     if os.environ.get("KAFKA_SASL_USERNAME"):
         conf.update({"security.protocol": "SASL_PLAINTEXT", "sasl.mechanism": "SCRAM-SHA-512",
@@ -171,19 +211,30 @@ def kafka_consumer():
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--max-records", type=int, default=5000)
-    ap.add_argument("--max-seconds", type=float, default=60)
-    ap.add_argument("--report-seconds", type=float, default=600)
+    ap.add_argument("--max-records", type=int, default=None, help="đè batch.max_records của YAML")
+    ap.add_argument("--max-seconds", type=float, default=None)
+    ap.add_argument("--report-seconds", type=float, default=None)
     a = ap.parse_args(argv)
 
     import boto3
 
+    from . import config as SC
+
     table = C.open_table(C.catalog())
     log = boto3.resource("dynamodb", region_name=C.env("AWS_REGION")).Table(C.env("SRC_JOBLOG_TABLE"))
-    consumer = kafka_consumer()
-    sink = Sink(table, consumer, log, a.max_records, a.max_seconds, a.report_seconds)
-    print(f"stg_stream.card_events: tiep tu tu offset {sink.next or '(chua co, doc tu offset Kafka / earliest)'}", flush=True)
-    consumer.subscribe([C.TOPIC], on_assign=sink.on_assign, on_revoke=sink.on_revoke)
+    cfg, info = SC.effective("card_events_iceberg", log)
+    print(f"cau hinh {info['origin']} {info['sha'][:10]} ({info['path']}){' - ' + info['note'] if info.get('note') else ''}", flush=True)
+    seek = log.get_item(Key={"job_name": C.SINK_JOB, "run_key": C.SEEK_KEY}).get("Item")
+    seek = seek if seek and not seek.get("applied_at") else None
+    consumer = kafka_consumer(cfg["group"])
+    hk = cfg["housekeeping"]
+    sink = Sink(table, consumer, log, a.max_records or cfg["batch"]["max_records"], a.max_seconds or cfg["batch"]["max_seconds"],
+                a.report_seconds or cfg["report_seconds"], hk["every_seconds"], seek=seek,
+                retention_days=hk["retention_days"], snapshot_keep_hours=hk["snapshot_keep_hours"])
+    sink.stats.extra["config"] = {"origin": info["origin"], "sha": info["sha"][:12]}
+    print(f"stg_stream.card_events: tiep tu tu offset {sink.next or '(chua co, doc tu offset Kafka / earliest)'}"
+          f"{' | CO YEU CAU SEEK ' + str({k: v for k, v in seek.items() if k in ('offsets', 'timestamp_ms', 'by')}) if seek else ''}", flush=True)
+    consumer.subscribe([cfg["topic"]], on_assign=sink.on_assign, on_revoke=sink.on_revoke)
 
     stop = {"now": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(now=True))

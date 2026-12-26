@@ -246,3 +246,75 @@ def test_run_item_shape():
     it = C.run_item(C.SINK_JOB, s, "SUCCESS", watermarks={0: 5}, ended=dt.datetime(2026, 12, 26, 10, 10, tzinfo=UTC))
     assert it["run_key"].startswith("RUN#2026-12-26T10:00:00+00:00#") and it["duration_seconds"] == Decimal("600.0")
     assert it["watermarks"] == {"0": "5"} and it["expires_at"] > 0
+
+
+# ---------------------------------------------------------------- kéo lại theo yêu cầu (CKPT#SEEK)
+
+class _Log:
+    def __init__(self):
+        self.updated = []
+
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues):
+        self.updated.append((Key, UpdateExpression))
+
+    def put_item(self, Item):
+        pass
+
+
+class _P:
+    def __init__(self, p, off=-1001):
+        self.partition, self.offset = p, off
+
+
+def test_seek_lui_offset_doc_lai_roi_xoa_yeu_cau(table):
+    from streaming.iceberg_sink import Sink
+
+    clock = Clock(dt.datetime(2026, 12, 26, 10, tzinfo=UTC))
+    s = Sink(table, clock=clock, housekeeping_seconds=1e9)
+    for o in range(5):
+        s.add(0, o, ev(o), None)
+    s.flush()
+    assert C.snapshot_offsets(table) == {0: 5}
+
+    log = _Log()
+    s2 = Sink(table, log_table=log, clock=clock, housekeeping_seconds=1e9, seek={"offsets": {"0": 2}, "by": "de@x.vn"})
+
+    class Cons:
+        assigned = None
+
+        def assign(self, parts):
+            Cons.assigned = [(p.partition, p.offset) for p in parts]
+
+    s2.on_assign(Cons(), [_P(0)])
+    assert Cons.assigned == [(0, 2)] and s2.next[0] == 2
+    for o in range(2, 5):                      # Kafka giao lại từ offset 2: không bị bỏ vì "đã ghi"
+        s2.add(0, o, ev(o), None)
+    assert s2.flush() == 3
+    assert log.updated == [({"job_name": C.SINK_JOB, "run_key": C.SEEK_KEY}, "SET applied_at = :t")] and s2.seek is None
+    assert C.snapshot_offsets(table) == {0: 5}
+    s2.on_assign(Cons(), [_P(0)])               # rebalance sau đó: theo lake, không seek lại
+    assert Cons.assigned == [(0, 5)]
+
+
+def test_seek_theo_thoi_diem(table):
+    from streaming.iceberg_sink import Sink
+
+    class TP:
+        def __init__(self, partition, offset):
+            self.partition, self.offset = partition, offset
+
+    class Cons:
+        assigned = None
+
+        def offsets_for_times(self, want, timeout):
+            assert all(t.offset == 1_798_280_000_000 for t in want)
+            return [TP(0, 7), TP(1, -1)]        # partition 1 không có tin sau thời điểm đó
+
+        def assign(self, parts):
+            Cons.assigned = [(p.partition, p.offset) for p in parts]
+
+    pytest.importorskip("confluent_kafka")
+    s = Sink(table, housekeeping_seconds=1e9, seek={"timestamp_ms": 1_798_280_000_000})
+    s.next = {0: 20, 1: 30}
+    s.on_assign(Cons(), [_P(0), _P(1)])
+    assert Cons.assigned == [(0, 7), (1, 30)]

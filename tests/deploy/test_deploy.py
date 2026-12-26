@@ -38,7 +38,7 @@ def test_zip_chi_co_package_va_tat_dinh(tmp_path):
             "orchestrator/schedule_sync.py"} <= set(names)
     # File du lieu hop le: .sql, .yml trong silver/streams/ va transforms/onto/mappings/, tbox.json; khong .json khac.
     data_ok = lambda n: (n.endswith(".sql") or n in ("transforms/onto/tbox.json", "transforms/onto/mappings.json")  # noqa: E731
-                         or (n.endswith(".yml") and n.startswith(("silver/streams/", "transforms/onto/mappings/"))))
+                         or (n.endswith(".yml") and n.startswith(("silver/streams/", "transforms/onto/mappings/", "streaming_etl/jobs/"))))
     assert not [n for n in names if n.startswith("tests/") or "__pycache__" in n
                 or not (n.endswith(".py") or data_ok(n))]
     assert "transforms/onto/tbox.json" in names

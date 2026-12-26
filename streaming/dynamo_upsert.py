@@ -135,13 +135,14 @@ def save_mark(log_table, mark: dt.datetime, rows: int) -> None:
 
 
 def run(table, txn_table, profile_table, log_table, now: Optional[dt.datetime] = None, max_rows: int = MAX_ROWS,
-        workers: int = 8) -> Tuple[str, C.Stats, Optional[dt.datetime]]:
+        workers: int = 8, overlap: dt.timedelta = OVERLAP, first_run: dt.timedelta = FIRST_RUN,
+        window: dt.timedelta = WINDOW) -> Tuple[str, C.Stats, Optional[dt.datetime]]:
     from botocore.exceptions import ClientError
 
     now = now or C.now()
     stats = C.Stats(started=now)
     mark = load_mark(log_table)
-    rows = scan(table, (mark - OVERLAP) if mark else now - FIRST_RUN, TXN_FIELDS)
+    rows = scan(table, (mark - overlap) if mark else now - first_run, TXN_FIELDS)
     if not rows:
         return "NO_DATA", stats, mark
     rows, more = cap_rows(rows, max_rows)
@@ -154,8 +155,8 @@ def run(table, txn_table, profile_table, log_table, now: Optional[dt.datetime] =
             w.put_item(Item=txn_item(r))
     cards = {r["card_token"] for r in txns.values() if r.get("card_token")}
 
-    window = scan(table, new_mark - WINDOW, WINDOW_FIELDS) if cards else []
-    profiles = card_profiles(window, cards, new_mark.isoformat())
+    win_rows = scan(table, new_mark - window, WINDOW_FIELDS) if cards else []
+    profiles = card_profiles(win_rows, cards, new_mark.isoformat())
     stale = 0
 
     def upsert(item: Tuple[str, Dict[str, Any]]) -> int:
@@ -181,18 +182,28 @@ def run(table, txn_table, profile_table, log_table, now: Optional[dt.datetime] =
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--max-rows", type=int, default=MAX_ROWS)
+    ap.add_argument("--max-rows", type=int, default=None, help="đè max_rows của YAML")
     a = ap.parse_args(argv)
 
     import boto3
 
+    from . import config as SC
+
     ddb = boto3.resource("dynamodb", region_name=C.env("AWS_REGION"))
     log = ddb.Table(C.env("SRC_JOBLOG_TABLE"))
+    cfg, info = SC.effective("card_profile_dynamo", log)
+    global TTL_DAYS
+    TTL_DAYS = cfg["ttl_days"]
+    if info.get("note"):
+        print(f"[stream-dynamo] cau hinh: {info['note']}", flush=True)
     table = C.catalog().load_table(f"{C.DATABASE}.{C.TABLE}")
     started = C.now()
     try:
         status, stats, mark = run(table, ddb.Table(C.env("STREAM_TXN_TABLE")), ddb.Table(C.env("STREAM_PROFILE_TABLE")),
-                                  log, max_rows=a.max_rows)
+                                  log, max_rows=a.max_rows or cfg["max_rows"], workers=cfg["workers"],
+                                  overlap=dt.timedelta(minutes=cfg["overlap_minutes"]), first_run=dt.timedelta(hours=cfg["first_run_hours"]),
+                                  window=dt.timedelta(hours=cfg["window_hours"]))
+        stats.extra["config"] = {"origin": info["origin"], "sha": info["sha"][:12]}
     except Exception as e:  # noqa: BLE001
         C.put_run(log, C.run_item(C.DYNAMO_JOB, C.Stats(started=started), "FAILED", f"{type(e).__name__}: {e}"))
         raise
