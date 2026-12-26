@@ -355,3 +355,8 @@ export type WsStmJob = { id: string; label: string; kind: StmJobRow["kind"]; sum
   source_job: string | null; log_job: string | null; sql: string | null; status: StmStatus; runs: StmRun[]; offsets: Record<string, string> | null;
   seek: { offsets?: Record<string, number>; timestamp_ms?: number; by?: string; at?: string; applied_at?: string } | null;
   config: StmConfig | null; machine_state: string | null };
+
+// Flow bên trong một job (apps/web/lineage.py job_flow)
+export type FlowLink = { label: string; job?: string | null; table?: string; sql?: string; path?: string; detail?: string };
+export type FlowStep = { kind: string; title: string; lines?: string[]; links?: FlowLink[]; tab?: string | null; query?: string | null };
+export type JobFlow = { layer: string; name: string; steps: FlowStep[] };
