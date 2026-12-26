@@ -76,6 +76,19 @@ def operator_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     return p
 
 
+def config_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
+    """Hotfix entry YAML trên app: chỉ UpdateItem các cột cấu hình + dấu hotfix của bảng job_config (cột tạm dừng, lịch Terraform... không)."""
+    from apps.web import entries as EN
+
+    cols = sorted({"job_name", *EN.FIELDS["src"], *EN.FIELDS["slv"], *EN.MARKS})
+    p = read_policy(prefix)
+    p["Statement"].append(
+        {"Effect": "Allow", "Action": "dynamodb:UpdateItem", "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-config",
+         "Condition": {"ForAllValues:StringEquals": {"dynamodb:Attributes": cols},
+                       "StringEqualsIfExists": {"dynamodb:ReturnValues": ["NONE"]}}})
+    return p
+
+
 def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     """AWS Console từ app: xem job, luồng chạy, log, máy, cảnh báo. Không có s3:GetObject nên không mở được file dữ liệu."""
     return {"Version": "2012-10-17", "Statement": [
@@ -107,6 +120,9 @@ class Aws:
 
     def operator(self, who: str):
         return self.sessions.scoped(f"ws-op:{who}", operator_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
+
+    def config(self, who: str):
+        return self.sessions.scoped(f"ws-cfg:{who}", config_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
 
     def console_credentials(self, who: str) -> Dict[str, str]:
         return self.sessions.credentials(console_policy(), session_name(who), source=session_name(who))
@@ -526,3 +542,16 @@ def console_url(creds: Dict[str, str], issuer: str, destination: str = "", opene
     with opener(f"{FEDERATION}?Action=getSigninToken&Session={urllib.parse.quote(sess)}", timeout=10) as r:
         token = json.loads(r.read())["SigninToken"]
     return f"{FEDERATION}?" + urllib.parse.urlencode({"Action": "login", "Issuer": issuer, "Destination": dest, "SigninToken": token})
+
+
+# ------------------------------------------------------------------ sửa entry YAML (hotfix) / đồng bộ lại từ main
+
+def config_item(session, job_id: str) -> Tuple[str, str, Any, Dict[str, Any]]:
+    layer, name = check_job(job_id)
+    if layer == "xfm":
+        raise Refused("Transform không có entry YAML: sửa code trong transforms/ qua pull request.")
+    table = session.resource("dynamodb", region_name=D.REGION).Table(_layer_tables(layer)[0])
+    item = table.get_item(Key={"job_name": name}, ConsistentRead=True).get("Item")
+    if not item:
+        raise LookupError("Không có job này.")
+    return layer, name, table, item

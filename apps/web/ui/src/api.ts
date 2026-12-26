@@ -251,6 +251,12 @@ export type WsJob = {
   last: WsRun | null; running: boolean; recent: (string | null)[];
 };
 export type WsJobs = { jobs: WsJob[]; layers: Record<string, string>; summary: { jobs: number; enabled: number; scheduled: number; paused: number; running: number; failing: number } };
+export type WsConfig = {
+  layer: "src" | "slv"; name: string; yaml: string; sha: string | null; path: string | null; origin: "main" | "hotfix";
+  hotfix_by: string | null; hotfix_at: string | null; main_yaml: string | null; main_sha: string | null; differs: boolean;
+  diff_main: string[]; github_edit: string | null;
+};
+export type WsConfigCheck = { ok: boolean; sha: string; changed: boolean; warnings: string[]; diff: string[] };
 export type WsJobDetail = Omit<WsJob, "last" | "recent" | "running"> & {
   glue_job?: string; paused_reason?: string | null; config_sha?: string; config: Record<string, unknown> | null; yaml: string | null; runs: WsRun[];
 };

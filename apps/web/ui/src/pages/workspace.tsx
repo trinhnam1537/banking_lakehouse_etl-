@@ -7,6 +7,7 @@ import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, type WsJobDetail, type WsJobs, type WsLogs, type WsRun, type WsStreaming } from "../api";
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
+import { EntryEditor } from "./entry-editor";
 import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
 const Dots = ({ recent }: { recent: (string | null)[] }) => (
@@ -77,7 +78,7 @@ export function JobPage() {
   const { id = "" } = useParams();
   const q = useQuery({ queryKey: ["ws", "job", id], queryFn: () => get<WsJobDetail>(`/api/ws/jobs/${id}`),
     refetchInterval: (qq) => (qq.state.data?.runs.some((r) => r.status === "RUNNING" || r.status === "STARTED") ? 10_000 : 60_000) });
-  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["mon"]]);
+  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["ws", "cfg", id], ["ws", "entries"], ["mon"]]);
   const [sp] = useSearchParams();
   const [open, setOpen] = useState<string | null>(sp.get("run"));   // ?run=<id>: mở sẵn log lần chạy (link từ trang Giám sát)
   const reason = useRef("");
@@ -129,9 +130,7 @@ export function JobPage() {
             ])}</tbody>
           </table></div> : <p>Chưa có lần chạy nào được ghi.</p>}
         </section>
-        {d.yaml && <section className="panel"><h2>Cấu hình (entry YAML đã đồng bộ)</h2>
-          <p className="note">Sửa cấu hình bằng pull request vào <code>{d.layer === "src" ? "sourcing_etl/sources/" : "silver_etl/entries/"}</code> của repo ETL: CI kiểm và đồng bộ bảng cấu hình khi merge, để mọi thay đổi có review và lịch sử.</p>
-          <pre className="code">{d.yaml}</pre></section>}
+        {pipe && <EntryEditor id={id} op={op} />}
       </>}</Load>
       {op.dialog}
     </Page>

@@ -25,6 +25,12 @@ COPY --chown=portal agent ./agent
 COPY --chown=portal recsys ./recsys
 COPY --chown=portal transforms/__init__.py transforms/main.py ./transforms/
 COPY --chown=portal transforms/onto ./transforms/onto
+# Sửa entry YAML trên app (apps/web/entries.py): bộ kiểm của CI (chỉ cần PyYAML) + bản YAML trên main để so / đồng bộ lại
+COPY --chown=portal sourcing/__init__.py sourcing/config.py ./sourcing/
+COPY --chown=portal silver/__init__.py silver/config.py ./silver/
+COPY --chown=portal deploy/__init__.py deploy/config_sync.py ./deploy/
+COPY --chown=portal sourcing_etl/sources ./sourcing_etl/sources
+COPY --chown=portal silver_etl/entries ./silver_etl/entries
 COPY --chown=portal apps/portal/docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /app/recsys/v2/events && chown portal /app/recsys/v2/events
 
