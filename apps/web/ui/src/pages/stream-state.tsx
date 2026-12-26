@@ -1,9 +1,25 @@
 // Tình trạng thật trên máy Kafka: job streaming nào đang bật, container, ClickHouse (bảng, độ tươi, cảnh báo), consumer lag.
 // Lấy bằng một lệnh SSM cố định chỉ đọc (GET /api/ws/streaming/state), không cần đăng nhập lại; app nhớ 20 giây.
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { get, type WsStreamState } from "../api";
 import { dec, int, when } from "../format";
 import { Load, Notice, Stat, Tag } from "../ui";
+
+// Trình truy vấn ClickHouse = Grafana Explore trên datasource clickhouse-rt (user `grafana`, profile readonly_rt:
+// chỉ đọc, 30 giây, 256 MB mỗi truy vấn). Đi qua proxy /grafana/ của app nên dùng đúng đăng nhập hiện tại.
+export const CH_SAMPLES: [string, string][] = [
+  ["Giao dịch mới nhất", "SELECT event_ts, trans_num, cc_num_masked, merchant, category, amt, city, ingested_at\nFROM rt.card_events\nORDER BY ingested_at DESC\nLIMIT 100"],
+  ["Cảnh báo gian lận 1 giờ", "SELECT created_at, rule, severity, score, cc_num_masked, amt, merchant, detail\nFROM rt.card_alerts\nWHERE created_at > now() - INTERVAL 1 HOUR\nORDER BY created_at DESC\nLIMIT 200"],
+  ["Thông lượng và độ trễ theo phút", "SELECT toStartOfMinute(ingested_at) AS minute, count() AS rows,\n  quantile(0.95)(dateDiff('millisecond', toDateTime64(event_ts, 3), ingested_at)) AS p95_ms\nFROM rt.card_events\nWHERE ingested_at > now() - INTERVAL 1 HOUR\nGROUP BY minute ORDER BY minute"],
+  ["Consumer lag", "SELECT ts, grp, topic, partition, lag\nFROM rt.consumer_lag\nWHERE ts > now() - INTERVAL 30 MINUTE\nORDER BY ts DESC\nLIMIT 200"],
+  ["Bảng trong rt", "SELECT name, engine, total_rows, formatReadableSize(total_bytes) AS size\nFROM system.tables WHERE database = 'rt' ORDER BY name"],
+];
+export const chEditor = (sql = CH_SAMPLES[0][1]) => `/du-lieu?engine=ch&sql=${encodeURIComponent(sql)}`;
+export const chExplore = (sql = CH_SAMPLES[0][1]) => `/grafana/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify({
+  ch: { datasource: "clickhouse-rt", range: { from: "now-1h", to: "now" },
+    queries: [{ refId: "A", datasource: { type: "grafana-clickhouse-datasource", uid: "clickhouse-rt" }, editorType: "sql", queryType: "table", format: 1, rawSql: sql }] },
+}))}`;
 
 const utc = (s?: string | null) => (s ? `${s.replace(" ", "T")}Z` : null);   // ClickHouse trả giờ UTC không có Z
 const mb = (b?: number | null) => (b == null ? "–" : b < 1e6 ? `${dec(b / 1e3, 0)} KB` : `${dec(b / 1e6, 1)} MB`);
@@ -50,6 +66,11 @@ export function StreamState({ compact = false }: { compact?: boolean }) {
             : <p className="note">Chưa có consumer group nào.</p>}
         </section>
         <section className="panel"><h2>ClickHouse (<code>rt</code>)</h2>
+          <div className="actions">
+            <Link className="button primary" to={chEditor()}>Truy vấn ClickHouse</Link>
+            {CH_SAMPLES.slice(1).map(([label, sql]) => <Link key={label} className="button" to={chEditor(sql)}>{label}</Link>)}
+          </div>
+          <p className="note">Mở SQL editor của app (engine ClickHouse) với câu mẫu. Chỉ đọc: tối đa 30 giây, 256 MB mỗi truy vấn. Hoặc <a href={chExplore()} target="_blank" rel="noopener">Grafana Explore</a>.</p>
           {ch.error && <Notice tone="bad" title="ClickHouse báo lỗi">{ch.error}</Notice>}
           {ev && <dl className="stats">
             <Stat label="Sự kiện cuối" value={ago(utc(ev.last_event_ts))} sub={when(utc(ev.last_event_ts))} />

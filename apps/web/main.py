@@ -23,6 +23,7 @@ from apps.portal import data as D
 from apps.portal import ops as O
 from apps.web import backfill as BK
 from apps.web import checkpoints as CK
+from apps.web import clickhouse as CH
 from apps.web import entries as EN
 from apps.web import lineage as LN
 from apps.web import login as LG
@@ -77,6 +78,10 @@ class CkIn(BaseModel):
 
 class CkAtIn(BaseModel):
     at: str = Field(min_length=10, max_length=40)
+
+
+class ChIn(BaseModel):
+    sql: str = Field(min_length=4, max_length=20000)
 
 
 class SqlIn(BaseModel):
@@ -958,7 +963,39 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return svc.customer_event(user, body.product, body.event, body.event_id)
 
     # Grafana + Redpanda Console sau đăng nhập (trước route giao diện bắt mọi đường dẫn)
-    PX.mount(app, LG.platform_user, PX.Upstream(lambda: (_kafka() or {}).get("ip")), A.audit)
+    upstream = PX.Upstream(lambda: (_kafka() or {}).get("ip"))
+    PX.mount(app, LG.platform_user, upstream, A.audit)
+
+    # SQL editor ClickHouse: qua API truy vấn của Grafana (datasource chỉ đọc), apps/web/clickhouse.py
+    def _grafana() -> str:
+        base = upstream.base("grafana")
+        if not base:
+            raise WS.Refused("Máy Kafka đang tắt: ClickHouse chưa truy vấn được.")
+        return base
+
+    @app.post("/api/ch/query")
+    def ch_query(user: Platform, body: ChIn):
+        try:
+            out = CH.query(_grafana(), user.name, body.sql)
+        except CH.Rejected as e:
+            raise HTTPException(400, str(e))
+        except WS.Refused:
+            raise
+        except Exception as e:  # noqa: BLE001  (Grafana / mạng)
+            print(f"[clickhouse] {type(e).__name__}: {str(e)[:200]}", flush=True)
+            raise HTTPException(502, "Chưa nối được tới ClickHouse qua Grafana. Thử lại sau ít phút.")
+        A.audit(user, "ch_sql", sql=body.sql[:500], state=out["state"], rows=len(out.get("rows") or []), app="web")
+        return out
+
+    @app.get("/api/ch/schema")
+    def ch_schema(user: Platform):
+        try:
+            return svc.cache.get(("ch-schema",), 300, lambda: CH.schema(_grafana(), user.name))
+        except WS.Refused:
+            raise
+        except Exception as e:  # noqa: BLE001
+            print(f"[clickhouse] schema {type(e).__name__}: {str(e)[:200]}", flush=True)
+            raise HTTPException(502, "Chưa đọc được danh mục ClickHouse.")
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
     def unknown(rest: str):
