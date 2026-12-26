@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -27,6 +28,7 @@ READONLY_POLICY = {
             "athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults", "athena:StopQueryExecution",
             "athena:GetWorkGroup", "glue:GetDatabase", "glue:GetDatabases", "glue:GetTable", "glue:GetTables",
             "glue:GetPartition", "glue:GetPartitions", "glue:BatchGetPartition", "lakeformation:GetDataAccess",
+            "lakeformation:ListPermissions",
             "s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation", "kms:Decrypt", "kms:GenerateDataKey"]},
         # Athena ghi kết quả truy vấn bằng quyền người gọi: chỉ vào bucket kết quả
         {"Effect": "Allow", "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
@@ -138,6 +140,67 @@ def catalog(session) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda x: x["database"])
 
 
+NAME = re.compile(r"^[a-z0-9_]{1,128}$")
+ROLE_VI = {"analyst": "Nhân viên (analyst)", "data-engineer": "Data engineer", "customer": "Khách hàng", "slv-glue": "Job silver",
+           "src-glue": "Job nguồn", "xfm-glue": "Job transform", "ops-viewer": "Giám sát (ops)", "recsys": "Huấn luyện recsys"}
+
+
+def role_label(arn: str) -> str:
+    name = arn.rsplit("/", 1)[-1]
+    for k, v in ROLE_VI.items():
+        if name.endswith(k) or f"-{k}" in name:
+            return v
+    return name
+
+
+def table_grants(lf, db: str, table: str) -> List[Dict[str, Any]]:
+    """Grant Lake Formation trên bảng: ai có quyền gì, cột nào bị che (ExcludedColumnNames) hoặc chỉ thấy cột nào."""
+    out: Dict[str, Dict[str, Any]] = {}
+    kw: Dict[str, Any] = {"Resource": {"Table": {"DatabaseName": db, "Name": table}}, "MaxResults": 100}
+    while True:
+        page = lf.list_permissions(**kw)
+        for g in page.get("PrincipalResourcePermissions", []):
+            who = g["Principal"]["DataLakePrincipalIdentifier"]
+            row = out.setdefault(who, {"principal": who, "label": role_label(who), "permissions": set(), "hidden": [], "only": None})
+            row["permissions"].update(g.get("Permissions", []))
+            twc = g["Resource"].get("TableWithColumns")
+            if twc:
+                if "ColumnWildcard" in twc:
+                    row["hidden"] = sorted(set(row["hidden"]) | set(twc["ColumnWildcard"].get("ExcludedColumnNames", [])))
+                elif twc.get("ColumnNames"):
+                    row["only"] = sorted(twc["ColumnNames"])
+        if not page.get("NextToken"):
+            break
+        kw["NextToken"] = page["NextToken"]
+    return sorted(({**r, "permissions": sorted(r["permissions"])} for r in out.values()), key=lambda r: r["label"])
+
+
+SQL_SNAPSHOTS = ("SELECT CAST(committed_at AS varchar) AS committed_at, CAST(snapshot_id AS varchar) AS snapshot_id, operation, "
+                 "summary['added-records'] AS added_records, summary['deleted-records'] AS deleted_records, "
+                 "summary['total-records'] AS total_records, summary['total-data-files'] AS data_files, "
+                 "summary['total-files-size'] AS files_size FROM \"{db}\".\"{t}$snapshots\" ORDER BY committed_at DESC LIMIT 20")
+
+
+def table_detail(session, db: str, table: str) -> Dict[str, Any]:
+    """Schema (cột role này thấy), vị trí, định dạng, thuộc tính. Không chạm dữ liệu."""
+    if not NAME.match(db) or not NAME.match(table):
+        raise ValueError("Tên database / bảng không hợp lệ")
+    t = session.client("glue", region_name=D.REGION).get_table(DatabaseName=db, Name=table)["Table"]
+    sd = t.get("StorageDescriptor") or {}
+    params = t.get("Parameters") or {}
+    cols = [{"name": c["Name"], "type": c.get("Type", ""), "comment": c.get("Comment") or ""} for c in sd.get("Columns", [])]
+    parts = [{"name": c["Name"], "type": c.get("Type", ""), "comment": c.get("Comment") or "", "partition": True} for c in t.get("PartitionKeys", [])]
+    fmt = (params.get("table_type") or "").lower() or ("view" if t.get("TableType") == "VIRTUAL_VIEW" else
+                                                       (sd.get("SerdeInfo") or {}).get("SerializationLibrary", "").rsplit(".", 1)[-1].lower() or None)
+    keep = ("table_type", "format", "write.format.default", "metadata_location", "classification", "write.target-file-size-bytes",
+            "history.expire.max-snapshot-age-ms", "comment", "owner")
+    return {"database": db, "table": table, "columns": cols + parts, "location": sd.get("Location"), "format": fmt,
+            "kind": t.get("TableType"), "owner": t.get("Owner"), "created": str(t.get("CreateTime") or "")[:19],
+            "updated": str(t.get("UpdateTime") or "")[:19], "description": t.get("Description") or params.get("comment") or "",
+            "properties": {k: v for k, v in params.items() if k in keep}, "iceberg": fmt == "iceberg",
+            "view_sql": t.get("ViewOriginalText") if t.get("TableType") == "VIRTUAL_VIEW" else None}
+
+
 CSV_MAX = 100_000
 
 
@@ -147,12 +210,13 @@ class Queries:
     def __init__(self, keep_s: float = 3600, max_items: int = 5000):
         self.keep, self.max, self.items, self.lock = keep_s, max_items, {}, threading.Lock()
 
-    def add(self, qid: str, owner: str, persona: D.Persona, sql: str) -> None:
+    def add(self, qid: str, owner: str, persona: Optional[D.Persona], sql: str, session=None) -> None:
+        """session: hàm trả phiên boto3 riêng (chế độ ghi: phiên của người bấm); None = phiên chung của persona."""
         with self.lock:
             now = time.time()
             if len(self.items) >= self.max:
                 self.items = {k: v for k, v in self.items.items() if v["t0"] + self.keep > now}
-            self.items[qid] = {"owner": owner, "persona": persona, "sql": sql, "t0": now}
+            self.items[qid] = {"owner": owner, "persona": persona, "sql": sql, "t0": now, "session": session}
 
     def get(self, qid: str, owner: str) -> Optional[Dict[str, Any]]:
         q = self.items.get(qid)

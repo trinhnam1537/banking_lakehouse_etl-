@@ -25,6 +25,7 @@ from apps.web import mlops as M
 from apps.web import monitor as MN
 from apps.web import platform as PF
 from apps.web import proxy as PX
+from apps.web import sqlguard as SG
 from apps.web import workspace as WS
 from apps.web.assistant import Assistant
 from apps.web.service import Service
@@ -61,6 +62,8 @@ class QuestionIn(BaseModel):
 
 class SqlIn(BaseModel):
     sql: str = Field(min_length=6, max_length=20000)
+    mode: Literal["read", "write"] = "read"
+    confirm: str = Field(default="", max_length=200)     # tên bảng gõ lại khi DELETE / UPDATE không có WHERE
 
 
 class RunIn(BaseModel):
@@ -314,10 +317,70 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         q = queries.get(qid, user.id)
         if q is None:
             raise HTTPException(404, "Không có truy vấn này (đã quá 1 giờ, app khởi động lại, hoặc không phải của bạn).")
-        return q, sessions.get(q["persona"])
+        return q, q["session"]() if callable(q["session"]) else sessions.get(q["persona"])
+
+    @app.get("/api/data/table/{db}/{table}")
+    def data_table(user: User, db: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")], table: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")]):
+        """Trang chi tiết bảng. Nhân viên: schema (đã che cột theo vai trò). Nhóm nền tảng: thêm grant Lake Formation
+        (cột bị che với ai), snapshot Iceberg (số dòng, file, dung lượng), job nào ghi bảng này."""
+        p, s = _data(user)
+        try:
+            d = svc.cache.get(("table", p.key, db, table), 300, lambda: PF.table_detail(s, db, table))
+        except Exception as e:  # noqa: BLE001
+            if "EntityNotFound" in type(e).__name__ or "EntityNotFound" in str(e) or "AccessDenied" in str(e):
+                raise HTTPException(404, "Không có bảng này, hoặc vai trò của bạn không được xem.") from None
+            raise
+        if user.mode != "platform":
+            return {**d, "grants": None, "snapshots": None, "writers": None}
+
+        def grants():
+            return PF.table_grants(s.client("lakeformation", region_name=D.REGION), db, table)
+
+        def snaps():
+            if not d["iceberg"]:
+                return None
+            rows = D.run_sql(s, p.workgroup, PF.SQL_SNAPSHOTS.format(db=db, t=table), timeout_s=40, max_rows=20)
+            return [{k: (D.typed(v, "bigint") if k in ("added_records", "deleted_records", "total_records", "data_files", "files_size") else v)
+                     for k, v in r.items()} for r in rows]
+
+        def writers():
+            cfgs = WS.configs(aws.read())
+            full = f"{db}.{table}"
+            return [{"id": f"slv.{c['job_name']}", "name": c["job_name"], "layer": "slv"} for c in cfgs.get("slv", [])
+                    if str(c.get("target_table") or "") == full]
+
+        out = {}
+        for k, fn in (("grants", grants), ("snapshots", snaps), ("writers", writers)):
+            try:
+                out[k] = svc.cache.get((f"table-{k}", db, table), 300, fn)
+            except Exception as e:  # noqa: BLE001  (một phần hỏng thì vẫn hiện phần còn lại)
+                print(f"[table] {k} {db}.{table}: {type(e).__name__}: {str(e)[:200]}", flush=True)
+                out[k] = None
+                out[f"{k}_error"] = str(e)[:300]
+        return {**d, **out}
+
+    @app.post("/api/data/query/classify")
+    def data_query_classify(user: Platform, body: SqlIn):
+        """Giao diện hỏi trước khi chạy ở chế độ ghi: loại câu, bảng đích, bị chặn hay phải gõ lại tên bảng."""
+        return SG.classify(body.sql)
 
     @app.post("/api/data/query")
-    def data_query(user: User, body: SqlIn):
+    def data_query(user: User, request: Request, body: SqlIn):
+        if body.mode == "write":
+            LG.operator(request, user)          # data-platform + vừa xác thực lại (403 "stepup" nếu quá 15 phút)
+            try:
+                c = SG.check(body.sql, body.confirm)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            if c["kind"] == "read":             # câu đọc thì chạy như chế độ đọc (có LIMIT)
+                body = SqlIn(sql=body.sql)
+            else:
+                safe = body.sql.strip().rstrip(";").strip()
+                A.audit(user, "sql_write", sql=safe[:1000], kind=c["kind"], target=c["target"], app="web")
+                getter = lambda: aws.sql_writer(user.name)          # noqa: E731
+                qid = D.start_sql(getter(), f"{D.PREFIX}-data-engineer", safe)
+                queries.add(qid, user.id, None, safe, session=getter)
+                return {"qid": qid, "sql": safe, "kind": c["kind"], "target": c["target"]}
         try:                                    # kiểm câu lệnh trước khi chạm AWS
             safe = D.statement(body.sql)
         except ValueError as e:
