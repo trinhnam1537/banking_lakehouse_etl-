@@ -7,6 +7,7 @@ import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, type WsJobDetail, type WsJobs, type WsLogs, type WsRun, type WsStreaming } from "../api";
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
+import { CheckpointPanel } from "./checkpoint";
 import { EntryEditor } from "./entry-editor";
 import { StreamState } from "./stream-state";
 import { BackfillPanel, JobLineage, QualityTrendPanel } from "./job-extras";
@@ -80,7 +81,7 @@ export function JobPage() {
   const { id = "" } = useParams();
   const q = useQuery({ queryKey: ["ws", "job", id], queryFn: () => get<WsJobDetail>(`/api/ws/jobs/${id}`),
     refetchInterval: (qq) => (qq.state.data?.runs.some((r) => r.status === "RUNNING" || r.status === "STARTED") ? 10_000 : 60_000) });
-  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["ws", "cfg", id], ["ws", "entries"], ["mon"]]);
+  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["ws", "cfg", id], ["ws", "entries"], ["ws", "ckpt", id], ["mon"]]);
   const [sp] = useSearchParams();
   const [open, setOpen] = useState<string | null>(sp.get("run"));   // ?run=<id>: mở sẵn log lần chạy (link từ trang Giám sát)
   const reason = useRef("");
@@ -133,6 +134,7 @@ export function JobPage() {
           </table></div> : <p>Chưa có lần chạy nào được ghi.</p>}
         </section>
         {d.quality_trend && <QualityTrendPanel t={d.quality_trend} />}
+        {d.layer === "src" && <CheckpointPanel id={id} op={op} />}
         {d.layer === "slv" && <BackfillPanel id={id} op={op} />}
         <JobLineage layer={d.layer} name={d.name} />
         {pipe && <EntryEditor id={id} op={op} />}

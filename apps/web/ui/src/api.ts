@@ -302,6 +302,12 @@ export type WsEntry = {
 export type WsEntries = { entries: WsEntry[]; domains: string[]; summary: { src: number; slv: number; disabled: number; orphans: number } };
 export type WsStreaming = { machine: { id: string; state: string; type: string; spot: boolean; since: string } | null; grafana: string; console: string; actions: string[] };
 export type WsCommand = { status: string; done: boolean; output: string; error: string };
+export type CkRow = { key: string; watermarks: Record<string, string>; run_id: string | null; updated_at: string | null; status: string | null; by: string | null; action: string | null; previous?: Record<string, string> | null };
+export type WsCheckpoint = {
+  spec: { job_name: string; type: "offset" | "timestamp" | "int" | "string"; single: boolean; runner: "orchestrator" | "kafka-machine"; units: string[]; topic: string | null; note: string; mode: string; column?: string | null };
+  latest: CkRow | null; history: CkRow[]; blocked: string | null; paused: boolean;
+};
+export type CkAt = { at: string; found: Record<string, number | null>; watermarks: Record<string, string>; current: Record<string, string> };
 export type StreamUnit = { unit: string; label: string; enabled: string; active: string; on: boolean; kind: "timer" | "service"; since: string | null };
 export type WsStreamState = { available: false; machine_state: string | null } | {
   available: true; as_of: string; flag: boolean | null; flag_since: string | null; units: StreamUnit[];
