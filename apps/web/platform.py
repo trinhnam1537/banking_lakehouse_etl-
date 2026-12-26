@@ -412,7 +412,7 @@ def stage_view(runs: Dict[str, List[Dict[str, Any]]], now: dt.datetime) -> List[
         rs = sorted(runs.get(job) or [], key=lambda r: str(r.get("run_key")), reverse=True)
         last = rs[0] if rs else None
         t = _ts(last.get("ended_at") or last.get("started_at")) if last else None
-        age = (now - t).total_seconds() / 60 if t else None
+        age = max(0.0, (now - t).total_seconds() / 60) if t else None  # dong ho hai may lech vai giay
         m = (last or {}).get("metrics") or {}
         out.append({"id": job, "label": label, "target": target, "unit": unit,
                     "status": last and last.get("status"), "last_at": t and t.isoformat(),
