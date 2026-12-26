@@ -302,9 +302,18 @@ export type WsEntry = {
 export type WsEntries = { entries: WsEntry[]; domains: string[]; summary: { src: number; slv: number; disabled: number; orphans: number } };
 export type WsStreaming = { machine: { id: string; state: string; type: string; spot: boolean; since: string } | null; grafana: string; console: string; actions: string[] };
 export type WsCommand = { status: string; done: boolean; output: string; error: string };
+export type StreamUnit = { unit: string; label: string; enabled: string; active: string; on: boolean; kind: "timer" | "service"; since: string | null };
+export type WsStreamState = { available: false; machine_state: string | null } | {
+  available: true; as_of: string; flag: boolean | null; flag_since: string | null; units: StreamUnit[];
+  containers: { name: string; state: string; status: string; on: boolean }[]; groups: { group: string; state: string | null; lag: number | null }[];
+  clickhouse: { available: boolean; ingest_on: boolean | null; error: string | null; tables: { name: string; engine: string; rows: number | null; bytes: number | null }[];
+    events: { last_event_ts: string | null; last_ingested_at: string | null; rows_5m: number | null; rows_1h: number | null; p95_latency_ms: number | null } | null;
+    alerts_24h: { rule: string; severity: string; count: number | null; last_at: string }[];
+    recent: { created_at: string; rule: string; severity: string; card: string; amt: number | null; merchant: string }[] };
+};
 export type WsAccess = {
   user: string; source_identity: string; role: string | null; profile: string | null; signed_in_at: number | null; stepup_left: number;
-  stepup_minutes: number; can_operate: boolean; policies: Record<"read" | "operator" | "console", { Statement: { Action: string | string[]; Resource?: string | string[] }[] }>;
+  stepup_minutes: number; can_operate: boolean; policies: Record<"read" | "operator" | "console" | "status", { Statement: { Action: string | string[]; Resource?: string | string[] }[] }>;
 };
 
 // ---------------------------------------------------------------- Dữ liệu: chi tiết bảng (Catalog Explorer)

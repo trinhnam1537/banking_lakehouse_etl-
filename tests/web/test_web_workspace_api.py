@@ -99,3 +99,25 @@ def test_proxy_chuyen_tiep_grafana_dung_nguoi_va_giu_cookie_grafana(env):
     assert str(q.url) == "http://10.0.1.5:3000/grafana/api/ds/query?from=now-1h" and q.method == "POST"
     assert q.headers["x-webauth-user"] == "de@x.vn" and q.headers["host"] == "app.example"
     assert "secret" not in q.headers.get("cookie", "") and "grafana_session=g1" in q.headers["cookie"]
+
+
+def test_tinh_trang_streaming_xem_duoc_khong_can_dang_nhap_lai(env):
+    _fake(env)
+    env.mp.setattr(WS, "kafka_instance", lambda s: {"id": "i-1", "state": "running", "ip": "10.0.0.1", "type": "t3.medium", "spot": True, "since": ""})
+    env.mp.setattr(WS.Aws, "status", lambda self: "STATUS")
+    seen = []
+    env.mp.setattr(WS, "stream_state", lambda s, iid: seen.append((s, iid)) or {"flag": False, "units": []})
+    assert client(env).get("/api/ws/streaming/state").status_code == 403          # nhân viên: không
+    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 3600})
+    r = c.get("/api/ws/streaming/state").json()
+    assert r["available"] and r["flag"] is False and "as_of" in r and seen == [("STATUS", "i-1")]
+    c.get("/api/ws/streaming/state")
+    assert len(seen) == 1                                                          # nhớ 20 giây
+
+
+def test_tinh_trang_streaming_khi_may_tat(env):
+    _fake(env)
+    env.mp.setattr(WS, "kafka_instance", lambda s: {"id": "i-1", "state": "stopped", "ip": None, "type": "t3.medium", "spot": True, "since": ""})
+    env.mp.setattr(WS, "stream_state", lambda s, iid: pytest.fail("không được gửi lệnh khi máy tắt"))
+    c = client(env, claims={**PLATFORM, "auth_time": time.time()})
+    assert c.get("/api/ws/streaming/state").json() == {"available": False, "machine_state": "stopped"}
