@@ -28,6 +28,7 @@ from apps.web import mlops as M
 from apps.web import monitor as MN
 from apps.web import platform as PF
 from apps.web import proxy as PX
+from apps.web import reports as RP
 from apps.web import sqlguard as SG
 from apps.web import workspace as WS
 from apps.web.assistant import Assistant
@@ -335,6 +336,25 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         node = một nút (vd. tbl:silver_cards.card_authorization): chỉ trả phần đi qua nút đó."""
         g = svc.cache.get(("lineage",), 300, lambda: LN.graph(WS.entries_view(WS.configs(aws.read()))["entries"]))
         return LN.around(g, node, depth) if node else g
+
+    def _reports():
+        """(s3, bucket, danh sách) - cache 2 phút."""
+        s = RP.session(aws)
+        s3 = s.client("s3", region_name=D.REGION)
+        bucket = os.environ.get("FINGRAPH_LAKEHOUSE_BUCKET") or svc.cache.get(
+            ("lake-bucket",), 86400, lambda: f"fingraph-lakehouse-{D.ENV}-{s.client('sts').get_caller_identity()['Account']}")
+        items = svc.cache.get(("reports",), 120, lambda: RP.image_reports() + RP.s3_reports(s3, bucket))
+        return s3, bucket, items
+
+    @app.get("/api/reports")
+    def reports_list(user: Platform):
+        """Trung tâm báo cáo: báo cáo mô hình (trong image), vòng gợi ý tuần, benchmark, chi phí, backfill (S3)."""
+        return RP.catalog(_reports()[2])
+
+    @app.get("/api/reports/item")
+    def reports_item(user: Platform, id: Annotated[str, Query(min_length=5, max_length=400, pattern=r"^(img|s3):[\w./=-]+$")]):
+        s3, bucket, items = _reports()
+        return RP.read(next((i for i in items if i["id"] == id), None), s3, bucket)
 
     @app.get("/api/data/table/{db}/{table}")
     def data_table(user: User, db: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")], table: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")]):

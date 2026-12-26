@@ -382,3 +382,15 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .backfill-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .bf-steps { margin: 8px 0; padding-left: 1.4rem; display: grid; gap: 4px; font-size: .9rem; }
 .panel.inset { margin-top: 12px; background: var(--bg-2, transparent); }
+
+/* Trung tâm báo cáo */
+.report-grid { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; align-items: start; }
+.report-list { max-height: 80vh; overflow: auto; }
+.report-list input { width: 100%; margin-bottom: 8px; }
+.report-list ul { list-style: none; margin: 4px 0 10px; padding-left: 8px; }
+.report-list li button { text-align: left; padding: 2px 0; word-break: break-all; }
+.report-list li button.on { font-weight: 700; }
+.report-list li button { display: block; width: 100%; }
+.report-list li span { display: block; }
+.report-list li small { display: block; color: var(--muted, #888); font-size: .75rem; }
+@media (max-width: 900px) { .report-grid { grid-template-columns: 1fr; } }
