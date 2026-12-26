@@ -56,6 +56,7 @@ def run_sql(session, workgroup: str, sql: str, timeout_s: int = 90, max_rows: in
     athena = session.client("athena", region_name=REGION)
     qid = athena.start_query_execution(QueryString=sql, WorkGroup=workgroup)["QueryExecutionId"]
     deadline = time.monotonic() + timeout_s
+    wait = 0.15                                  # truy vấn nhỏ xong trong ~0,7 s: hỏi dày lúc đầu rồi giãn dần (tối đa 1 s)
     while True:
         st = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
         if st["State"] in ("SUCCEEDED", "FAILED", "CANCELLED"):
@@ -63,7 +64,8 @@ def run_sql(session, workgroup: str, sql: str, timeout_s: int = 90, max_rows: in
         if time.monotonic() > deadline:
             athena.stop_query_execution(QueryExecutionId=qid)
             raise QueryError(f"Truy vấn quá {timeout_s}s")
-        time.sleep(0.6)
+        time.sleep(wait)
+        wait = min(1.0, wait * 1.5)
     if st["State"] != "SUCCEEDED":
         raise QueryError(explain_error(st.get("StateChangeReason", "")))
     out: List[Dict[str, Any]] = []
