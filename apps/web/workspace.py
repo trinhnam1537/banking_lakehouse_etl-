@@ -251,6 +251,22 @@ def transform_job(name: str, prefix: str = D.PREFIX) -> str:
     return f"{prefix}-{layer}-iceberg-maintenance" if rest == "iceberg_maintenance" else f"{prefix}-{layer}-spark"
 
 
+def deployed_glue_jobs(glue) -> Optional[set]:
+    """Tên các Glue job đang có (None nếu không đọc được: khi đó không lọc gì)."""
+    try:
+        return {j["Name"] for p in glue.get_paginator("get_jobs").paginate() for j in p.get("Jobs", [])}
+    except Exception as e:  # noqa: BLE001
+        print(f"[ws] get_jobs: {type(e).__name__}", flush=True)
+        return None
+
+
+def live_transforms(glue, transforms=TRANSFORMS) -> List[str]:
+    """Transform có Glue job thật. Transform có trong code nhưng hạ tầng chưa tạo job (vd. iceberg_maintenance khi
+    chưa bật ở Terraform) bị ẩn: nút Chạy sẽ hỏng."""
+    have = deployed_glue_jobs(glue)
+    return [t for t in transforms if have is None or transform_job(t) in have]
+
+
 def _glue_runs(glue, job_name: str, n: int = 100) -> List[Dict[str, Any]]:
     try:
         return glue.get_job_runs(JobName=job_name, MaxResults=min(n, 200)).get("JobRuns", [])
@@ -320,13 +336,14 @@ def job_catalog(session) -> Dict[str, Any]:
     glue = session.client("glue", region_name=D.REGION)
     cfgs = configs(session)
     logs = {layer: ddb.Table(log) for layer, (_c, log) in PF.job_tables().items()}
+    live = live_transforms(glue)
     with ThreadPoolExecutor(12) as ex:
         futs = {f"{layer}.{it['job_name']}": ex.submit(_recent, logs[layer], it["job_name"], 5)
                 for layer, items in cfgs.items() for it in items if it.get("enabled", True)}
-        gfuts = [ex.submit(_glue_runs, glue, j) for j in sorted({transform_job(t) for t in TRANSFORMS})]
+        gfuts = [ex.submit(_glue_runs, glue, j) for j in sorted({transform_job(t) for t in live})]
         runs = {k: [run_row(r) for r in f.result()] for k, f in futs.items()}
         xfm = _by_transform([j for f in gfuts for j in f.result()])
-    rows = catalog_rows(cfgs, runs, xfm)
+    rows = catalog_rows(cfgs, runs, xfm, transforms=live)
     return {"jobs": rows, "layers": LAYERS, "summary": {
         "jobs": len(rows), "enabled": sum(r["enabled"] for r in rows), "scheduled": sum(r["schedule_on"] and not r["paused"] for r in rows),
         "paused": sum(r["paused"] for r in rows), "running": sum(r["running"] for r in rows),
@@ -350,6 +367,8 @@ def job_detail(session, job_id: str) -> Dict[str, Any]:
     layer, name = check_job(job_id)
     if layer == "xfm":
         glue = session.client("glue", region_name=D.REGION)
+        if name not in live_transforms(glue, [name]):
+            raise LookupError(f"Transform {name} chưa có Glue job {transform_job(name)} trên AWS (hạ tầng chưa bật).")
         runs = _by_transform(_glue_runs(glue, transform_job(name), 200)).get(name, [])
         return {"id": job_id, "layer": layer, "layer_label": LAYERS[layer], "name": name, "glue_job": transform_job(name), "enabled": True,
                 "config": None, "yaml": None, "runs": runs[:30], "paused": False}
@@ -475,7 +494,10 @@ def run_job(session, job_id: str, who: str, dry_run: bool = False) -> Dict[str, 
         if dry_run:
             raise Refused("Transform không có chế độ chạy thử.")
         glue = session.client("glue", region_name=D.REGION)
-        rid = glue.start_job_run(JobName=transform_job(name), Arguments={"--TRANSFORM": name})["JobRunId"]
+        try:
+            rid = glue.start_job_run(JobName=transform_job(name), Arguments={"--TRANSFORM": name})["JobRunId"]
+        except glue.exceptions.EntityNotFoundException:
+            raise Refused(f"Chưa có Glue job {transform_job(name)} trên AWS (hạ tầng chưa bật): không chạy được.") from None
         return {"ok": True, "job_id": job_id, "status": "STARTED", "run_id": rid, "glue_run_id": rid}
     out = _invoke_trigger(session, {"job_id": job_id, "dry_run": dry_run, "trigger": {"type": "app", "user": who}})
     if not out.get("ok", False):

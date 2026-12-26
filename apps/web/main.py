@@ -419,7 +419,9 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
                 queries.add(qid, user.id, None, safe, session=getter)
                 return {"qid": qid, "sql": safe, "kind": c["kind"], "target": c["target"]}
         try:                                    # kiểm câu lệnh trước khi chạm AWS
-            safe = D.statement(body.sql)
+            # LIMIT tự thêm = trần CSV: màn hình vẫn đọc từng trang 1.000 dòng, nhưng Tải CSV ra đủ kết quả
+            # (trước: LIMIT 1000 nên CSV gần như luôn chỉ có 1.000 dòng). Athena tính tiền theo dữ liệu quét, không theo số dòng.
+            safe = D.statement(body.sql, PF.CSV_MAX)
         except ValueError as e:
             raise HTTPException(400, str(e))
         p, s = _data(user)

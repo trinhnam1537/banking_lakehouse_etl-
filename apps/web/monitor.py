@@ -178,11 +178,7 @@ def history(session, days: int, now: Optional[dt.datetime] = None) -> Dict[str, 
 
 def glue_jobs(glue) -> Optional[set]:
     """Tên các Glue job đang có (None nếu không đọc được: khi đó không lọc gì)."""
-    try:
-        return {j["Name"] for p in glue.get_paginator("get_jobs").paginate() for j in p.get("Jobs", [])}
-    except Exception as e:  # noqa: BLE001
-        print(f"[monitor] get_jobs: {type(e).__name__}", flush=True)
-        return None
+    return WS.deployed_glue_jobs(glue)
 
 
 def open_alerts(session) -> List[Dict[str, Any]]:

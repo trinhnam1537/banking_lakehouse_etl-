@@ -112,7 +112,7 @@ def test_api_chay_bat_dong_bo(env, monkeypatch):
     monkeypatch.setattr(PF.Sessions, "get", lambda self, p: FakeSession(a))
     c = client(env)
     r = c.post("/api/data/query", headers=H, json={"sql": "select n, s from t"})
-    assert r.status_code == 200 and a.sql.endswith("LIMIT 1000")
+    assert r.status_code == 200 and a.sql.endswith("LIMIT 100000")  # trần CSV: Tải CSV ra đủ kết quả
     qid = r.json()["qid"]
     st = c.get(f"/api/data/query/{qid}").json()
     assert st["state"] == "SUCCEEDED" and st["rows"] == [[10, "a"], [9, None]] and st["scanned_bytes"] == 3 * 1024 ** 3

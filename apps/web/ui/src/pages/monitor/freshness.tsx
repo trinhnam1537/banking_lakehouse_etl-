@@ -16,9 +16,11 @@ const lakeTime = (s: string | null) => (s ? when(s.replace(" UTC", "Z").replace(
 export function Freshness() {
   const q = useQuery({ queryKey: ["mon", "fresh"], queryFn: () => get<MonFresh>("/api/monitor/freshness") });
   const op = useOperate(MON_KEYS);
-  const [all, setAll] = useState(false);
+  const [pick, setAll] = useState<boolean | null>(null);
   return <Load q={q} lines={8}>{(d) => {
     const s = d.summary;
+    // Chưa dataset nào có ngưỡng đang theo dõi (vd. lịch batch tắt khi demo): mặc định hiện hết, xem tuổi lần ghi cuối
+    const all = pick ?? (s.tracked + s.late === 0);
     const shown = all ? d.rows : d.rows.filter((r) => r.state !== "none");
     return <>
       <OpDone op={op} />
