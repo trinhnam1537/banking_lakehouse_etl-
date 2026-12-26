@@ -716,6 +716,16 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def ws_job(user: Platform, job_id: JobId):
         return svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(aws.read(), job_id))
 
+    @app.get("/api/ws/jobs/{job_id}/flow")
+    def ws_job_flow(user: Platform, job_id: JobId):
+        """Các chặng dữ liệu đi qua job theo entry đang chạy (apps/web/lineage.py job_flow)."""
+        def build():
+            layer, name = WS.check_job(job_id)
+            conf = WS._config(WS.config_item(aws.read(), job_id)[3]) if layer != "xfm" else {}
+            entries = svc.cache.get(("ws-entries",), 60, lambda: WS.entries_view(WS.configs(aws.read())))["entries"]
+            return LN.job_flow(layer, name, conf, entries)
+        return svc.cache.get(("ws-flow", job_id), 30, build)
+
     backfills = BK.Runs()
 
     @app.post("/api/ws/jobs/{job_id}/backfill/plan")
@@ -787,14 +797,14 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def ws_pause(user: Operator, job_id: JobId, body: PauseIn):
         A.audit(user, "ws_job_pause", job_id=job_id, reason=body.reason, app="web")
         out = WS.set_paused(aws.operator(user.name), job_id, True, user.name, body.reason)
-        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",), ("ws-flow", job_id))
         return out
 
     @app.post("/api/ws/jobs/{job_id}/resume")
     def ws_resume(user: Operator, job_id: JobId):
         A.audit(user, "ws_job_resume", job_id=job_id, app="web")
         out = WS.set_paused(aws.operator(user.name), job_id, False, user.name)
-        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",), ("ws-flow", job_id))
         return out
 
     # ------------------------------------------------------------ sửa entry YAML: kiểm như CI, ghi hotfix, đồng bộ lại từ main
@@ -820,7 +830,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         out = EN.save_hotfix(table, layer, name, body.yaml, item, user.name, body.expect_sha)
         if out.get("changed"):
             A.audit(user, "ws_config_hotfix", job_id=job_id, old_sha=out.get("old_sha"), new_sha=out["sha"], origin=out.get("origin"), app="web")
-            _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+            _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",), ("ws-flow", job_id))
         return out
 
     @app.post("/api/ws/jobs/{job_id}/config/resync")
@@ -828,7 +838,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         layer, name, table, item = WS.config_item(aws.config(user.name), job_id)
         out = EN.resync(table, layer, name, item, body.expect_sha)
         A.audit(user, "ws_config_resync", job_id=job_id, old_sha=out.get("old_sha"), new_sha=out["sha"], app="web")
-        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",), ("ws-flow", job_id))
         return out
 
     # ------------------------------------------------------------ checkpoint (apps/web/checkpoints.py)

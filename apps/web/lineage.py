@@ -150,3 +150,106 @@ def around(g: Dict[str, Any], center: str, depth: int = 6) -> Dict[str, Any]:
     edges = [e for e in g["edges"] if e["from"] in keep and e["to"] in keep
              and (level[e["to"]] - level[e["from"]] == 1)]
     return {"center": center, "nodes": sorted(nodes, key=lambda n: (n["level"], n["kind"], n["label"])), "edges": edges}
+
+
+# ------------------------------------------------------------------ flow bên trong một job (tab Flow trên trang job)
+
+PROFILE_LABEL = {"src-shell": "Glue Python shell dùng chung", "src-vpc": "Glue Python shell trong VPC (tới Postgres corebank)",
+                 "src-spark": "Glue Spark dùng chung", "edge": "máy Kafka (systemd timer fingraph-kafka-sink, không qua Glue)"}
+CDC_LABEL = {"cdc1": "tăng dần theo mốc (chỉ đọc phần mới)", "cdc5": "chụp toàn bộ mỗi lần (không có mốc)"}
+_HIDE = re.compile(r"pass|token|secret_value|headers|cookie", re.I)
+_FROM = re.compile(r"\bFROM\s+([\w.\"]+)", re.I)
+
+
+def _scalars(block: Any, limit: int = 8) -> List[str]:
+    """Các khoá đơn giản của khối nguồn (bỏ mật khẩu / header), dạng `khoá: giá trị`."""
+    out = []
+    for k, v in (block or {}).items():
+        if _HIDE.search(k) or k == "query":
+            continue
+        if isinstance(v, dict):
+            v = ", ".join(f"{a}={b}" for a, b in list(v.items())[:4])
+        elif isinstance(v, list):
+            v = ", ".join(map(str, v[:3])) + (" …" if len(v) > 3 else "")
+        out.append(f"{k}: {v}")
+    return out[:limit]
+
+
+def _uses(tables: Iterable[str], xfms: Dict[str, Dict[str, List[str]]]) -> List[Dict[str, Any]]:
+    """Transform và trang app đọc các bảng này."""
+    tables = set(tables)
+    out = [{"label": TRANSFORM_LABEL.get(n, n), "job": None if n.startswith("recsys.") else f"xfm.{n}",
+            "detail": ", ".join(sorted(tables & set(io["reads"])))} for n, io in xfms.items() if tables & set(io["reads"])]
+    out += [{"label": p["label"], "path": p["path"], "detail": ", ".join(sorted(tables & set(p["reads"])))}
+            for p in APP_PAGES.values() if tables & set(p["reads"])]
+    return out
+
+
+def _table_link(name: str) -> Dict[str, str]:
+    db, _, t = name.partition(".")
+    return {"table": f"/du-lieu/bang/{db}/{t}", "sql": f"SELECT * FROM {name} LIMIT 100"}
+
+
+def job_flow(layer: str, name: str, conf: Dict[str, Any], entries: List[Dict[str, Any]],
+             xfms: Optional[Dict[str, Dict[str, List[str]]]] = None) -> Dict[str, Any]:
+    """Thuần. Các chặng dữ liệu đi qua MỘT job, theo đúng entry đang chạy (conf = config JSON trong job_config).
+    entries = WS.entries_view(...)["entries"] (nối nguồn -> silver qua dataset). Mỗi chặng: kind, title, lines, links."""
+    xfms = transforms() if xfms is None else xfms
+    steps: List[Dict[str, Any]] = []
+    if layer == "src":
+        st = conf.get("source_type") or "?"
+        block = conf.get(st) or {}
+        lines = _scalars(block)
+        q = block.get("query") if isinstance(block, dict) else None
+        if q:
+            lines.insert(0, f"bảng: {', '.join(dict.fromkeys(m.strip(chr(34)) for m in _FROM.findall(q)))}")
+        steps.append({"kind": "source", "title": f"Nguồn {st}", "lines": lines, "query": q})
+        cdc = conf.get("cdc") or {}
+        mode = cdc.get("mode") or "cdc1"
+        mark = ("offset từng partition (Kafka)" if st == "kafka" else
+                f"cột {cdc.get('watermark_column')} ({cdc.get('watermark_type', '?')}), bắt đầu từ {cdc.get('initial_watermark', '–')}"
+                if cdc.get("watermark_column") else "không có")
+        steps.append({"kind": "checkpoint", "title": "Đọc tăng dần", "lines": [f"{mode}: {CDC_LABEL.get(mode, mode)}", f"mốc: {mark}"],
+                      "tab": "checkpoint" if mode != "cdc5" else None})
+        rt, sch = conf.get("runtime") or {}, conf.get("schedule") or {}
+        prof = rt.get("profile") or "src-shell"
+        steps.append({"kind": "run", "title": "Chạy", "lines": [
+            PROFILE_LABEL.get(prof, prof), f"lịch: {sch.get('expression', '–')} ({'bật' if sch.get('enabled') else 'tắt / chạy tay'})",
+            f"timeout {rt.get('timeout_minutes', '–')} phút"] + ([f"{rt['workers']} × {rt.get('worker_type', '')}"] if rt.get("workers") else [])})
+        ds = (conf.get("target") or {}).get("dataset")
+        steps.append({"kind": "landing", "title": "Ghi landing", "lines": [
+            f"s3://…/landing/{ds}/ingest_date=…/ (ndjson.gz)" if ds else "chưa khai target.dataset",
+            "manifest _manifests/… (1 file / lần chạy) → silver đọc theo manifest"]
+            + ([f"tối đa {conf['target']['max_records_per_file']:,} bản ghi / file"] if (conf.get("target") or {}).get("max_records_per_file") else [])})
+        silvers = [e for e in entries if e["layer"] == "slv" and ds and e.get("dataset") == ds]
+        steps.append({"kind": "silver", "title": "Kích silver (orchestrator)", "lines": [] if silvers else ["không entry silver nào đọc dataset này"],
+                      "links": [{"label": e["name"], "job": e["id"], "detail": e.get("target") or ""} for e in silvers]})
+        targets = [e["target"] for e in silvers if e.get("target")]
+        steps.append({"kind": "uses", "title": "Dùng tiếp", "links": [{"label": t, **_table_link(t)} for t in targets] + _uses(targets, xfms)})
+    elif layer == "slv":
+        src = conf.get("source") or {}
+        ds = src.get("dataset")
+        ups = [e for e in entries if e["layer"] == "src" and ds and e.get("dataset") == ds]
+        steps.append({"kind": "landing", "title": "Đọc manifest landing", "lines": [f"landing/{ds}" if ds else "chưa khai source.dataset",
+                      "mỗi manifest (một lần chạy nguồn) một lần chạy silver"],
+                      "links": [{"label": e["name"], "job": e["id"], "detail": e.get("kind") or ""} for e in ups]})
+        cols, tech = conf.get("columns") or [], conf.get("technical") or {}
+        steps.append({"kind": "transform", "title": "Chuyển cột", "lines": [
+            f"{len(cols)} cột khai báo", f"khoá: {', '.join(tech.get('keys') or []) or '–'}", f"partition: {tech.get('partition_date', '–')}"]})
+        ql = conf.get("quality") or {}
+        steps.append({"kind": "quality", "title": "Kiểm chất lượng", "tab": "quality", "lines": [
+            f"not null: {len(ql.get('not_null') or [])} cột", f"trùng khoá: {ql.get('duplicate_keys', '–')}",
+            f"tỷ lệ lỗi ép kiểu tối đa: {ql.get('max_cast_error_ratio', '–')}", f"số dòng tối thiểu: {ql.get('min_rows', '–')}"]})
+        tg, wr = conf.get("target") or {}, conf.get("writer") or {}
+        table = f"{tg.get('database')}.{tg.get('table')}" if tg.get("table") else None
+        steps.append({"kind": "table", "title": "Ghi bảng silver (Iceberg)", "lines": [f"writer: {wr.get('type', 'simple')} / {wr.get('mode', '–')}"],
+                      "links": [{"label": table, **_table_link(table)}] if table else []})
+        steps.append({"kind": "uses", "title": "Dùng tiếp", "links": _uses([table] if table else [], xfms)})
+    else:
+        io = xfms.get(name) or {"reads": [], "writes": []}
+        steps.append({"kind": "table", "title": "Đọc", "links": [{"label": t, **_table_link(t)} for t in io["reads"]],
+                      "lines": [] if io["reads"] else ["không đọc bảng lake (vd. nạp schema từ file)"]})
+        steps.append({"kind": "transform", "title": f"Transform {name}", "lines": ["Glue job dùng chung, --TRANSFORM " + name]})
+        steps.append({"kind": "table", "title": "Ghi", "links": [{"label": t, **_table_link(t)} for t in io["writes"]]})
+        steps.append({"kind": "uses", "title": "Dùng tiếp", "links": _uses(io["writes"], xfms)})
+    return {"layer": layer, "name": name, "steps": steps}

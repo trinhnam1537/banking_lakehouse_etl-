@@ -8,6 +8,7 @@ import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, t
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 import { CheckpointPanel } from "./checkpoint";
+import { JobFlowPanel } from "./job-flow";
 import { EntryEditor } from "./entry-editor";
 import { StreamJobs } from "./stream-job";
 import { chEditor, StreamState } from "./stream-state";
@@ -78,13 +79,21 @@ function JobTable({ rows }: { rows: WsJob[] }) {
   );
 }
 
+/** Tab của trang job theo tầng: src có mốc, slv có chất lượng + backfill, transform không có entry YAML. */
+export const jobTabs = (d: { layer: string }) => ([["flow", "Flow"], ["runs", "Lần chạy"],
+  ...(d.layer !== "xfm" ? [["config", "Config & YAML"]] : []), ...(d.layer === "src" ? [["checkpoint", "Checkpoint"]] : []),
+  ...(d.layer === "slv" ? [["quality", "Chất lượng"], ["backfill", "Backfill"]] : [])] as [string, string][]);
+
 export function JobPage() {
   const { id = "" } = useParams();
   const q = useQuery({ queryKey: ["ws", "job", id], queryFn: () => get<WsJobDetail>(`/api/ws/jobs/${id}`),
     refetchInterval: (qq) => (qq.state.data?.runs.some((r) => r.status === "RUNNING" || r.status === "STARTED") ? 10_000 : 60_000) });
-  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["ws", "cfg", id], ["ws", "entries"], ["ws", "ckpt", id], ["mon"]]);
-  const [sp] = useSearchParams();
+  const op = useOperate([["ws", "job", id], ["ws", "jobs"], ["ws", "cfg", id], ["ws", "flow", id], ["ws", "entries"], ["ws", "ckpt", id], ["mon"]]);
+  const [sp, setSp] = useSearchParams();
   const [open, setOpen] = useState<string | null>(sp.get("run"));   // ?run=<id>: mở sẵn log lần chạy (link từ trang Giám sát)
+  // Tab trong URL (?tab=) để gửi link đúng chỗ; ?run= mở thẳng tab Lần chạy
+  const tab = sp.get("tab") ?? (sp.get("run") ? "runs" : "flow");
+  const setTab = (t: string) => setSp((cur) => { const n = new URLSearchParams(cur); n.set("tab", t); n.delete("run"); return n; }, { replace: true });
   const reason = useRef("");
   const d = q.data;
   const pipe = d && d.layer !== "xfm";
@@ -114,7 +123,10 @@ export function JobPage() {
           <Stat label="Đích" value={d.target ?? d.glue_job ?? "–"} />
           <Stat label="Chủ entry" value={d.owner || "–"} sub={d.config_sha ? `cấu hình ${d.config_sha.slice(0, 10)}` : undefined} />
         </dl>
-        <section className="panel"><h2>Lần chạy</h2>
+        <div className="tabs" role="tablist" aria-label="Phần của job">{jobTabs(d).map(([k, label]) =>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}</div>
+        {tab === "flow" && <><JobFlowPanel id={id} onTab={setTab} /><JobLineage layer={d.layer} name={d.name} /></>}
+        {tab === "runs" && <section className="panel"><h2>Lần chạy</h2>
           {d.runs.length ? <div className="scroll"><table>
             <thead><tr><th>Bắt đầu</th><th>Kết quả</th><th className="num">Thời gian</th><th className="num">Dòng ghi</th>{d.layer === "slv" && <th>Chất lượng</th>}<th>Kích bởi</th><th /></tr></thead>
             <tbody>{d.runs.map((r) => [
@@ -133,12 +145,12 @@ export function JobPage() {
               open === r.run_id ? <tr key={`${r.run_id}-log`}><td colSpan={d.layer === "slv" ? 7 : 6}><RunLogs id={id} run={r} /></td></tr> : null,
             ])}</tbody>
           </table></div> : <p>Chưa có lần chạy nào được ghi.</p>}
-        </section>
-        {d.quality_trend && <QualityTrendPanel t={d.quality_trend} />}
-        {d.layer === "src" && <CheckpointPanel id={id} op={op} />}
-        {d.layer === "slv" && <BackfillPanel id={id} op={op} />}
-        <JobLineage layer={d.layer} name={d.name} />
-        {pipe && <EntryEditor id={id} op={op} />}
+        </section>}
+        {tab === "config" && pipe && <EntryEditor id={id} op={op} />}
+        {tab === "checkpoint" && d.layer === "src" && <CheckpointPanel id={id} op={op} />}
+        {tab === "quality" && d.layer === "slv" && (d.quality_trend ? <QualityTrendPanel t={d.quality_trend} />
+          : <Notice title="Chưa có số liệu chất lượng">Mỗi lần chạy silver ghi số dòng vào / ra, lỗi ép kiểu, trùng khoá; tab này vẽ xu hướng khi đã có vài lần chạy.</Notice>)}
+        {tab === "backfill" && d.layer === "slv" && <BackfillPanel id={id} op={op} />}
       </>}</Load>
       {op.dialog}
     </Page>

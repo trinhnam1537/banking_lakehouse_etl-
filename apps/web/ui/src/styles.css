@@ -405,3 +405,18 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .pipe-node b { display: block; font-size: .85rem; }
 .pipe-node.k-topic, .pipe-node.k-group { border-left-color: var(--s1); } .pipe-node.k-table, .pipe-node.k-landing { border-left-color: var(--s2); }
 .pipe-node.k-ddb, .pipe-node.k-ch { border-left-color: var(--s3); } .pipe-node.k-grafana, .pipe-node.k-job { border-left-color: var(--s4); }
+/* Flow trong trang job: chặng có nhiều dòng */
+.pipe.flow-steps { align-items: stretch; flex-wrap: wrap; overflow-x: visible; row-gap: 14px; }
+.pipe.flow-steps .pipe-node { flex: 1 1 200px; min-width: 200px; max-width: 300px; }
+.pipe.flow-steps .pipe-node + .pipe-node::before { top: 22px; transform: none; }
+.flow-lines, .flow-links { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: .8rem; display: grid; gap: 3px; }
+.flow-lines li::before, .flow-links li::before { content: none; }
+.flow-lines li, .flow-links li { padding-left: 0; }
+.flow-lines li { color: var(--ink-2); word-break: break-word; }
+.flow-links li b { display: inline; font-size: .8rem; word-break: break-all; }
+.flow-links li small { display: block; text-transform: none; letter-spacing: 0; }
+.flow-links a { color: var(--brand); }
+.flow-sql { margin-left: 6px; font-size: .7rem; }
+.pipe-node.k-source, .pipe-node.k-checkpoint { border-left-color: var(--s1); } .pipe-node.k-run, .pipe-node.k-silver { border-left-color: var(--s2); }
+.pipe-node.k-transform, .pipe-node.k-quality { border-left-color: var(--s3); } .pipe-node.k-uses { border-left-color: var(--s4); }
+.pipe-node details { margin-top: 6px; font-size: .8rem; } .pipe-node details pre { max-width: 260px; overflow-x: auto; }
