@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from apps.portal import auth as A
 from apps.portal import data as D
 from apps.portal import ops as O
+from apps.web import entries as EN
 from apps.web import login as LG
 from apps.web import mlops as M
 from apps.web import monitor as MN
@@ -64,6 +65,15 @@ class SqlIn(BaseModel):
 
 class RunIn(BaseModel):
     dry_run: bool = False
+
+
+class ConfigIn(BaseModel):
+    yaml: str = Field(min_length=10, max_length=60000)
+    expect_sha: str = Field(default="", max_length=80)
+
+
+class ResyncIn(BaseModel):
+    expect_sha: str = Field(default="", max_length=80)
 
 
 class PauseIn(BaseModel):
@@ -123,7 +133,12 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             print(f"[api] {request.method} {request.url.path}: {type(e).__name__}: {str(e)[:300]}", flush=True)
             return JSONResponse({"detail": text or str(e)}, status)
         return handler
-    for exc, status, text in ((D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (WS.Refused, 409, None),
+    @app.exception_handler(EN.Invalid)
+    async def invalid_entry(request: Request, e: EN.Invalid):
+        text = "; ".join((f"Dòng {x['line']}: " if x.get("line") else "") + x["message"] for x in e.errors)
+        return JSONResponse({"detail": f"Entry không hợp lệ: {text}"[:1500], "errors": e.errors}, 422)
+
+    for exc, status, text in ((EN.Conflict, 409, None), (D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (WS.Refused, 409, None),
                               (M.NotConfigured, 503, None),
                               (ConnectionError, 503, None), (Exception, 500, "Chưa lấy được dữ liệu. Hãy thử lại sau ít phút.")):
         app.add_exception_handler(exc, fail(status, text))
@@ -511,6 +526,40 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def ws_resume(user: Operator, job_id: JobId):
         A.audit(user, "ws_job_resume", job_id=job_id, app="web")
         out = WS.set_paused(aws.operator(user.name), job_id, False, user.name)
+        _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        return out
+
+    # ------------------------------------------------------------ sửa entry YAML: kiểm như CI, ghi hotfix, đồng bộ lại từ main
+    @app.get("/api/ws/jobs/{job_id}/config")
+    def ws_config(user: Platform, job_id: JobId):
+        from urllib.parse import quote
+
+        layer, name, _, item = WS.config_item(aws.read(), job_id)
+        v = EN.view(layer, name, item)
+        edit = f"https://github.com/{MN.GITHUB_REPO}/edit/main/{quote(v['path'])}" if v.get("path") else None
+        return {**v, "layer": layer, "name": name, "github_edit": edit}
+
+    @app.post("/api/ws/jobs/{job_id}/config/check")
+    def ws_config_check(user: Platform, job_id: JobId, body: ConfigIn):
+        layer, name, _, item = WS.config_item(aws.read(), job_id)
+        out = EN.check(layer, name, body.yaml, item)
+        out.pop("raw", None)
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/config")
+    def ws_config_save(user: Operator, job_id: JobId, body: ConfigIn):
+        layer, name, table, item = WS.config_item(aws.config(user.name), job_id)
+        out = EN.save_hotfix(table, layer, name, body.yaml, item, user.name, body.expect_sha)
+        if out.get("changed"):
+            A.audit(user, "ws_config_hotfix", job_id=job_id, old_sha=out.get("old_sha"), new_sha=out["sha"], origin=out.get("origin"), app="web")
+            _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/config/resync")
+    def ws_config_resync(user: Operator, job_id: JobId, body: ResyncIn):
+        layer, name, table, item = WS.config_item(aws.config(user.name), job_id)
+        out = EN.resync(table, layer, name, item, body.expect_sha)
+        A.audit(user, "ws_config_resync", job_id=job_id, old_sha=out.get("old_sha"), new_sha=out["sha"], app="web")
         _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
         return out
 
