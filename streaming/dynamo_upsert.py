@@ -171,7 +171,8 @@ def run(table, txn_table, profile_table, log_table, now: Optional[dt.datetime] =
         stale = sum(ex.map(upsert, profiles.items()))
 
     save_mark(log_table, new_mark, len(rows))
-    stats.records_written = len(txns)
+    # Chỉ đếm giao dịch MỚI (sau mốc cũ): phần chồng 2 phút đọc lại không cộng vào "bản ghi 24 giờ"
+    stats.records_written = sum(1 for r in txns.values() if mark is None or r["ingested_at"] > mark)
     stats.batches = 1
     stats.extra.update({"cards": len(profiles), "profiles_skipped_newer": stale, "backlog": more,
                         "lag_seconds": round((now - new_mark).total_seconds(), 1)})
