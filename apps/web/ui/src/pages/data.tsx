@@ -6,16 +6,19 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../app";
-import { get, post, type Catalog, type QueryState } from "../api";
+import { get, post, type Catalog, type ChResult, type ChSchema, type QueryState } from "../api";
+import { ChOutput, useCh } from "../chsql";
 import { int, when } from "../format";
 import { isStepUp, StepUp } from "../operate";
 import { size, SqlOutput, useSql, type Started } from "../sql";
 import { Confirm, Load, Notice, Page, Tag } from "../ui";
+import { CH_SAMPLES, chExplore } from "./stream-state";
 
 const SAMPLE = "SELECT region, count(*) AS khach\nFROM track_a_gold.corebank_client_month\nWHERE month = (SELECT max(month) FROM track_a_gold.corebank_client_month)\nGROUP BY 1 ORDER BY 2 DESC";
 
-type Tab = { id: string; title: string; sql: string };
-type Hist = { sql: string; at: string; state: string; scanned: number; rows: number; mode: string; seconds: number };
+type Engine = "athena" | "clickhouse";
+type Tab = { id: string; title: string; sql: string; engine?: Engine };
+type Hist = { sql: string; at: string; state: string; scanned: number; rows: number; mode: string; seconds: number; engine?: Engine };
 type Saved = { name: string; sql: string; at: string };
 type Verdict = { kind: string | null; label: string | null; target: string | null; blocked: string | null; confirm: string | null };
 
@@ -32,7 +35,12 @@ function useStored<T>(key: string, init: T): [T, (v: T | ((o: T) => T)) => void]
 const newId = () => Math.random().toString(36).slice(2, 9);
 const titleOf = (sql: string) => sql.replace(/\s+/g, " ").trim().slice(0, 28) || "Câu mới";
 
-function Tree({ cat, onPick, onInsert }: { cat: Catalog; onPick: (db: string, table: string) => void; onInsert: (text: string) => void }) {
+// Danh mục ClickHouse cùng dạng với danh mục Athena để dùng chung cây
+const chCatalog = (c: ChSchema): Catalog => ({ role: "ClickHouse realtime (chỉ đọc)", databases: c.databases.map((d) => ({
+  database: d.database, description: "", tables: d.tables.map((t) => ({ name: t.name, updated: "", format: t.engine,
+    columns: t.columns.map((x) => ({ name: x.name, type: x.type, partition: x.partition, comment: x.key ? "khoá sắp xếp" : "" })) })) })) } as unknown as Catalog);
+
+function Tree({ cat, onPick, onInsert, ch = false }: { cat: Catalog; onPick: (db: string, table: string) => void; onInsert: (text: string) => void; ch?: boolean }) {
   const [find, setFind] = useState("");
   const f = find.trim().toLowerCase();
   const dbs = useMemo(() => cat.databases.map((d) => ({
@@ -41,7 +49,7 @@ function Tree({ cat, onPick, onInsert }: { cat: Catalog; onPick: (db: string, ta
   const total = cat.databases.reduce((n, d) => n + d.tables.length, 0);
   return (
     <aside className="panel catalog" aria-label="Danh mục dữ liệu">
-      <div><b>Danh mục</b> <small>{cat.databases.length} database · {int(total)} bảng</small></div>
+      <div><b>{ch ? "ClickHouse" : "Danh mục"}</b> <small>{cat.databases.length} database · {int(total)} bảng</small></div>
       <input type="search" placeholder="Tìm bảng hoặc cột" value={find} onChange={(e) => setFind(e.target.value)} />
       <div className="tree">{dbs.map((d) => (
         <details key={d.database} open={!!f}>
@@ -51,7 +59,7 @@ function Tree({ cat, onPick, onInsert }: { cat: Catalog; onPick: (db: string, ta
             <details key={t.name} className="tbl">
               <summary><span>{t.name}</span>
                 <span className="tree-actions">
-                  <Link to={`/du-lieu/bang/${d.database}/${t.name}`} onClick={(e) => e.stopPropagation()}>Chi tiết</Link>
+                  {ch ? <small>{t.format}</small> : <Link to={`/du-lieu/bang/${d.database}/${t.name}`} onClick={(e) => e.stopPropagation()}>Chi tiết</Link>}
                   <button type="button" className="link" onClick={(e) => { e.preventDefault(); onPick(d.database, t.name); }}>Truy vấn</button>
                 </span></summary>
               <ul>{t.columns.map((c) => <li key={c.name}>
@@ -81,6 +89,13 @@ export function DataPage() {
   const area = useRef<HTMLTextAreaElement>(null);
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
   const setSql = (sql: string) => setTabs((ts) => ts.map((t) => (t.id === tab.id ? { ...t, sql } : t)));
+  const isCh = platform && tab.engine === "clickhouse";
+  const chCat = useQuery({ queryKey: ["ch-schema"], queryFn: () => get<ChSchema>("/api/ch/schema"), enabled: isCh, staleTime: 300_000 });
+  const ch = useCh(useCallback((r: ChResult) => setHist((h) => [{
+    sql: r.sql.replace(/\nLIMIT \d+$/, ""), at: new Date().toISOString(), state: r.state, scanned: 0, rows: r.rows?.length ?? 0, mode: "read",
+    seconds: r.total_ms / 1000, engine: "clickhouse" as Engine }, ...h].slice(0, 50)), [setHist]));
+  const setEngine = (engine: Engine) => setTabs((ts) => ts.map((t) => (t.id === tab.id
+    ? { ...t, engine, sql: !t.sql.trim() || t.sql === SAMPLE || CH_SAMPLES.some(([, x]) => x === t.sql) ? (engine === "clickhouse" ? CH_SAMPLES[0][1] : SAMPLE) : t.sql } : t)));
 
   const onDone = useCallback((s: QueryState, st: Started) => setHist((h) => [{
     sql: st.sql, at: new Date().toISOString(), state: s.state, scanned: s.scanned_bytes, rows: s.rows?.length ?? 0,
@@ -94,7 +109,8 @@ export function DataPage() {
     const s = sp.get("sql");
     if (!s) return;
     const id = newId();
-    setTabs((ts) => [...ts, { id, title: titleOf(s), sql: s }]);
+    const engine: Engine = sp.get("engine") === "ch" ? "clickhouse" : "athena";
+    setTabs((ts) => [...ts, { id, title: titleOf(s), sql: s, engine }]);
     setActive(id);
     setSp({}, { replace: true });
   }, [sp, setSp, setTabs, setActive]);
@@ -106,7 +122,8 @@ export function DataPage() {
   };
   const run = async () => {
     const sql = selected().trim();
-    if (sql.length < 6) return;
+    if (sql.length < 4) return;
+    if (isCh) { ch.run(sql); return; }
     if (mode === "read") { q.run(sql); return; }
     const v = await classify.mutateAsync(sql);
     if (v.kind === "read" && !v.blocked) { q.run(sql); return; }
@@ -120,8 +137,8 @@ export function DataPage() {
     setSql(tab.sql.slice(0, a) + text + tab.sql.slice(b));
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + text.length, a + text.length); });
   };
-  const pick = (db: string, t: string) => { const s = `SELECT *\nFROM ${db}.${t}\nLIMIT 100`; setSql(s); q.run(s); };
-  const addTab = () => { const id = newId(); setTabs((ts) => [...ts, { id, title: `Câu ${ts.length + 1}`, sql: "" }]); setActive(id); };
+  const pick = (db: string, t: string) => { const s = `SELECT *\nFROM ${db}.${t}\nLIMIT 100`; setSql(s); if (isCh) ch.run(s); else q.run(s); };
+  const addTab = () => { const id = newId(); setTabs((ts) => [...ts, { id, title: `Câu ${ts.length + 1}`, sql: "", engine: tab.engine }]); setActive(id); };
   const closeTab = (id: string) => setTabs((ts) => {
     const rest = ts.filter((t) => t.id !== id);
     if (!rest.length) return [{ id: "t1", title: "Câu 1", sql: "" }];
@@ -132,7 +149,7 @@ export function DataPage() {
     const name = window.prompt("Tên câu truy vấn", tab.title);
     if (name) setSaved((s) => [{ name, sql: tab.sql, at: new Date().toISOString() }, ...s.filter((x) => x.name !== name)].slice(0, 100));
   };
-  const open = (sql: string, title?: string) => { const id = newId(); setTabs((ts) => [...ts, { id, title: title ?? titleOf(sql), sql }]); setActive(id); };
+  const open = (sql: string, title?: string, engine?: Engine) => { const id = newId(); setTabs((ts) => [...ts, { id, title: title ?? titleOf(sql), sql, engine }]); setActive(id); };
   const stepup = isStepUp(q.error);
 
   return (
@@ -141,11 +158,12 @@ export function DataPage() {
       Câu chạy lâu không bị cắt; rời trang thì câu đang chạy bị huỷ.</>}
       actions={<Tag tone={platform ? "good" : "plain"}>{cat.data?.role ?? (platform ? "Data engineer" : "Nhân viên")}</Tag>}>
       <div className="data">
-        <Load q={cat} lines={8}>{(c) => <Tree cat={c} onPick={pick} onInsert={insert} />}</Load>
+        {isCh ? <Load q={chCat} lines={8}>{(c) => <Tree ch cat={chCatalog(c)} onPick={pick} onInsert={insert} />}</Load>
+          : <Load q={cat} lines={8}>{(c) => <Tree cat={c} onPick={pick} onInsert={insert} />}</Load>}
         <section className="panel sql">
           <div className="sql-tabs" role="tablist">
             {tabs.map((t) => <span key={t.id} className={t.id === tab.id ? "on" : ""}>
-              <button type="button" role="tab" aria-selected={t.id === tab.id} onClick={() => setActive(t.id)}>{t.title}</button>
+              <button type="button" role="tab" aria-selected={t.id === tab.id} onClick={() => setActive(t.id)}>{t.engine === "clickhouse" && <small>CH · </small>}{t.title}</button>
               <button type="button" className="x" aria-label={`Đóng ${t.title}`} onClick={() => closeTab(t.id)}>×</button></span>)}
             <button type="button" className="link" onClick={addTab}>+ Tab</button>
             <span className="grow" />
@@ -154,7 +172,7 @@ export function DataPage() {
           </div>
           {side === "history" && <div className="sql-side">{hist.length ? <table><tbody>{hist.map((h, i) => <tr key={i}>
             <td><code className="sql-line">{h.sql}</code><small>{when(h.at)} · {h.mode === "write" ? "ghi · " : ""}{h.state} · {int(h.rows)} dòng · quét {size(h.scanned)}</small></td>
-            <td className="actions"><button type="button" className="link" onClick={() => open(h.sql)}>Mở</button></td></tr>)}</tbody></table>
+            <td className="actions"><button type="button" className="link" onClick={() => open(h.sql, undefined, h.engine)}>Mở</button></td></tr>)}</tbody></table>
             : <p className="note">Chưa có câu nào. Lịch sử lưu trong trình duyệt này (50 câu gần nhất).</p>}
             {hist.length > 0 && <button type="button" className="link" onClick={() => setHist([])}>Xoá lịch sử</button>}</div>}
           {side === "saved" && <div className="sql-side">{saved.length ? <table><tbody>{saved.map((s) => <tr key={s.name}>
@@ -166,19 +184,25 @@ export function DataPage() {
             onChange={(e) => { setSql(e.target.value); if (tab.title.startsWith("Câu ")) setTabs((ts) => ts.map((t) => (t.id === tab.id ? { ...t, title: titleOf(e.target.value) } : t))); }}
             onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void run(); }} />
           <div className="actions">
-            <button type="button" className={mode === "write" ? "danger" : "primary"} disabled={q.start.isPending || classify.isPending || tab.sql.trim().length < 6}
-              onClick={() => void run()}>{q.running ? "Đang chạy…" : mode === "write" ? "Chạy ở chế độ ghi" : "Chạy (Ctrl+Enter)"}</button>
+            <button type="button" className={mode === "write" && !isCh ? "danger" : "primary"} disabled={q.start.isPending || classify.isPending || ch.running || tab.sql.trim().length < 4}
+              onClick={() => void run()}>{q.running || ch.running ? "Đang chạy…" : mode === "write" && !isCh ? "Chạy ở chế độ ghi" : "Chạy (Ctrl+Enter)"}</button>
             <button type="button" onClick={save} disabled={!tab.sql.trim()}>Lưu câu</button>
-            {platform && <span className="seg" role="radiogroup" aria-label="Chế độ">
+            {platform && <span className="seg" role="radiogroup" aria-label="Engine">
+              <button type="button" role="radio" aria-checked={!isCh} className={!isCh ? "on" : ""} onClick={() => setEngine("athena")}>Athena (lake)</button>
+              <button type="button" role="radio" aria-checked={isCh} className={isCh ? "on" : ""} onClick={() => setEngine("clickhouse")}>ClickHouse (realtime)</button></span>}
+            {platform && !isCh && <span className="seg" role="radiogroup" aria-label="Chế độ">
               <button type="button" role="radio" aria-checked={mode === "read"} className={mode === "read" ? "on" : ""} onClick={() => setMode("read")}>Đọc</button>
               <button type="button" role="radio" aria-checked={mode === "write"} className={mode === "write" ? "on warn" : ""} onClick={() => setMode("write")}>Ghi</button></span>}
             <small>Bôi đen một đoạn để chỉ chạy đoạn đó.</small>
           </div>
-          {mode === "write" && <Notice tone="warn" title="Chế độ ghi: thay đổi dữ liệu thật trong lake">
+          {isCh && <p className="note">ClickHouse realtime trên máy Kafka, database <code>rt</code>: chỉ đọc (tối đa 30 giây, 256 MB mỗi câu, tự thêm <code>LIMIT 10000</code>).
+            Mẫu: {CH_SAMPLES.map(([label, sql]) => <button key={label} type="button" className="link" onClick={() => setSql(sql)}>{label}</button>)}
+            · <a href={chExplore(tab.sql)} target="_blank" rel="noopener">Mở trong Grafana Explore</a></p>}
+          {mode === "write" && !isCh && <Notice tone="warn" title="Chế độ ghi: thay đổi dữ liệu thật trong lake">
             Cần xác thực lại trong 15 phút. Không xoá được database, không xoá bảng ngoài <code>sandbox</code>, không cấp quyền. Mỗi câu ghi vào nhật ký truy cập và CloudTrail kèm tên bạn.
             Thử nghiệm thì tạo bảng trong <code>sandbox</code>.</Notice>}
           {classify.error && <Notice tone="bad" title={classify.error.message} />}
-          {stepup ? <StepUp /> : <SqlOutput q={q} />}
+          {isCh ? <ChOutput q={ch} /> : stepup ? <StepUp /> : <SqlOutput q={q} />}
           {q.started?.kind && q.s?.state === "SUCCEEDED" && <Notice tone="good" title={`Đã chạy: ${q.started.kind} ${q.started.target ?? ""}`} />}
         </section>
       </div>
