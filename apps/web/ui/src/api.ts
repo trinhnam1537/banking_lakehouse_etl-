@@ -88,7 +88,12 @@ export type Online = {
 // ---------------------------------------------------------------- Dữ liệu (danh mục + SQL)
 export type Column = { name: string; type: string; partition?: boolean };
 export type Catalog = { role: string; databases: { database: string; description: string; tables: { name: string; columns: Column[]; updated: string; format: string | null }[] }[] };
-export type QueryResult = { sql: string; columns: string[]; rows: Record<string, string | null>[]; seconds: number; truncated: boolean };
+export type Cell = string | number | boolean | null;
+export type QueryState = {
+  qid: string; sql: string; state: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED"; statement_type: string | null;
+  error: string | null; scanned_bytes: number; engine_ms: number | null; queue_ms: number | null; total_ms: number | null;
+  usd: number | null; seconds: number; columns?: { name: string; type: string }[]; rows?: Cell[][]; next?: string | null;
+};
 
 // ---------------------------------------------------------------- Giám sát nền tảng
 // Link của một job / lần chạy: Workspace trong app, YAML trên GitHub, các trang AWS Console (mở qua /api/ws/console)
@@ -99,7 +104,12 @@ export type MonLinks = {
 export type MonRun = {
   run_id: string; status: string; started_at: string | null; ended_at: string | null; seconds: number | null; records: number | null;
   error: string; glue_job: string | null; glue_run_id: string | null; execution_arn: string | null; trigger: string | null; by: string | null;
-  job_id: string; layer: string; layer_label: string; name: string; links: MonLinks;
+  job_id: string; layer: string; layer_label: string; name: string; links: MonLinks; quality?: Quality | null;
+};
+/** Kết quả kiểm chất lượng một lần chạy silver (job_log RUN#.metrics). */
+export type Quality = {
+  rows_in: number; rows_out: number; duplicate_keys: number; cast_errors: Record<string, number>; null_violations: Record<string, number>;
+  warnings: string[]; written: Record<string, number>; issues: number;
 };
 export type Flag = { kind: string; text: string; hint?: string };
 export type JobHealth = {
@@ -233,7 +243,7 @@ export type Audit = {
 export type WsRun = {
   run_id: string; status: string | null; started_at: string | null; ended_at: string | null; seconds: number | null; records: number | null;
   error: string; glue_job: string | null; glue_run_id: string | null; execution_arn: string | null; trigger: string | null; by: string | null;
-  workers?: number; worker_type?: string; dpu_seconds?: number | null;
+  workers?: number; worker_type?: string; dpu_seconds?: number | null; quality?: Quality | null;
 };
 export type WsJob = {
   id: string; layer: "src" | "slv" | "xfm"; layer_label: string; name: string; enabled: boolean; kind: string; owner: string; description: string;

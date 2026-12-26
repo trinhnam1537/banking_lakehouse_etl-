@@ -138,12 +138,50 @@ def catalog(session) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda x: x["database"])
 
 
-def query(session, workgroup: str, sql: str, max_rows: int = 1000) -> Dict[str, Any]:
-    safe = D.readonly_sql(sql, max_rows)
-    t0 = time.monotonic()
-    rows = D.run_sql(session, workgroup, safe, max_rows=max_rows)
-    return {"sql": safe, "columns": list(rows[0]) if rows else [], "rows": rows, "seconds": round(time.monotonic() - t0, 1),
-            "truncated": len(rows) >= max_rows}
+CSV_MAX = 100_000
+
+
+class Queries:
+    """qid -> người chạy, persona, câu SQL. Giữ 1 giờ (trong bộ nhớ: app chạy một tiến trình)."""
+
+    def __init__(self, keep_s: float = 3600, max_items: int = 5000):
+        self.keep, self.max, self.items, self.lock = keep_s, max_items, {}, threading.Lock()
+
+    def add(self, qid: str, owner: str, persona: D.Persona, sql: str) -> None:
+        with self.lock:
+            now = time.time()
+            if len(self.items) >= self.max:
+                self.items = {k: v for k, v in self.items.items() if v["t0"] + self.keep > now}
+            self.items[qid] = {"owner": owner, "persona": persona, "sql": sql, "t0": now}
+
+    def get(self, qid: str, owner: str) -> Optional[Dict[str, Any]]:
+        q = self.items.get(qid)
+        if not q or q["owner"] != owner or q["t0"] + self.keep < time.time():
+            return None
+        return q
+
+
+def csv_stream(session, qid: str, header: bool = True, limit: int = CSV_MAX):
+    """Sinh CSV (UTF-8 có BOM cho Excel) theo từng trang, không dồn cả kết quả vào bộ nhớ."""
+    import csv
+    import io
+
+    token, n, first = None, 0, True
+    while True:
+        page = D.sql_page(session, qid, token, header=header)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        if first:
+            buf.write("\ufeff")
+            w.writerow([c["name"] for c in page["columns"]])
+            first = False
+        for r in page["rows"][: max(0, limit - n)]:
+            w.writerow(["" if v is None else v for v in r])
+        n += len(page["rows"])
+        yield buf.getvalue()
+        token = page["next"]
+        if not token or n >= limit:
+            return
 
 
 # ------------------------------------------------------------------ bảng xếp hạng job (nhật ký chạy trong DynamoDB, cập nhật tức thì)

@@ -133,6 +133,25 @@ def _first_line(err: Any, n: int = 300) -> str:
     return str(err or "").split("\nTraceback")[0].strip()[:n]
 
 
+QUALITY_WRITE = ("inserted", "updated", "deleted", "unchanged")
+
+
+def quality(metrics: Any) -> Optional[Dict[str, Any]]:
+    """Kết quả kiểm chất lượng một lần chạy silver (silver/transform.TransformReport + số dòng writer ghi).
+    issues = tổng trùng khoá + lỗi ép kiểu + null vi phạm; > 0 thì giao diện tô vàng."""
+    m = metrics if isinstance(metrics, dict) else {}
+    if "rows_in" not in m:
+        return None
+    casts = {k: int(_num(v) or 0) for k, v in (m.get("cast_errors") or {}).items() if _num(v)}
+    nulls = {k: int(_num(v) or 0) for k, v in (m.get("null_violations") or {}).items() if _num(v)}
+    dup = int(_num(m.get("duplicate_keys")) or 0)
+    out = {"rows_in": int(_num(m.get("rows_in")) or 0), "rows_out": int(_num(m.get("rows_out")) or 0), "duplicate_keys": dup,
+           "cast_errors": casts, "null_violations": nulls, "warnings": [str(w) for w in (m.get("warnings") or [])][:10],
+           "written": {k: int(_num(m[k]) or 0) for k in QUALITY_WRITE if _num(m.get(k)) is not None}}
+    out["issues"] = dup + sum(casts.values()) + sum(nulls.values())
+    return out
+
+
 def run_row(r: Dict[str, Any], orch: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Bản ghi RUN# (Glue job tự ghi) + ORCH# (điều phối) -> một dòng lần chạy."""
     key = str(r.get("run_key") or "")
@@ -143,7 +162,8 @@ def run_row(r: Dict[str, Any], orch: Optional[Dict[str, Any]] = None) -> Dict[st
             "records": _num(r.get("records_written")), "error": _first_line(r.get("err")),
             "glue_job": o.get("glue_job") or None, "glue_run_id": (r.get("glue_job_run_id") or o.get("glue_run_id") or None),
             "execution_arn": o.get("execution_arn") or None, "trigger": (o.get("trigger") or {}).get("type") if isinstance(o.get("trigger"), dict) else None,
-            "by": (o.get("trigger") or {}).get("user") if isinstance(o.get("trigger"), dict) else None}
+            "by": (o.get("trigger") or {}).get("user") if isinstance(o.get("trigger"), dict) else None,
+            "quality": quality(r.get("metrics"))}
 
 
 def glue_row(j: Dict[str, Any]) -> Dict[str, Any]:
@@ -213,8 +233,8 @@ def _recent(table, job: str, limit: int = 20) -> List[Dict[str, Any]]:
     from boto3.dynamodb.conditions import Key
 
     r = table.query(KeyConditionExpression=Key("job_name").eq(job) & Key("run_key").begins_with("RUN#"), ScanIndexForward=False, Limit=limit,
-                    ProjectionExpression="run_key, run_id, #s, started_at, ended_at, duration_seconds, records_written, err, glue_job_run_id",
-                    ExpressionAttributeNames={"#s": "status"})
+                    ProjectionExpression="run_key, run_id, #s, started_at, ended_at, duration_seconds, records_written, err, glue_job_run_id, #m",
+                    ExpressionAttributeNames={"#s": "status", "#m": "metrics"})
     return r.get("Items", [])
 
 

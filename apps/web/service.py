@@ -16,16 +16,61 @@ from apps.portal import data as D
 from apps.portal import reco as RC
 
 
+# Bảng gold / onto của trang rủi ro chỉ đổi khi job chạy (tối đa mỗi ngày một lần): giữ 1 giờ, quá hạn trong 1 ngày thì
+# trả bản cũ ngay và làm mới ở nền. Athena không dùng lại kết quả cho bảng có S3 đăng ký Lake Formation, nên cache ở đây.
+RISK_TTL, RISK_STALE = 3600.0, 86400.0
+_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="athena")
+
+
+def parallel(*fns: Callable[[], Any]) -> List[Any]:
+    """Chạy các truy vấn độc lập cùng lúc (mỗi câu Athena ~0,7-3 s; nối tiếp thì cộng dồn). Lỗi của câu nào ném lại nguyên."""
+    futs = [_POOL.submit(f) for f in fns]
+    return [f.result() for f in futs]
+
+
 class TTL:
     """Cache theo khoá; hai người cùng mở một trang thì chỉ một người chờ truy vấn. Lỗi không được nhớ."""
 
     def __init__(self, max_items: int = 2000):
         self.max, self.items, self.locks, self.guard = max_items, {}, {}, threading.Lock()
 
-    def get(self, key: Tuple, ttl: float, fn: Callable[[], Any]) -> Any:
+    def get(self, key: Tuple, ttl: float, fn: Callable[[], Any], stale: float = 0) -> Any:
+        """stale > 0: hết hạn chưa quá `stale` giây thì trả ngay bản cũ và làm mới ở nền (một luồng cho mỗi khoá);
+        người mở trang không phải chờ Athena. Lỗi khi làm mới thì giữ bản cũ tới khi quá hạn stale."""
         hit = self.items.get(key)
-        if hit and hit[0] > time.monotonic():
+        now = time.monotonic()
+        if hit and hit[0] > now:
             return hit[1]
+        if hit and stale and hit[0] + stale > now:
+            self._refresh(key, ttl, fn)
+            return hit[1]
+        return self._load(key, ttl, fn)
+
+    def _refresh(self, key: Tuple, ttl: float, fn: Callable[[], Any]) -> None:
+        with self.guard:
+            lock = self.locks.setdefault(key, threading.Lock())
+        if not lock.acquire(blocking=False):          # đã có luồng đang làm mới khoá này
+            return
+
+        def run():
+            try:
+                self._store(key, ttl, fn())
+            except Exception as e:  # noqa: BLE001
+                print(f"[cache] lam moi {key[0]}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+            finally:
+                lock.release()
+        threading.Thread(target=run, daemon=True).start()
+
+    def _store(self, key: Tuple, ttl: float, val: Any) -> None:
+        with self.guard:
+            if len(self.items) >= self.max:
+                now = time.monotonic()
+                self.items = {k: v for k, v in self.items.items() if v[0] > now} if any(
+                    v[0] <= now for v in self.items.values()) else {}
+                self.locks = {k: v for k, v in self.locks.items() if k in self.items or k == key}
+            self.items[key] = (time.monotonic() + ttl, val)
+
+    def _load(self, key: Tuple, ttl: float, fn: Callable[[], Any]) -> Any:
         with self.guard:
             lock = self.locks.setdefault(key, threading.Lock())
         with lock:
@@ -33,13 +78,7 @@ class TTL:
             if hit and hit[0] > time.monotonic():
                 return hit[1]
             val = fn()
-            with self.guard:
-                if len(self.items) >= self.max:
-                    now = time.monotonic()
-                    self.items = {k: v for k, v in self.items.items() if v[0] > now} if any(
-                        v[0] <= now for v in self.items.values()) else {}
-                    self.locks = {k: v for k, v in self.locks.items() if k in self.items or k == key}
-                self.items[key] = (time.monotonic() + ttl, val)
+            self._store(key, ttl, val)
             return val
 
 
@@ -72,7 +111,7 @@ class Service:
         self._slock = threading.Lock()
         from apps.web.risk import Risk
 
-        self.risk = Risk(self.q)
+        self.risk = Risk(self.q, ttl=RISK_TTL, stale=RISK_STALE, run=parallel)
 
     # ---------------------------------------------------------------- nền
     def session(self, profile: Optional[str] = None):
@@ -84,17 +123,18 @@ class Service:
                 self._sessions[name] = boto3.Session(profile_name=name, region_name=D.REGION)
             return self._sessions[name]
 
-    def q(self, sql: str, max_rows: int = 1000, ttl: float = 600) -> List[Dict[str, Any]]:
+    def q(self, sql: str, max_rows: int = 1000, ttl: float = 600, stale: float = 0) -> List[Dict[str, Any]]:
         return self.cache.get(("sql", sql, max_rows), ttl,
-                              lambda: D.run_sql(self.session(), self.p.workgroup, sql, max_rows=max_rows))
+                              lambda: D.run_sql(self.session(), self.p.workgroup, sql, max_rows=max_rows), stale=stale)
 
     def warm(self) -> None:
         """Chạy nền lúc khởi động: lần mở trang đầu không phải chờ Athena."""
-        for f in (self.cards, self.past_events, self.health):
+        for f in (self.cards, self.past_events, self.health, self.risk.compliance, lambda: self.risk.alerts(None, None),
+                  lambda: self.sanctions(0.7), self.fraud):
             try:
                 f()
             except Exception as e:  # noqa: BLE001
-                print(f"[warm] {f.__name__}: {type(e).__name__}: {str(e)[:160]}", flush=True)
+                print(f"[warm] {getattr(f, '__name__', 'risk')}: {type(e).__name__}: {str(e)[:160]}", flush=True)
 
     def health(self) -> Optional[Dict[str, Any]]:
         api = D.reco_api(self.p)
@@ -309,13 +349,15 @@ class Service:
             return [{"customer": r["Khách"], "matched": r["Trùng tên với"], "confidence": r["Độ tin cậy"], "basis": r["Căn cứ"],
                      "source": r["Nguồn khách"], "customer_uid": r["uid khách"], "matched_uid": r["uid đối tượng"]}
                     for r in D.review_rows(out.get("rows", []))]
-        return self.cache.get(("aml", min_confidence), 600, load)
+        return self.cache.get(("aml", min_confidence), RISK_TTL, load, stale=RISK_STALE)
 
     def fraud(self) -> Dict[str, Any]:
         nums = ("n", "n_fraud", "tp", "fp", "fn", "precision", "recall", "f1", "alert_rate")
-        s = [{**r, **{k: fnum(r.get(k)) for k in nums}, "label": D.RULE_VI.get(r["rule"], r["rule"])} for r in self.q(D.SQL_FRAUD_SUMMARY)]
+        summary, daily = parallel(lambda: self.q(D.SQL_FRAUD_SUMMARY, ttl=RISK_TTL, stale=RISK_STALE),
+                                  lambda: self.q(D.SQL_FRAUD_DAILY, max_rows=5000, ttl=RISK_TTL, stale=RISK_STALE))
+        s = [{**r, **{k: fnum(r.get(k)) for k in nums}, "label": D.RULE_VI.get(r["rule"], r["rule"])} for r in summary]
         d = [{"date": str(r["txn_date"])[:10], "rule": r["rule"], "label": D.RULE_VI.get(r["rule"], r["rule"]),
-              "precision": fnum(r["precision"]), "recall": fnum(r["recall"])} for r in self.q(D.SQL_FRAUD_DAILY, max_rows=5000)]
+              "precision": fnum(r["precision"]), "recall": fnum(r["recall"])} for r in daily]
         return {"summary": s, "daily": d}
 
     def online(self) -> Dict[str, Any]:

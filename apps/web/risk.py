@@ -117,8 +117,13 @@ def score_text(rule: str, score: Optional[int]) -> str:
 class Risk:
     """Gắn vào Service: dùng chung cache và persona."""
 
-    def __init__(self, q: Callable[..., List[Dict[str, Any]]]):
-        self.q = q
+    def __init__(self, q: Callable[..., List[Dict[str, Any]]], ttl: float = 600, stale: float = 0,
+                 run: Optional[Callable[..., List[Any]]] = None):
+        self._q, self.ttl, self.stale = q, ttl, stale
+        self.run = run or (lambda *fns: [f() for f in fns])      # Service truyền bản chạy song song
+
+    def q(self, sql: str, **kw) -> List[Dict[str, Any]]:
+        return self._q(sql, ttl=self.ttl, stale=self.stale, **kw)
 
     def _opt(self, sql: str, **kw) -> Optional[List[Dict[str, Any]]]:
         try:
@@ -129,10 +134,10 @@ class Risk:
             raise
 
     def alerts(self, rule: Optional[str], severity: Optional[str], limit: int = 200) -> Dict[str, Any]:
-        counts = self._opt(SQL_ALERT_COUNTS)
-        if counts is None:
+        sql = sql_alerts(rule, severity, limit)
+        counts, rows = self.run(lambda: self._opt(SQL_ALERT_COUNTS), lambda: self._opt(sql, max_rows=limit))
+        if counts is None or rows is None:
             return {"ready": False, "rows": [], "counts": [], "rules": RULE_HELP, "labels": {r: RULES[r] for r in RULE_HELP}}
-        rows = self.q(sql_alerts(rule, severity, limit), max_rows=limit)
         out = [{**alert_row(r), "score_text": score_text(r["rule"], inum(r.get("score")))} for r in rows]
         return {"ready": True, "rows": out, "rules": RULE_HELP, "labels": {r: RULES[r] for r in RULE_HELP},
                 "counts": [{"rule": c["rule"], "label": RULES.get(c["rule"], c["rule"]), "severity": c["severity"], "n": inum(c["n"]),
@@ -166,12 +171,14 @@ class Risk:
         def num(rows, *cols):
             return [{**r, **{c: fnum(r.get(c)) for c in cols}} for r in rows or []]
 
-        kpi = self._opt(SQL_KPI) or []
-        aml = num(self._opt(SQL_AML_EVAL), "n", "n_laundering", "tp", "fp", "fn", "precision", "recall", "f1", "alert_rate", "n_alerts",
+        kpi, aml, typ, card, bands = self.run(*[(lambda s=s: self._opt(s)) for s in
+                                                (SQL_KPI, SQL_AML_EVAL, SQL_AML_TYPOLOGY, SQL_CARD_HEADLINE, SQL_REVIEW_BANDS)])
+        kpi = kpi or []
+        aml = num(aml, "n", "n_laundering", "tp", "fp", "fn", "precision", "recall", "f1", "alert_rate", "n_alerts",
                   "window_days", "fan_min", "sg_min", "hub_max")
-        typ = num(self._opt(SQL_AML_TYPOLOGY), "attempts", "detected", "recall")
-        card = num(self._opt(SQL_CARD_HEADLINE), "n", "n_fraud", "tp", "fp", "fn", "precision", "recall")
-        bands = num(self._opt(SQL_REVIEW_BANDS), "pairs")
+        typ = num(typ, "attempts", "detected", "recall")
+        card = num(card, "n", "n_fraud", "tp", "fp", "fn", "precision", "recall")
+        bands = num(bands, "pairs")
         for r in aml:
             r["label"] = RULES.get(r["rule"], r["rule"])
             r["eval_from"], r["eval_to"] = str(r.get("eval_from") or "")[:10], str(r.get("eval_to") or "")[:10]

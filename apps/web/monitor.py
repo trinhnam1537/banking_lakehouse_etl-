@@ -119,8 +119,8 @@ def _runs_since(table, job: str, since: dt.datetime, limit: int = 300) -> List[D
 
     r = table.query(KeyConditionExpression=Key("job_name").eq(job) & Key("run_key").between(
         f"RUN#{since.isoformat(timespec='seconds')}", "RUN#~"), ScanIndexForward=False, Limit=limit,
-        ProjectionExpression="run_key, run_id, #s, started_at, ended_at, duration_seconds, records_written, err, glue_job_run_id",
-        ExpressionAttributeNames={"#s": "status"})
+        ProjectionExpression="run_key, run_id, #s, started_at, ended_at, duration_seconds, records_written, err, glue_job_run_id, #m",
+        ExpressionAttributeNames={"#s": "status", "#m": "metrics"})
     return r.get("Items", [])
 
 
