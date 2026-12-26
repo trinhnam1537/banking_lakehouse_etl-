@@ -142,6 +142,14 @@ def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     return p
 
 
+def checkpoint_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
+    """Sửa checkpoint (apps/web/checkpoints.py): đọc ghi item CKPT# của bảng src-job-log. App chỉ ghi run_key CKPT#..."""
+    p = read_policy(prefix)
+    p["Statement"].append({"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem"],
+                           "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-src-job-log"})
+    return p
+
+
 def session_name(who: str) -> str:
     """RoleSessionName / SourceIdentity: [\\w+=,.@-], 2-64 ký tự."""
     s = re.sub(r"[^\w+=,.@-]", "-", who, flags=re.ASCII)[:64]
@@ -165,6 +173,9 @@ class Aws:
 
     def sql_writer(self, who: str):
         return self.sessions.scoped(f"ws-sql:{who}", sql_write_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
+
+    def checkpoint(self, who: str):
+        return self.sessions.scoped(f"ws-ckpt:{who}", checkpoint_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
 
     def status(self):
         return self.sessions.scoped("ws-status", status_policy(), "fingraph-web-stream-status")
@@ -703,11 +714,11 @@ def parse_stream_state(output: str) -> Dict[str, Any]:
     return out
 
 
-def stream_state(session, instance_id: str, wait_s: float = 25, sleep=time.sleep) -> Dict[str, Any]:
-    """Gửi STATE_SCRIPT qua SSM rồi chờ kết quả (thường 2-4 giây)."""
+def run_script(session, instance_id: str, script: str, comment: str, wait_s: float = 25, sleep=time.sleep) -> str:
+    """Gửi một lệnh cố định (app dựng, tham số đã kiểm) qua SSM, chờ xong, trả stdout."""
     ssm = session.client("ssm", region_name=D.REGION)
     cid = ssm.send_command(InstanceIds=[instance_id], DocumentName="AWS-RunShellScript", TimeoutSeconds=60,
-                           Comment="fingraph app: tinh trang streaming (chi doc)", Parameters={"commands": [STATE_SCRIPT]})["Command"]["CommandId"]
+                           Comment=comment[:100], Parameters={"commands": [script]})["Command"]["CommandId"]
     t0, gap = time.monotonic(), 0.5
     while True:
         sleep(gap)
@@ -715,11 +726,16 @@ def stream_state(session, instance_id: str, wait_s: float = 25, sleep=time.sleep
         if r["done"]:
             break
         if time.monotonic() - t0 > wait_s:
-            raise TimeoutError("Máy Kafka chưa trả lời lệnh tình trạng (SSM).")
+            raise TimeoutError("Máy Kafka chưa trả lời lệnh (SSM).")
         gap = min(2.0, gap * 1.5)
     if r["status"] != "Success" and not r["output"]:
-        raise RuntimeError(f"Lệnh tình trạng lỗi: {r['status']} {r['error'][:200]}")
-    return parse_stream_state(r["output"])
+        raise RuntimeError(f"Lệnh trên máy Kafka lỗi: {r['status']} {r['error'][:200]}")
+    return r["output"]
+
+
+def stream_state(session, instance_id: str, wait_s: float = 25, sleep=time.sleep) -> Dict[str, Any]:
+    """Gửi STATE_SCRIPT qua SSM rồi chờ kết quả (thường 2-4 giây)."""
+    return parse_stream_state(run_script(session, instance_id, STATE_SCRIPT, "fingraph app: tinh trang streaming (chi doc)", wait_s, sleep))
 
 
 def usage_command(session, instance_id: str, script: str, who: str) -> Dict[str, Any]:

@@ -6,11 +6,12 @@ from __future__ import annotations
 import csv
 from datetime import date as _date
 import io
+import json
 import os
 import threading
 import time
 from pathlib import Path as FsPath
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Dict, Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -21,6 +22,7 @@ from apps.portal import auth as A
 from apps.portal import data as D
 from apps.portal import ops as O
 from apps.web import backfill as BK
+from apps.web import checkpoints as CK
 from apps.web import clickhouse as CH
 from apps.web import entries as EN
 from apps.web import lineage as LN
@@ -48,6 +50,7 @@ Approver = Annotated[A.User, Depends(LG.approver)]
 Operator = Annotated[A.User, Depends(LG.operator)]       # thao tác AWS: data-platform + vừa đăng nhập lại (MFA)
 Qid = Annotated[str, Path(pattern=r"^[0-9a-f-]{36}$")]
 JobId = Annotated[str, Path(pattern=WS.JOB_ID.pattern)]
+CkJob = Annotated[str, Path(pattern=CK.CKPT_JOB.pattern)]
 RunId = Annotated[str, Path(pattern=WS.RUN_ID.pattern)]
 PROXIED = tuple(f"/{p}" for p in PX.TARGETS)
 N = Annotated[int, Query(ge=10, le=5000)]
@@ -63,6 +66,18 @@ class FeedbackIn(BaseModel):
 
 class QuestionIn(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
+
+
+class CkIn(BaseModel):
+    action: Literal["set", "rewind", "reset"]
+    watermarks: Dict[str, str] = Field(default_factory=dict, max_length=64)
+    history_key: str = Field(default="", max_length=1000)
+    expect_updated_at: Optional[str] = Field(default=None, max_length=40)
+    only_back: bool = True
+
+
+class CkAtIn(BaseModel):
+    at: str = Field(min_length=10, max_length=40)
 
 
 class ChIn(BaseModel):
@@ -156,7 +171,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         text = "; ".join((f"Dòng {x['line']}: " if x.get("line") else "") + x["message"] for x in e.errors)
         return JSONResponse({"detail": f"Entry không hợp lệ: {text}"[:1500], "errors": e.errors}, 422)
 
-    for exc, status, text in ((EN.Conflict, 409, None), (D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (WS.Refused, 409, None),
+    for exc, status, text in ((EN.Conflict, 409, None), (D.QueryError, 502, None), (LookupError, 404, None), (M.Refused, 409, None), (WS.Refused, 409, None), (CK.Refused, 409, None),
                               (M.NotConfigured, 503, None),
                               (ConnectionError, 503, None), (Exception, 500, "Chưa lấy được dữ liệu. Hãy thử lại sau ít phút.")):
         app.add_exception_handler(exc, fail(status, text))
@@ -799,6 +814,77 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         A.audit(user, "ws_config_resync", job_id=job_id, old_sha=out.get("old_sha"), new_sha=out["sha"], app="web")
         _drop(("ws-jobs",), ("ws-job", job_id), ("ws-entries",))
         return out
+
+    # ------------------------------------------------------------ checkpoint (apps/web/checkpoints.py)
+    def _ckpt(session, job_id: str):
+        if not CK.CKPT_JOB.match(job_id):
+            raise LookupError("Job này không có checkpoint (silver chạy theo manifest: dùng Backfill).")
+        item = WS.config_item(session, job_id)[3] if job_id.startswith("src.") else None
+        sp = CK.spec(job_id, item)
+        log = session.resource("dynamodb", region_name=D.REGION).Table(PF.job_tables()["src"][1])
+        return sp, log, item, WS._recent(log, sp["job_name"], 3)
+
+    def _units(sp, fresh: bool):
+        """Unit trên máy Kafka (None = máy tắt). Kiểm trước khi sửa: lấy mới, không dùng cache."""
+        if sp["runner"] != "kafka-machine":
+            return None
+        k = _kafka()
+        if not k or k["state"] != "running":
+            return None
+        if fresh:
+            return WS.stream_state(aws.status(), k["id"])["units"]
+        return svc.cache.get(("ws-stream-state", k["id"]), 20, lambda: {**WS.stream_state(aws.status(), k["id"]), "available": True},
+                             stale=300)["units"]
+
+    @app.get("/api/ws/jobs/{job_id}/checkpoint")
+    def ws_ckpt(user: Platform, job_id: CkJob):
+        sp, log, item, recent = _ckpt(aws.read(), job_id)
+        v = CK.view(log, sp)
+        v["blocked"] = CK.guard(sp, item, recent, _units(sp, fresh=False))
+        v["paused"] = bool((item or {}).get("paused"))
+        return v
+
+    @app.post("/api/ws/jobs/{job_id}/checkpoint")
+    def ws_ckpt_change(user: Operator, job_id: CkJob, body: CkIn):
+        s = aws.checkpoint(user.name)
+        sp, log, item, recent = _ckpt(s, job_id)
+        why = CK.guard(sp, item, recent, _units(sp, fresh=True))
+        if why:
+            raise CK.Refused(why)
+        cur = (CK.view(log, sp, limit=1)["latest"] or {}).get("watermarks") or {}
+        try:
+            if body.action == "reset":
+                out = CK.reset(log, sp, body.expect_updated_at, user.name)
+            elif body.action == "rewind":
+                out = CK.write(log, sp, CK.history_marks(log, sp, body.history_key), body.expect_updated_at, user.name, "rewind")
+            else:
+                out = CK.write(log, sp, CK.normalize(sp, body.watermarks, cur, body.only_back), body.expect_updated_at, user.name, "set")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        A.audit(user, f"ws_ckpt_{body.action}", job_id=job_id, old=json.dumps(out.get("previous"))[:500],
+                new=json.dumps(out.get("watermarks"))[:500], app="web")
+        _drop(("ws-job", job_id))
+        return out
+
+    @app.post("/api/ws/jobs/{job_id}/checkpoint/at-time")
+    def ws_ckpt_at(user: Platform, job_id: CkJob, body: CkAtIn):
+        """Kafka: offset từng partition tại một thời điểm (rpk, chỉ đọc) -> mốc đề xuất, người dùng xác nhận bằng 'set'."""
+        sp, log, _item, _r = _ckpt(aws.read(), job_id)
+        if sp["type"] != "offset" or not sp.get("topic"):
+            raise HTTPException(400, "Chỉ job đọc Kafka mới tra offset theo thời điểm; job khác nhập thẳng mốc thời gian.")
+        try:
+            ts = CK._parse_ts(body.at)
+        except ValueError:
+            raise HTTPException(400, "Thời điểm không hợp lệ (vd. 2026-12-26T10:00:00Z).")
+        k = _kafka()
+        if not k or k["state"] != "running":
+            raise WS.Refused("Máy Kafka đang tắt: không tra được offset.")
+        cur = (CK.view(log, sp, limit=1)["latest"] or {}).get("watermarks") or {}
+        parts = sorted({int(p) for p in cur if p.isdigit()}) or [0, 1, 2]
+        out = WS.run_script(aws.status(), k["id"], CK.offsets_script(sp["topic"], parts, int(ts.timestamp() * 1000)),
+                            "fingraph app: offset theo thoi diem (chi doc)")
+        found = CK.parse_offsets(out)
+        return {"at": ts.isoformat(), "found": found, "watermarks": CK.marks_for_time(found, cur), "current": cur}
 
     @app.get("/api/ws/entries")
     def ws_entries(user: Platform):
