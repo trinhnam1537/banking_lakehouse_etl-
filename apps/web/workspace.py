@@ -88,6 +88,7 @@ def config_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
                        "StringEqualsIfExists": {"dynamodb:ReturnValues": ["NONE"]}}})
     return p
 
+
 def sql_write_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     """Trang Dữ liệu, chế độ GHI: Athena trên workgroup data-engineer, catalog Glue, dữ liệu lake và kết quả Athena.
     Lake Formation (DE: ALL) quyết bảng nào; apps/web/sqlguard.py chặn DROP DATABASE / DROP TABLE ngoài sandbox / GRANT."""
