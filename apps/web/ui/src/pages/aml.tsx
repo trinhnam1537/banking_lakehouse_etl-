@@ -8,7 +8,12 @@ import { Load, Notice, Page, Stat, Tag } from "../ui";
 
 const SEV: Record<string, [string, "bad" | "warn"]> = { high: ["Cao", "bad"], medium: ["Trung bình", "warn"] };
 /** Athena trả "2022-09-01 10:00:00.000" (UTC): đổi sang ISO để trình duyệt nào cũng đọc được. */
-const utc = (s?: string | null) => when(s ? `${s.replace(" ", "T")}${/[Z+]/.test(s) ? "" : "Z"}` : null);
+// Athena trả "2023-01-01 00:00:00.000000 UTC": bỏ " UTC", cắt micro-giây về mili-giây rồi coi là giờ UTC
+const utc = (s?: string | null) => {
+  if (!s) return when(null);
+  const t = s.trim().replace(/ UTC$/, "").replace(" ", "T").replace(/(\.\d{3})\d+/, "$1");
+  return when(/Z$|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}Z`);
+};
 const short = (acc: string) => acc.split(":")[1] ?? acc;
 const span = (a: { from: string; to: string }) => (a.from === a.to ? day(a.to) : `${day(a.from)} – ${day(a.to)}`);
 const NOT_READY = <Notice title="Chưa có cảnh báo">Bảng cảnh báo chưa được dựng. Data engineer chạy job <code>gold.aml_detect</code> để có số liệu.</Notice>;

@@ -220,6 +220,7 @@ def test_dynamo_run_is_incremental_and_idempotent(table, ddb):
     s.flush()
     st, stats, _ = run(table, txn, prof, log, now=dt.datetime(2026, 12, 26, 10, 6, tzinfo=UTC), workers=2)
     assert stats.records_read == 4  # lô mới + lô 10:00 đọc lại vì mốc chồng 2 phút
+    assert stats.records_written == 1  # chỉ giao dịch mới được đếm
     c1 = prof.get_item(Key={"card_token": "c1"})["Item"]
     assert (c1["cnt_1h"], c1["cnt_24h"], c1["last_trans_num"]) == (2, 3, "t3")  # 09:00 đã ra khỏi cửa sổ 1 giờ
 
