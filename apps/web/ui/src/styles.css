@@ -346,3 +346,24 @@ pre.diff .add { background: color-mix(in srgb, var(--good, #00b894) 18%, transpa
 pre.diff .del { background: color-mix(in srgb, var(--bad, #e24d4d) 18%, transparent); display: block; }
 pre.diff .hunk { color: var(--muted, #888); display: block; }
 .panel h2 .tag { margin-left: .5rem; vertical-align: middle; }
+/* SQL editor: tab, lịch sử / đã lưu, chế độ đọc / ghi */
+.sql-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.sql-tabs > span { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px 6px 0 0; }
+.sql-tabs > span.on { border-color: var(--line-2); background: var(--bg); font-weight: 600; }
+.sql-tabs > span button { border: 0; background: none; padding: 4px 8px; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sql-tabs > span button.x { padding: 4px 6px; color: var(--muted, #888); }
+.sql-tabs .grow { flex: 1; }
+.sql-tabs .link.on { font-weight: 700; }
+.sql-side { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.sql-side td { vertical-align: top; }
+code.sql-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60ch; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 6px 12px; background: none; }
+.seg button.on { background: var(--accent-bg, #e6f2ef); font-weight: 600; }
+.seg button.on.warn { background: color-mix(in srgb, var(--warn, #f2a600) 25%, transparent); }
+button.danger { background: #b3261e; color: #fff; border-color: #b3261e; }
+.tree-actions { display: inline-flex; gap: 8px; margin-left: auto; font-size: .85em; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 12px 0; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; }
+.tabs button.on { border-bottom-color: var(--accent, #0b6b55); font-weight: 600; }
+dialog label input { display: block; width: 100%; margin-top: 6px; }

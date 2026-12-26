@@ -15,6 +15,7 @@ const Assistant = page(() => import("./pages/assistant"), "Assistant");
 const Campaign = page(() => import("./pages/campaign"), "Campaign");
 const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
 const DataPage = page(() => import("./pages/data"), "DataPage");
+const TablePage = page(() => import("./pages/table"), "TablePage");
 const HomePage = page(() => import("./pages/home"), "HomePage");
 const MyAccountPage = page(() => import("./pages/mine"), "MyAccountPage");
 const MyOffersPage = page(() => import("./pages/mine"), "MyOffersPage");
@@ -114,6 +115,7 @@ export function App() {
             </Routes> : <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/du-lieu" element={<DataPage />} />
+              <Route path="/du-lieu/bang/:db/:table" element={<TablePage />} />
               {u.mode === "platform" && <Route path="/giam-sat" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/giam-sat/:tab" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/jobs" element={<Jobs />} />}

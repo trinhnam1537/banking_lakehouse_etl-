@@ -272,3 +272,16 @@ export type WsAccess = {
   user: string; source_identity: string; role: string | null; profile: string | null; signed_in_at: number | null; stepup_left: number;
   stepup_minutes: number; can_operate: boolean; policies: Record<"read" | "operator" | "console", { Statement: { Action: string | string[]; Resource?: string | string[] }[] }>;
 };
+
+// ---------------------------------------------------------------- Dữ liệu: chi tiết bảng (Catalog Explorer)
+export type Grant = { principal: string; label: string; permissions: string[]; hidden: string[]; only: string[] | null };
+export type Snapshot = {
+  committed_at: string; snapshot_id: string; operation: string; added_records: number | null; deleted_records: number | null;
+  total_records: number | null; data_files: number | null; files_size: number | null;
+};
+export type TableDetail = {
+  database: string; table: string; columns: Column[] & { comment?: string }[]; location: string | null; format: string | null; kind: string | null;
+  owner: string | null; created: string; updated: string; description: string; properties: Record<string, string>; iceberg: boolean;
+  view_sql: string | null; grants: Grant[] | null; snapshots: Snapshot[] | null; writers: { id: string; name: string; layer: string }[] | null;
+  grants_error?: string; snapshots_error?: string; writers_error?: string;
+};

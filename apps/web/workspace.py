@@ -88,6 +88,24 @@ def config_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
                        "StringEqualsIfExists": {"dynamodb:ReturnValues": ["NONE"]}}})
     return p
 
+def sql_write_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
+    """Trang Dữ liệu, chế độ GHI: Athena trên workgroup data-engineer, catalog Glue, dữ liệu lake và kết quả Athena.
+    Lake Formation (DE: ALL) quyết bảng nào; apps/web/sqlguard.py chặn DROP DATABASE / DROP TABLE ngoài sandbox / GRANT."""
+    return {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Resource": f"arn:aws:athena:*:*:workgroup/{prefix}-data-engineer", "Action": [
+            "athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults", "athena:StopQueryExecution",
+            "athena:GetWorkGroup"]},
+        {"Effect": "Allow", "Resource": "*", "Action": [
+            "glue:GetDatabase", "glue:GetDatabases", "glue:GetTable", "glue:GetTables", "glue:GetPartition", "glue:GetPartitions",
+            "glue:BatchGetPartition", "glue:CreateTable", "glue:UpdateTable", "glue:DeleteTable", "glue:CreateDatabase",
+            "glue:CreatePartition", "glue:BatchCreatePartition", "glue:UpdatePartition", "glue:DeletePartition", "glue:BatchDeletePartition",
+            "glue:BatchUpdatePartition", "lakeformation:GetDataAccess", "kms:Decrypt", "kms:GenerateDataKey"]},
+        {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
+         "Resource": [f"arn:aws:s3:::fingraph-lakehouse-{D.ENV}-*/*", f"arn:aws:s3:::fingraph-athena-results-{D.ENV}-*/*"]},
+        {"Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+         "Resource": [f"arn:aws:s3:::fingraph-lakehouse-{D.ENV}-*", f"arn:aws:s3:::fingraph-athena-results-{D.ENV}-*"]},
+    ]}
+
 
 def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     """AWS Console từ app: xem job, luồng chạy, log, máy, cảnh báo. Không có s3:GetObject nên không mở được file dữ liệu."""
@@ -123,6 +141,9 @@ class Aws:
 
     def config(self, who: str):
         return self.sessions.scoped(f"ws-cfg:{who}", config_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
+
+    def sql_writer(self, who: str):
+        return self.sessions.scoped(f"ws-sql:{who}", sql_write_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
 
     def console_credentials(self, who: str) -> Dict[str, str]:
         return self.sessions.credentials(console_policy(), session_name(who), source=session_name(who))

@@ -1,16 +1,38 @@
-// Dữ liệu tự phục vụ: danh mục (database -> bảng -> cột) mà VAI TRÒ của người đăng nhập thấy được, cạnh khung SQL.
-// Không có nút đổi vai trò: nhân viên chạy bằng role analyst, nhóm data-platform bằng role data engineer (chỉ đọc).
-// Câu SQL chạy bất đồng bộ (CloudFront cắt yêu cầu ở 60 giây): gửi câu -> nhận mã -> hỏi trạng thái tới khi xong.
+// Dữ liệu tự phục vụ (kiểu Catalog Explorer + SQL editor của Databricks): danh mục mà VAI TRÒ của người đăng nhập thấy được,
+// cạnh khung SQL nhiều tab, lịch sử, câu đã lưu. Nhân viên: role analyst, chỉ đọc. Nhóm data-platform: role data engineer,
+// chế độ Đọc mặc định; chế độ Ghi (CREATE / INSERT / MERGE / UPDATE / DELETE / OPTIMIZE...) cần xác thực lại, có hộp xác nhận
+// ghi rõ bảng đích, chặn DROP DATABASE / DROP TABLE ngoài sandbox / GRANT (apps/web/sqlguard.py).
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../app";
-import { get, post, type Catalog, type Cell, type QueryState } from "../api";
-import { int } from "../format";
-import { Load, Notice, Page, Tag } from "../ui";
+import { get, post, type Catalog, type QueryState } from "../api";
+import { int, when } from "../format";
+import { isStepUp, StepUp } from "../operate";
+import { size, SqlOutput, useSql, type Started } from "../sql";
+import { Confirm, Load, Notice, Page, Tag } from "../ui";
 
 const SAMPLE = "SELECT region, count(*) AS khach\nFROM track_a_gold.corebank_client_month\nWHERE month = (SELECT max(month) FROM track_a_gold.corebank_client_month)\nGROUP BY 1 ORDER BY 2 DESC";
 
-function Tree({ cat, onPick }: { cat: Catalog; onPick: (db: string, table: string) => void }) {
+type Tab = { id: string; title: string; sql: string };
+type Hist = { sql: string; at: string; state: string; scanned: number; rows: number; mode: string; seconds: number };
+type Saved = { name: string; sql: string; at: string };
+type Verdict = { kind: string | null; label: string | null; target: string | null; blocked: string | null; confirm: string | null };
+
+function useStored<T>(key: string, init: T): [T, (v: T | ((o: T) => T)) => void] {
+  const [v, setV] = useState<T>(() => { try { const s = localStorage.getItem(key); return s ? (JSON.parse(s) as T) : init; } catch { return init; } });
+  const set = useCallback((x: T | ((o: T) => T)) => setV((o) => {
+    const n = typeof x === "function" ? (x as (o: T) => T)(o) : x;
+    try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* đầy bộ nhớ trình duyệt: bỏ qua */ }
+    return n;
+  }), [key]);
+  return [v, set];
+}
+
+const newId = () => Math.random().toString(36).slice(2, 9);
+const titleOf = (sql: string) => sql.replace(/\s+/g, " ").trim().slice(0, 28) || "Câu mới";
+
+function Tree({ cat, onPick, onInsert }: { cat: Catalog; onPick: (db: string, table: string) => void; onInsert: (text: string) => void }) {
   const [find, setFind] = useState("");
   const f = find.trim().toLowerCase();
   const dbs = useMemo(() => cat.databases.map((d) => ({
@@ -27,8 +49,14 @@ function Tree({ cat, onPick }: { cat: Catalog; onPick: (db: string, table: strin
           {!d.tables.length && <small className="note">Không được xem bảng nào trong database này.</small>}
           {d.tables.map((t) => (
             <details key={t.name} className="tbl">
-              <summary><span>{t.name}</span><button type="button" className="link" onClick={(e) => { e.preventDefault(); onPick(d.database, t.name); }}>Truy vấn</button></summary>
-              <ul>{t.columns.map((c) => <li key={c.name}><code>{c.name}</code><small>{c.type}{c.partition ? " · phân vùng" : ""}</small></li>)}</ul>
+              <summary><span>{t.name}</span>
+                <span className="tree-actions">
+                  <Link to={`/du-lieu/bang/${d.database}/${t.name}`} onClick={(e) => e.stopPropagation()}>Chi tiết</Link>
+                  <button type="button" className="link" onClick={(e) => { e.preventDefault(); onPick(d.database, t.name); }}>Truy vấn</button>
+                </span></summary>
+              <ul>{t.columns.map((c) => <li key={c.name}>
+                <button type="button" className="link" title="Chèn tên cột vào câu" onClick={() => onInsert(c.name)}><code>{c.name}</code></button>
+                <small>{c.type}{c.partition ? " · phân vùng" : ""}</small></li>)}</ul>
             </details>
           ))}
         </details>
@@ -37,108 +65,139 @@ function Tree({ cat, onPick }: { cat: Catalog; onPick: (db: string, table: strin
   );
 }
 
-const DONE = new Set(["SUCCEEDED", "FAILED", "CANCELLED"]);
-
-function size(b: number): string {
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
-  if (b < 1024 ** 3) return `${(b / 1024 / 1024).toFixed(1)} MB`;
-  return `${(b / 1024 ** 3).toFixed(2)} GB`;
-}
-
-function usd(v: number | null): string {
-  if (v == null) return "–";
-  return v < 0.01 ? `< 0,01 USD` : `${v.toFixed(3).replace(".", ",")} USD`;
-}
-
-function cmp(a: Cell, b: Cell): number {
-  if (a == null) return b == null ? 0 : 1;
-  if (b == null) return -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b), "vi", { numeric: true });
-}
-
-function Result({ st, rows, more, loading }: { st: QueryState; rows: Cell[][]; more?: () => void; loading: boolean }) {
-  const [sort, setSort] = useState<{ i: number; desc: boolean } | null>(null);
-  const cols = st.columns ?? [];
-  const shown = useMemo(() => (sort ? [...rows].sort((x, y) => (sort.desc ? -1 : 1) * cmp(x[sort.i], y[sort.i])) : rows), [rows, sort]);
-  if (!rows.length) return <Notice title="Không có dòng nào" />;
-  const num = (t: string) => /int|double|float|real|decimal/.test(t);
-  return <>
-    <div className="scroll tall"><table className="result">
-      <thead><tr>{cols.map((c, i) => <th key={i} className={num(c.type) ? "num" : ""}>
-        <button type="button" className="link" title={`${c.type} · bấm để sắp xếp`}
-          onClick={() => setSort(sort?.i === i ? (sort.desc ? null : { i, desc: true }) : { i, desc: false })}>
-          {c.name}{sort?.i === i ? (sort.desc ? " ↓" : " ↑") : ""}</button><small>{c.type}</small></th>)}</tr></thead>
-      <tbody>{shown.map((r, k) => <tr key={k}>{cols.map((c, i) => <td key={i} className={num(c.type) ? "num" : ""}>
-        {r[i] == null ? <small>null</small> : typeof r[i] === "number" ? (r[i] as number).toLocaleString("vi-VN", { maximumFractionDigits: 6 }) : String(r[i])}</td>)}</tr>)}</tbody>
-    </table></div>
-    {more && <p><button type="button" disabled={loading} onClick={more}>{loading ? "Đang tải…" : "Tải thêm 1.000 dòng"}</button>
-      <small> Sắp xếp chỉ áp trên {int(rows.length)} dòng đã tải; tải CSV để có toàn bộ (tối đa 100.000 dòng).</small></p>}
-  </>;
-}
-
 export function DataPage() {
   const me = useMe();
+  const platform = me.mode === "platform";
+  const [sp, setSp] = useSearchParams();
   const cat = useQuery({ queryKey: ["catalog"], queryFn: () => get<Catalog>("/api/data/catalog"), staleTime: 600_000 });
-  const [sql, setSql] = useState(SAMPLE);
-  const [qid, setQid] = useState<string | null>(null);
-  const [rows, setRows] = useState<Cell[][]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const tick = useRef(0);
-  const start = useMutation({
-    mutationFn: (s: string) => post<{ qid: string; sql: string }>("/api/data/query", { sql: s }),
-    onSuccess: (r) => { tick.current = 0; setRows([]); setNext(null); setQid(r.qid); },
-  });
-  const st = useQuery({
-    queryKey: ["sql", qid], enabled: !!qid, queryFn: () => get<QueryState>(`/api/data/query/${qid}`),
-    refetchInterval: (q) => (q.state.data && DONE.has(q.state.data.state) ? false : Math.min(2000, 400 + 200 * tick.current++)),
-    staleTime: Infinity, gcTime: 600_000,
-  });
-  const s = st.data;
-  const running = !!qid && (!s || !DONE.has(s.state));
-  useEffect(() => { if (s?.state === "SUCCEEDED" && s.rows) { setRows(s.rows); setNext(s.next ?? null); } }, [s]);
-  // Rời trang hoặc chạy câu khác khi câu cũ chưa xong: huỷ ở Athena (không để chạy tiếp và tính tiền)
-  const live = useRef<string | null>(null);
-  useEffect(() => { live.current = running ? qid : null; }, [running, qid]);
-  useEffect(() => () => { if (live.current) void post(`/api/data/query/${live.current}/cancel`, {}).catch(() => undefined); }, []);
-  const cancel = useMutation({ mutationFn: () => post(`/api/data/query/${qid}/cancel`, {}), onSuccess: () => void st.refetch() });
-  const more = useMutation({
-    mutationFn: () => get<QueryState>(`/api/data/query/${qid}?token=${encodeURIComponent(next ?? "")}`),
-    onSuccess: (p) => { setRows((r) => [...r, ...(p.rows ?? [])]); setNext(p.next ?? null); },
-  });
-  const run = (q: string) => {
-    if (running && qid) void post(`/api/data/query/${qid}/cancel`, {}).catch(() => undefined);
-    start.mutate(q);
+  const [tabs, setTabs] = useStored<Tab[]>("fg-sql-tabs", [{ id: "t1", title: "Câu 1", sql: SAMPLE }]);
+  const [active, setActive] = useStored<string>("fg-sql-active", "t1");
+  const [hist, setHist] = useStored<Hist[]>("fg-sql-history", []);
+  const [saved, setSaved] = useStored<Saved[]>("fg-sql-saved", []);
+  const [mode, setMode] = useState<"read" | "write">("read");
+  const [side, setSide] = useState<"none" | "history" | "saved">("none");
+  const [ask, setAsk] = useState<{ sql: string; v: Verdict } | null>(null);
+  const [typed, setTyped] = useState("");
+  const area = useRef<HTMLTextAreaElement>(null);
+  const tab = tabs.find((t) => t.id === active) ?? tabs[0];
+  const setSql = (sql: string) => setTabs((ts) => ts.map((t) => (t.id === tab.id ? { ...t, sql } : t)));
+
+  const onDone = useCallback((s: QueryState, st: Started) => setHist((h) => [{
+    sql: st.sql, at: new Date().toISOString(), state: s.state, scanned: s.scanned_bytes, rows: s.rows?.length ?? 0,
+    mode: st.kind ? "write" : "read", seconds: (s.total_ms ?? 0) / 1000,
+  }, ...h].slice(0, 50)), [setHist]);
+  const q = useSql(onDone);
+  const classify = useMutation({ mutationFn: (sql: string) => post<Verdict>("/api/data/query/classify", { sql }) });
+
+  // ?sql=... (từ trang chi tiết bảng: truy vấn tại snapshot, xem trước): mở tab mới với câu đó
+  useEffect(() => {
+    const s = sp.get("sql");
+    if (!s) return;
+    const id = newId();
+    setTabs((ts) => [...ts, { id, title: titleOf(s), sql: s }]);
+    setActive(id);
+    setSp({}, { replace: true });
+  }, [sp, setSp, setTabs, setActive]);
+
+  const selected = () => {
+    const el = area.current;
+    if (el && el.selectionEnd > el.selectionStart) return el.value.slice(el.selectionStart, el.selectionEnd);
+    return tab.sql;
   };
-  const pick = (db: string, t: string) => { const q = `SELECT *\nFROM ${db}.${t}\nLIMIT 100`; setSql(q); run(q); };
-  const err = start.error ?? st.error;
+  const run = async () => {
+    const sql = selected().trim();
+    if (sql.length < 6) return;
+    if (mode === "read") { q.run(sql); return; }
+    const v = await classify.mutateAsync(sql);
+    if (v.kind === "read" && !v.blocked) { q.run(sql); return; }
+    setTyped("");
+    setAsk({ sql, v });
+  };
+  const insert = (text: string) => {
+    const el = area.current;
+    if (!el) { setSql(tab.sql + text); return; }
+    const a = el.selectionStart, b = el.selectionEnd;
+    setSql(tab.sql.slice(0, a) + text + tab.sql.slice(b));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + text.length, a + text.length); });
+  };
+  const pick = (db: string, t: string) => { const s = `SELECT *\nFROM ${db}.${t}\nLIMIT 100`; setSql(s); q.run(s); };
+  const addTab = () => { const id = newId(); setTabs((ts) => [...ts, { id, title: `Câu ${ts.length + 1}`, sql: "" }]); setActive(id); };
+  const closeTab = (id: string) => setTabs((ts) => {
+    const rest = ts.filter((t) => t.id !== id);
+    if (!rest.length) return [{ id: "t1", title: "Câu 1", sql: "" }];
+    if (id === active) setActive(rest[0].id);
+    return rest;
+  });
+  const save = () => {
+    const name = window.prompt("Tên câu truy vấn", tab.title);
+    if (name) setSaved((s) => [{ name, sql: tab.sql, at: new Date().toISOString() }, ...s.filter((x) => x.name !== name)].slice(0, 100));
+  };
+  const open = (sql: string, title?: string) => { const id = newId(); setTabs((ts) => [...ts, { id, title: title ?? titleOf(sql), sql }]); setActive(id); };
+  const stepup = isStepUp(q.error);
+
   return (
-    <Page title="Dữ liệu" lead={<>Bảng và cột bạn được phép đọc, theo vai trò của tài khoản. Chạy được <code>SELECT</code> / <code>WITH</code> (tự thêm <code>LIMIT 1000</code> nếu thiếu),
-      <code>EXPLAIN</code>, <code>DESCRIBE</code>, <code>SHOW CREATE TABLE</code>. Câu chạy lâu không bị cắt; rời trang thì câu đang chạy bị huỷ.</>}
-      actions={<Tag tone={me.mode === "platform" ? "good" : "plain"}>{cat.data?.role ?? (me.mode === "platform" ? "Data engineer" : "Nhân viên")}</Tag>}>
+    <Page title="Dữ liệu" lead={<>Bảng và cột bạn được phép đọc, theo vai trò của tài khoản. Chạy được <code>SELECT</code> / <code>WITH</code> (tự thêm <code>LIMIT 1000</code>),
+      <code>EXPLAIN</code>, <code>DESCRIBE</code>, <code>SHOW</code>{platform && <>; chế độ <b>Ghi</b> cho <code>CREATE</code> / <code>INSERT</code> / <code>MERGE</code> / <code>UPDATE</code> / <code>DELETE</code> / <code>OPTIMIZE</code></>}.
+      Câu chạy lâu không bị cắt; rời trang thì câu đang chạy bị huỷ.</>}
+      actions={<Tag tone={platform ? "good" : "plain"}>{cat.data?.role ?? (platform ? "Data engineer" : "Nhân viên")}</Tag>}>
       <div className="data">
-        <Load q={cat} lines={8}>{(c) => <Tree cat={c} onPick={pick} />}</Load>
+        <Load q={cat} lines={8}>{(c) => <Tree cat={c} onPick={pick} onInsert={insert} />}</Load>
         <section className="panel sql">
-          <label htmlFor="sql"><b>Câu truy vấn</b></label>
-          <textarea id="sql" rows={8} spellCheck={false} value={sql} onChange={(e) => setSql(e.target.value)}
-            onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(sql); }} />
-          <div className="actions">
-            <button type="button" className="primary" disabled={start.isPending || sql.trim().length < 6} onClick={() => run(sql)}>
-              {running ? "Đang chạy…" : "Chạy (Ctrl+Enter)"}</button>
-            {running && <button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Huỷ</button>}
-            {s?.state === "SUCCEEDED" && rows.length > 0 && <a className="button" href={`/api/data/query/${qid}/csv`}>Tải CSV</a>}
-            {s && <small>{running ? `${s.state === "QUEUED" ? "Đang xếp hàng" : "Đang chạy"} · ${s.seconds} giây`
-              : <>{s.state === "SUCCEEDED" && <>{int(rows.length)}{next ? "+" : ""} dòng · </>}{((s.total_ms ?? 0) / 1000).toFixed(1)} giây
-                · quét {size(s.scanned_bytes)} · {usd(s.usd)}</>}</small>}
+          <div className="sql-tabs" role="tablist">
+            {tabs.map((t) => <span key={t.id} className={t.id === tab.id ? "on" : ""}>
+              <button type="button" role="tab" aria-selected={t.id === tab.id} onClick={() => setActive(t.id)}>{t.title}</button>
+              <button type="button" className="x" aria-label={`Đóng ${t.title}`} onClick={() => closeTab(t.id)}>×</button></span>)}
+            <button type="button" className="link" onClick={addTab}>+ Tab</button>
+            <span className="grow" />
+            <button type="button" className={side === "history" ? "link on" : "link"} onClick={() => setSide(side === "history" ? "none" : "history")}>Lịch sử ({hist.length})</button>
+            <button type="button" className={side === "saved" ? "link on" : "link"} onClick={() => setSide(side === "saved" ? "none" : "saved")}>Đã lưu ({saved.length})</button>
           </div>
-          {err && <Notice tone="bad" title={err.message}>Cột bị che hoặc bảng không có quyền thì Lake Formation từ chối: bỏ cột đó, hoặc chọn bảng trong danh mục bên trái.</Notice>}
-          {s?.state === "FAILED" && <Notice tone="bad" title="Athena báo lỗi">{s.error}</Notice>}
-          {s?.state === "CANCELLED" && <Notice title="Đã huỷ truy vấn" />}
-          {s?.state === "SUCCEEDED" && <Result st={s} rows={rows} loading={more.isPending} more={next ? () => more.mutate() : undefined} />}
-          {s?.state === "SUCCEEDED" && s.usd != null && s.scanned_bytes > 1024 ** 3 && <Notice tone="warn" title={`Câu này quét ${size(s.scanned_bytes)}`}>
-            Lọc theo cột phân vùng (đánh dấu "phân vùng" trong danh mục) hoặc chọn ít cột hơn để quét ít hơn.</Notice>}
+          {side === "history" && <div className="sql-side">{hist.length ? <table><tbody>{hist.map((h, i) => <tr key={i}>
+            <td><code className="sql-line">{h.sql}</code><small>{when(h.at)} · {h.mode === "write" ? "ghi · " : ""}{h.state} · {int(h.rows)} dòng · quét {size(h.scanned)}</small></td>
+            <td className="actions"><button type="button" className="link" onClick={() => open(h.sql)}>Mở</button></td></tr>)}</tbody></table>
+            : <p className="note">Chưa có câu nào. Lịch sử lưu trong trình duyệt này (50 câu gần nhất).</p>}
+            {hist.length > 0 && <button type="button" className="link" onClick={() => setHist([])}>Xoá lịch sử</button>}</div>}
+          {side === "saved" && <div className="sql-side">{saved.length ? <table><tbody>{saved.map((s) => <tr key={s.name}>
+            <td><b>{s.name}</b><code className="sql-line">{s.sql}</code></td>
+            <td className="actions"><button type="button" className="link" onClick={() => open(s.sql, s.name)}>Mở</button>
+              <button type="button" className="link" onClick={() => setSaved((x) => x.filter((y) => y.name !== s.name))}>Xoá</button></td></tr>)}</tbody></table>
+            : <p className="note">Chưa lưu câu nào. Bấm "Lưu câu" để giữ câu hay dùng (lưu trong trình duyệt này).</p>}</div>}
+          <textarea ref={area} id="sql" rows={9} spellCheck={false} value={tab.sql} aria-label="Câu truy vấn"
+            onChange={(e) => { setSql(e.target.value); if (tab.title.startsWith("Câu ")) setTabs((ts) => ts.map((t) => (t.id === tab.id ? { ...t, title: titleOf(e.target.value) } : t))); }}
+            onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void run(); }} />
+          <div className="actions">
+            <button type="button" className={mode === "write" ? "danger" : "primary"} disabled={q.start.isPending || classify.isPending || tab.sql.trim().length < 6}
+              onClick={() => void run()}>{q.running ? "Đang chạy…" : mode === "write" ? "Chạy ở chế độ ghi" : "Chạy (Ctrl+Enter)"}</button>
+            <button type="button" onClick={save} disabled={!tab.sql.trim()}>Lưu câu</button>
+            {platform && <span className="seg" role="radiogroup" aria-label="Chế độ">
+              <button type="button" role="radio" aria-checked={mode === "read"} className={mode === "read" ? "on" : ""} onClick={() => setMode("read")}>Đọc</button>
+              <button type="button" role="radio" aria-checked={mode === "write"} className={mode === "write" ? "on warn" : ""} onClick={() => setMode("write")}>Ghi</button></span>}
+            <small>Bôi đen một đoạn để chỉ chạy đoạn đó.</small>
+          </div>
+          {mode === "write" && <Notice tone="warn" title="Chế độ ghi: thay đổi dữ liệu thật trong lake">
+            Cần xác thực lại trong 15 phút. Không xoá được database, không xoá bảng ngoài <code>sandbox</code>, không cấp quyền. Mỗi câu ghi vào nhật ký truy cập và CloudTrail kèm tên bạn.
+            Thử nghiệm thì tạo bảng trong <code>sandbox</code>.</Notice>}
+          {classify.error && <Notice tone="bad" title={classify.error.message} />}
+          {stepup ? <StepUp /> : <SqlOutput q={q} />}
+          {q.started?.kind && q.s?.state === "SUCCEEDED" && <Notice tone="good" title={`Đã chạy: ${q.started.kind} ${q.started.target ?? ""}`} />}
         </section>
       </div>
+      <Confirm open={!!ask} title={ask?.v.blocked ? "Không chạy được câu này" : `${ask?.v.label ?? "Ghi"}: ${ask?.v.target ?? ""}`}
+        action={ask?.v.blocked ? "Đóng" : "Chạy"} busy={q.start.isPending}
+        onNo={() => setAsk(null)}
+        onYes={() => {
+          if (!ask || ask.v.blocked) { setAsk(null); return; }
+          if (ask.v.confirm && typed.trim().toLowerCase() !== ask.v.confirm.toLowerCase()) return;
+          q.run(ask.sql, { mode: "write", confirm: typed.trim() });
+          setAsk(null);
+        }}>
+        {ask?.v.blocked ? <Notice tone="bad" title={ask.v.blocked} /> : <>
+          <p>Câu này <b>thay đổi dữ liệu</b> của <code>{ask?.v.target ?? "lake"}</code>, chạy bằng quyền data engineer dưới tên bạn.</p>
+          <pre className="code">{ask?.sql}</pre>
+          {ask?.v.confirm && <label>Không có <code>WHERE</code>: ảnh hưởng <b>cả bảng</b>. Gõ lại <code>{ask.v.confirm}</code> để xác nhận
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus /></label>}
+        </>}
+      </Confirm>
     </Page>
   );
 }
