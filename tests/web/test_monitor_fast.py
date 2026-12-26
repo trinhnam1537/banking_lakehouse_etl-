@@ -9,6 +9,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("authlib")
 
 from apps.portal import data as D                       # noqa: E402
+from apps.web import platform as PF                     # noqa: E402
 from tests.web.test_modes import who                     # noqa: E402
 from tests.web.test_web_api import client, env           # noqa: E402,F401
 
@@ -28,6 +29,7 @@ def test_spark_chay_song_song_va_nho_ca_tab(env, monkeypatch):
         return []
 
     monkeypatch.setattr(D, "run_sql", slow_sql)
+    monkeypatch.setattr(PF.Sessions, "get", lambda self, p: None)   # CI không có profile AWS
     c = client(env, claims=who("data-platform"))
     t = time.time()
     r = c.get("/api/monitor/spark")
