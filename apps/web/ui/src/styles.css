@@ -367,3 +367,18 @@ button.danger { background: #b3261e; color: #fff; border-color: #b3261e; }
 .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; }
 .tabs button.on { border-bottom-color: var(--accent, #0b6b55); font-weight: 600; }
 dialog label input { display: block; width: 100%; margin-top: 6px; }
+
+/* Dòng dữ liệu: cột theo khoảng cách tới nút đang xem */
+.lineage { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.lineage-col { min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+.lineage-col h4 { margin: 0 0 4px; font-size: .8rem; color: var(--muted, #888); font-weight: 600; }
+.lineage-node { border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; padding: 6px 8px; background: var(--bg); }
+.lineage-node a { color: inherit; text-decoration: none; display: block; }
+.lineage-node b { display: block; font-size: .85rem; word-break: break-all; }
+.lineage-node small { display: block; color: var(--muted, #888); font-size: .75rem; }
+.lineage-node.center { border-color: var(--accent, #0b6b55); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #0b6b55) 25%, transparent); }
+.lineage-node.k-src { border-left-color: var(--s1); } .lineage-node.k-slv { border-left-color: var(--s2); }
+.lineage-node.k-table { border-left-color: var(--line-2); } .lineage-node.k-transform { border-left-color: var(--s3); } .lineage-node.k-app { border-left-color: var(--s4); }
+.backfill-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.bf-steps { margin: 8px 0; padding-left: 1.4rem; display: grid; gap: 4px; font-size: .9rem; }
+.panel.inset { margin-top: 12px; background: var(--bg-2, transparent); }

@@ -31,6 +31,8 @@ COPY --chown=portal silver/__init__.py silver/config.py ./silver/
 COPY --chown=portal deploy/__init__.py deploy/config_sync.py ./deploy/
 COPY --chown=portal sourcing_etl/sources ./sourcing_etl/sources
 COPY --chown=portal silver_etl/entries ./silver_etl/entries
+# Backfill silver trên app (apps/web/backfill.py dùng lại đúng script CLI)
+COPY --chown=portal scripts/backfill.py ./scripts/backfill.py
 COPY --chown=portal apps/portal/docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /app/recsys/v2/events && chown portal /app/recsys/v2/events
 

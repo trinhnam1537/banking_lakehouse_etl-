@@ -190,6 +190,33 @@ def quality(metrics: Any) -> Optional[Dict[str, Any]]:
     return out
 
 
+def quality_trend(runs: List[Dict[str, Any]], append: bool = False) -> Dict[str, Any]:
+    """Thuần. Xu hướng chất lượng qua các lần chạy silver (cũ trước mới sau): dòng ra, tỉ lệ trùng khoá / lỗi ép kiểu /
+    null vi phạm trên số dòng vào (phần nghìn). Cờ: lần gần nhất ra ít hơn một nửa trung vị (chỉ writer snapshot / SCD2:
+    writer append mỗi lần chỉ ghi lô của một manifest nên số dòng tự dao động), hoặc tỉ lệ vấn đề gấp đôi trung vị."""
+    pts = []
+    for r in sorted((r for r in runs if r.get("quality")), key=lambda r: str(r.get("started_at") or "")):
+        q = r["quality"]
+        base = max(q["rows_in"], 1)
+        pts.append({"started_at": r.get("started_at"), "run_id": r.get("run_id"), "rows_in": q["rows_in"], "rows_out": q["rows_out"],
+                    "dup_permille": q["duplicate_keys"] * 1000 / base, "cast_permille": sum(q["cast_errors"].values()) * 1000 / base,
+                    "null_permille": sum(q["null_violations"].values()) * 1000 / base, "issues": q["issues"]})
+    flags = []
+    if len(pts) >= 4:
+        def med(xs: List[float]) -> float:
+            xs = sorted(xs)
+            return xs[len(xs) // 2] if len(xs) % 2 else (xs[len(xs) // 2 - 1] + xs[len(xs) // 2]) / 2
+        last, prev = pts[-1], pts[:-1]
+        m_out = med([p["rows_out"] for p in prev])
+        if not append and m_out > 0 and last["rows_out"] < 0.5 * m_out:
+            flags.append(f"Lần gần nhất ra {last['rows_out']:,} dòng, dưới một nửa trung vị {m_out:,.0f}.")
+        rate = lambda p: p["dup_permille"] + p["cast_permille"] + p["null_permille"]  # noqa: E731
+        m_rate = med([rate(p) for p in prev])
+        if rate(last) > max(2 * m_rate, 1.0):
+            flags.append(f"Tỉ lệ vấn đề {rate(last):.1f}‰, gấp hơn hai lần trung vị {m_rate:.1f}‰.")
+    return {"points": pts, "flags": flags}
+
+
 def run_row(r: Dict[str, Any], orch: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Bản ghi RUN# (Glue job tự ghi) + ORCH# (điều phối) -> một dòng lần chạy."""
     key = str(r.get("run_key") or "")
@@ -346,7 +373,8 @@ def job_detail(session, job_id: str) -> Dict[str, Any]:
             "schedule": item.get("schedule_expression") or None, "schedule_on": bool(item.get("schedule_enabled")),
             "paused": bool(item.get("paused")), "paused_by": item.get("paused_by"), "paused_at": item.get("paused_at"),
             "paused_reason": item.get("paused_reason"), "target": item.get("target_table") or None, "config_sha": item.get("config_sha"),
-            "config": conf, "yaml": to_yaml(conf), "runs": runs[:30]}
+            "config": conf, "yaml": to_yaml(conf), "runs": runs[:30], "quality_trend": quality_trend(runs[:30], append=str((conf.get("writer") or {}).get("mode") or "") in ("append", "delta"))
+            if layer == "slv" else None}
 
 
 def to_yaml(conf: Dict[str, Any]) -> str:

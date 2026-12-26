@@ -8,8 +8,9 @@ import { get, type TableDetail } from "../api";
 import { int, when } from "../format";
 import { size, SqlOutput, useSql } from "../sql";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
+import { Lineage } from "../lineage";
 
-const TABS = [["cot", "Cột"], ["xem", "Xem trước"], ["lich-su", "Lịch sử"], ["quyen", "Quyền"], ["chi-tiet", "Chi tiết"]] as const;
+const TABS = [["cot", "Cột"], ["xem", "Xem trước"], ["lich-su", "Lịch sử"], ["quyen", "Quyền"], ["dong", "Dòng dữ liệu"], ["chi-tiet", "Chi tiết"]] as const;
 
 export function TablePage() {
   const { db = "", table = "" } = useParams();
@@ -25,7 +26,7 @@ export function TablePage() {
   useEffect(() => { if (tab === "xem" && d && !preview.started) preview.run(previewSql); }, [tab, d]);  // eslint-disable-line react-hooks/exhaustive-deps
   const last = d?.snapshots?.[0];
   const hiddenBy = (col: string) => (d?.grants ?? []).filter((g) => g.hidden.includes(col) || (g.only && !g.only.includes(col))).map((g) => g.label);
-  const shown = TABS.filter(([k]) => platform || (k !== "quyen" && k !== "lich-su"));
+  const shown = TABS.filter(([k]) => platform || (k !== "quyen" && k !== "lich-su" && k !== "dong"));
   return (
     <Page title={`${db}.${table}`} lead={d?.description || (d ? `${d.format ?? d.kind ?? ""} · ${d.location ?? ""}` : undefined)}
       actions={<><Link className="button" to="/du-lieu">← Danh mục</Link>
@@ -73,6 +74,7 @@ export function TablePage() {
               </tr>)}</tbody></table></div>}
           <p className="note">Grant cấp ở mức database (ví dụ data engineer: ALL trên mọi database) không liệt kê theo từng bảng. Quyền do Terraform quản (terraform/modules/governance/lakeformation.tf).</p>
         </section>}
+        {tab === "dong" && <section className="panel"><Lineage node={`tbl:${db}.${table}`} /></section>}
         {tab === "chi-tiet" && <section className="panel"><table><tbody>
           <tr><td>Vị trí</td><td><code>{t.location ?? "–"}</code></td></tr>
           <tr><td>Loại</td><td>{t.kind} · {t.format}</td></tr>

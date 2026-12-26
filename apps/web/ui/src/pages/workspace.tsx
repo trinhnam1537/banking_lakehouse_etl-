@@ -8,6 +8,7 @@ import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, t
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 import { EntryEditor } from "./entry-editor";
+import { BackfillPanel, JobLineage, QualityTrendPanel } from "./job-extras";
 import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
 const Dots = ({ recent }: { recent: (string | null)[] }) => (
@@ -130,6 +131,9 @@ export function JobPage() {
             ])}</tbody>
           </table></div> : <p>Chưa có lần chạy nào được ghi.</p>}
         </section>
+        {d.quality_trend && <QualityTrendPanel t={d.quality_trend} />}
+        {d.layer === "slv" && <BackfillPanel id={id} op={op} />}
+        <JobLineage layer={d.layer} name={d.name} />
         {pipe && <EntryEditor id={id} op={op} />}
       </>}</Load>
       {op.dialog}
