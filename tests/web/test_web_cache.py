@@ -3,8 +3,13 @@
 import threading
 import time
 
-from apps.web import service as S
-from apps.web.risk import Risk
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("numpy")
+
+from apps.web import service as S          # noqa: E402
+from apps.web.risk import Risk             # noqa: E402
 
 
 def test_het_han_trong_stale_tra_ban_cu_roi_lam_moi_nen(monkeypatch):
