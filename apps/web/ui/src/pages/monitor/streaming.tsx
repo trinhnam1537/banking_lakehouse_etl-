@@ -8,6 +8,7 @@ import { useOperate } from "../../operate";
 import { Load, Notice, Stat, Tag } from "../../ui";
 import { IncidentList, MON_KEYS, OpDone } from "./common";
 import { HealthTable } from "./runs";
+import { StreamState } from "../stream-state";
 
 export function Streaming() {
   const q = useQuery({ queryKey: ["mon", "stream"], queryFn: () => get<StreamingT>("/api/monitor/streaming"), refetchInterval: 60_000 });
@@ -27,6 +28,7 @@ export function Streaming() {
         <Stat label="Độ trễ lô" value={d.minutes_since_batch == null ? "–" : `${dec(d.minutes_since_batch, 0)} phút`} sub="từ lô cuối tới giờ (bình thường dưới 10 phút)" />
         <Stat label="Máy Kafka" value={d.machine ? (d.machine.state === "running" ? "Đang chạy" : d.machine.state) : "–"} sub={d.machine ? `${d.machine.type}${d.machine.spot ? " · spot (có thể bị thu hồi)" : ""}` : undefined} />
       </dl>
+      {d.machine?.state === "running" && <StreamState compact />}
       <section className="panel">
         <h2>Cần xử lý</h2>
         <IncidentList items={d.incidents} op={op} empty={<Notice tone="good" title="Không có sự cố nào của luồng streaming." />} />

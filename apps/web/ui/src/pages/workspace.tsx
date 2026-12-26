@@ -8,6 +8,7 @@ import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, t
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 import { EntryEditor } from "./entry-editor";
+import { StreamState } from "./stream-state";
 import { BackfillPanel, JobLineage, QualityTrendPanel } from "./job-extras";
 import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
@@ -231,6 +232,7 @@ export function Streaming() {
               <p className="note">Grafana đăng nhập bằng tên của bạn (auth proxy). Redpanda Console dùng user Kafka chỉ đọc.</p>
             </section>
           </div>
+          {on && <StreamState />}
         </>;
       }}</Load>
       {op.dialog}
@@ -252,7 +254,7 @@ export function Access() {
     return () => clearInterval(t);
   }, [q.data]);
   const m = useMutation({ mutationFn: () => post<{ url: string }>("/api/ws/console"), onSuccess: (r) => { window.open(r.url, "_blank", "noopener"); } });
-  const groups = useMemo(() => q.data && ([["read", "Xem (mọi người trong nhóm)"], ["operator", "Thao tác (sau khi xác thực lại)"], ["console", "AWS Console từ app"]] as const)
+  const groups = useMemo(() => q.data && ([["read", "Xem (mọi người trong nhóm)"], ["operator", "Thao tác (sau khi xác thực lại)"], ["console", "AWS Console từ app"], ["status", "Tình trạng streaming (lệnh SSM cố định, chỉ đọc)"]] as const)
     .map(([k, label]) => ({ k, label, acts: actionsOf(q.data!.policies[k]) })), [q.data]);
   return (
     <Page title="Truy cập AWS" lead="App không giữ khoá AWS của ai. Máy chủ assume role data-engineer cho từng việc với quyền vừa đủ, gắn tên bạn vào phiên để CloudTrail ghi lại ai đã làm gì.">

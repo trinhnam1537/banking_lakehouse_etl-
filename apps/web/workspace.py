@@ -5,7 +5,9 @@ Mọi lời gọi AWS đi bằng role data-engineer, cắt bằng session policy
 - THAO TÁC (operator_policy): chạy / dừng job, tạm dừng lịch, bật tắt streaming. Mỗi người một phiên,
   SourceIdentity = tên người bấm (CloudTrail ghi đích danh, phiên con không đổi được), chỉ cấp khi người đó
   vừa đăng nhập lại Cognito (mật khẩu + mã TOTP) trong FINGRAPH_STEPUP_MINUTES phút (login.operator).
-- AWS CONSOLE (console_policy): link đăng nhập Console 1 giờ, chỉ xem vận hành, không đọc được S3 dữ liệu.
+- AWS CONSOLE (console_policy): link đăng nhập Console 1 giờ, chỉ xem vận hành. S3 chỉ đọc được code job, log Spark
+  (tab Script / Spark UI của Glue), không đọc được dữ liệu lake.
+- TÌNH TRẠNG STREAMING (status_policy): gửi đúng một lệnh SSM cố định, chỉ đọc (STATE_SCRIPT), không cần đăng nhập lại.
 
 Job chạy qua đúng một cửa như mọi nơi khác: Lambda trigger (src.* / slv.*) hoặc Glue job transforms (xfm.<tầng>.<tên>).
 Code này không tạo, sửa, xoá định nghĩa job: đó là hạ tầng (Terraform) và entry YAML (git, CI đồng bộ).
@@ -17,6 +19,7 @@ import datetime as dt
 import json
 import os
 import re
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -108,18 +111,35 @@ def sql_write_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     ]}
 
 
+# Code và log của job (không phải dữ liệu): Glue console đọc script job (tab Script), Spark UI đọc event log.
+CODE_PREFIXES = ("_ops/etl/", "_ops/glue-scripts/", "_ops/spark-logs/")
+
+
 def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
-    """AWS Console từ app: xem job, luồng chạy, log, máy, cảnh báo. Không có s3:GetObject nên không mở được file dữ liệu."""
+    """AWS Console từ app: xem job, script, Spark UI, luồng chạy, log, máy, cảnh báo.
+    S3 chỉ đọc được CODE_PREFIXES; file dữ liệu lake (src/, slv/, gold/...) vẫn bị chặn."""
+    lake = f"arn:aws:s3:::fingraph-lakehouse-{D.ENV}-*"
     return {"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Resource": "*", "Action": [
-            "glue:Get*", "glue:List*", "glue:BatchGet*", "states:Describe*", "states:List*", "states:GetExecutionHistory",
+            "glue:Get*", "glue:List*", "glue:BatchGet*", "glue:RequestLogParsing", "states:Describe*", "states:List*", "states:GetExecutionHistory",
             "logs:Describe*", "logs:Get*", "logs:FilterLogEvents", "logs:StartQuery", "logs:StopQuery",
             "cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*", "ec2:Describe*", "lambda:List*", "lambda:GetFunction",
             "dynamodb:Describe*", "dynamodb:List*", "scheduler:List*", "scheduler:Get*", "athena:List*", "athena:GetWorkGroup",
             "ssm:DescribeInstanceInformation", "ssm:ListCommands", "ssm:ListCommandInvocations"]},
         {"Effect": "Allow", "Action": ["dynamodb:Query", "dynamodb:Scan", "dynamodb:GetItem"],
          "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-*"},
+        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": [f"{lake}/{p}*" for p in CODE_PREFIXES]},
+        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": lake,
+         "Condition": {"StringLike": {"s3:prefix": ["_ops/", *[f"{p}*" for p in CODE_PREFIXES]]}}},
     ]}
+
+
+def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
+    """Tình trạng streaming: read_policy + gửi lệnh SSM. App chỉ gửi STATE_SCRIPT (cố định, chỉ đọc), role DE giới hạn máy."""
+    p = read_policy(prefix)
+    p["Statement"].append({"Effect": "Allow", "Action": "ssm:SendCommand",
+                           "Resource": ["arn:aws:ec2:*:*:instance/*", "arn:aws:ssm:*::document/AWS-RunShellScript"]})
+    return p
 
 
 def session_name(who: str) -> str:
@@ -145,6 +165,9 @@ class Aws:
 
     def sql_writer(self, who: str):
         return self.sessions.scoped(f"ws-sql:{who}", sql_write_policy(), session_name(who), source=session_name(who), ttl=15 * 60)
+
+    def status(self):
+        return self.sessions.scoped("ws-status", status_policy(), "fingraph-web-stream-status")
 
     def console_credentials(self, who: str) -> Dict[str, str]:
         return self.sessions.credentials(console_policy(), session_name(who), source=session_name(who))
@@ -586,6 +609,117 @@ def stream_command(session, instance_id: str, action: str, who: str) -> Dict[str
                          Comment=f"fingraph app: streaming {action} ({who})"[:100],
                          Parameters={"commands": [f"/opt/fingraph/bin/streaming.sh {action}"]})
     return {"ok": True, "command_id": r["Command"]["CommandId"], "action": action}
+
+
+# Tình trạng luồng (chỉ đọc, không tham số): unit systemd, container, ClickHouse, consumer lag. Mỗi dòng một bản ghi TSV có nhãn.
+STATE_UNITS = ("fingraph-cards-stream.service", "fingraph-kafka-sink.timer", "fingraph-kafka-sink.service",
+               "fingraph-stream-iceberg.service", "fingraph-stream-dynamo.timer", "fingraph-stream-dynamo.service",
+               "fingraph-corebank-sim.service")
+_CH_SQL = (
+    "SELECT 'CHMV', count() FROM system.tables WHERE database = 'rt' AND name = 'mv_kafka_card_events';"
+    "SELECT 'CHT', name, engine, total_rows, total_bytes FROM system.tables WHERE database = 'rt' "
+    "AND (engine LIKE '%MergeTree%' OR engine IN ('Kafka', 'MaterializedView', 'View', 'RefreshableMaterializedView')) ORDER BY name;"
+    "SELECT 'CHE', toString(max(event_ts)), toString(max(ingested_at)), countIf(ingested_at > now() - INTERVAL 5 MINUTE), "
+    "countIf(ingested_at > now() - INTERVAL 1 HOUR), "
+    "toInt64(ifNotFinite(quantileIf(0.95)(dateDiff('millisecond', toDateTime64(event_ts, 3), ingested_at), "
+    "ingested_at > now() - INTERVAL 15 MINUTE), -1)) "
+    "FROM rt.card_events;"
+    "SELECT 'CHA', rule, severity, count(), toString(max(created_at)) FROM rt.card_alerts "
+    "WHERE created_at > now() - INTERVAL 24 HOUR GROUP BY rule, severity ORDER BY 4 DESC;"
+    "SELECT 'CHR', toString(created_at), rule, severity, cc_num_masked, amt, merchant FROM rt.card_alerts "
+    "ORDER BY created_at DESC LIMIT 10"
+)
+STATE_SCRIPT = (
+    "echo \"FLAG $([ -f /data/streaming/ENABLED ] && echo on || echo off) $(cat /data/streaming/ENABLED 2>/dev/null)\"; "
+    f"for u in {' '.join(STATE_UNITS)}; do "
+    "e=$(systemctl is-enabled \"$u\" 2>/dev/null); a=$(systemctl is-active \"$u\" 2>/dev/null); "
+    "t=$(systemctl show -p ActiveEnterTimestamp --value \"$u\" 2>/dev/null | tr ' ' '_'); "
+    "printf 'UNIT\\t%s\\t%s\\t%s\\t%s\\n' \"$u\" \"${e:-missing}\" \"${a:-unknown}\" \"$t\"; done; "
+    "docker ps -a --format 'CTR\t{{.Names}}\t{{.State}}\t{{.Status}}' 2>/dev/null; "
+    f"docker exec fingraph-clickhouse-1 clickhouse-client --multiquery --format TSV -q \"{_CH_SQL}\" 2>&1 | sed 's/^Code:/CHERR\tCode:/'; "
+    "for g in $(/opt/fingraph/bin/rpk group list 2>/dev/null | awk 'NR>1{print $2}'); do "
+    "/opt/fingraph/bin/rpk group describe \"$g\" 2>/dev/null | awk -v g=\"$g\" '/^STATE/{s=$2} /^TOTAL-LAG/{l=$2} "
+    "END{printf \"LAG\\t%s\\t%s\\t%s\\n\", g, s, l}'; done"
+)
+UNIT_LABELS = {
+    "fingraph-cards-stream.service": "Producer giao dịch thẻ → Redpanda",
+    "fingraph-kafka-sink.timer": "kafka-sink: lịch 5 phút (Kafka → landing lake)",
+    "fingraph-kafka-sink.service": "kafka-sink: lô đang chạy",
+    "fingraph-stream-iceberg.service": "Kafka → Iceberg staging (stg_stream.card_events)",
+    "fingraph-stream-dynamo.timer": "Iceberg → DynamoDB: lịch 1 phút",
+    "fingraph-stream-dynamo.service": "Iceberg → DynamoDB: lô đang chạy",
+    "fingraph-corebank-sim.service": "Mô phỏng corebank (Postgres)",
+}
+
+
+def _int(v: str) -> Optional[int]:
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_stream_state(output: str) -> Dict[str, Any]:
+    """Thuần. Kết quả STATE_SCRIPT -> job nào đang bật, container, ClickHouse (bảng, độ tươi, cảnh báo), lag từng group."""
+    out: Dict[str, Any] = {"flag": None, "flag_since": None, "units": [], "containers": [], "groups": [],
+                           "clickhouse": {"ingest_on": None, "tables": [], "events": None, "alerts_24h": [], "recent": [], "error": None}}
+    ch = out["clickhouse"]
+    for line in (output or "").splitlines():
+        if line.startswith("FLAG "):
+            p = line.split(" ", 2)
+            out["flag"] = p[1] == "on" if len(p) > 1 else None
+            out["flag_since"] = (p[2].strip() or None) if len(p) > 2 else None
+            continue
+        p = line.split("\t")
+        tag = p[0]
+        if tag == "UNIT" and len(p) >= 4:
+            name, en, act = p[1], p[2], p[3]
+            since = p[4].replace("_", " ").strip() if len(p) > 4 else ""
+            if en in ("missing", "not-found") and act in ("inactive", "unknown"):
+                continue            # unit chưa cài trên máy này
+            timer = name.endswith(".timer")
+            out["units"].append({"unit": name, "label": UNIT_LABELS.get(name, name), "enabled": en, "active": act,
+                                 "on": act == "active" or (act in ("activating", "reloading")),
+                                 "kind": "timer" if timer else "service", "since": since if act == "active" and since and since != "n/a" else None})
+        elif tag == "CTR" and len(p) >= 4:
+            out["containers"].append({"name": p[1], "state": p[2], "status": p[3], "on": p[2] == "running"})
+        elif tag == "LAG" and len(p) >= 4:
+            out["groups"].append({"group": p[1], "state": p[2] or None, "lag": _int(p[3])})
+        elif tag == "CHMV" and len(p) >= 2:
+            ch["ingest_on"] = _int(p[1]) == 1
+        elif tag == "CHT" and len(p) >= 5:
+            ch["tables"].append({"name": p[1], "engine": p[2], "rows": _int(p[3]), "bytes": _int(p[4])})
+        elif tag == "CHE" and len(p) >= 6:
+            z = lambda v: None if not v or v.startswith("1970-01-01") else v  # noqa: E731  (bảng rỗng: max() = 1970)
+            ch["events"] = {"last_event_ts": z(p[1]), "last_ingested_at": z(p[2]), "rows_5m": _int(p[3]), "rows_1h": _int(p[4]),
+                            "p95_latency_ms": _int(p[5]) if (_int(p[5]) or -1) >= 0 else None}
+        elif tag == "CHA" and len(p) >= 5:
+            ch["alerts_24h"].append({"rule": p[1], "severity": p[2], "count": _int(p[3]), "last_at": p[4]})
+        elif tag == "CHR" and len(p) >= 7:
+            ch["recent"].append({"created_at": p[1], "rule": p[2], "severity": p[3], "card": p[4], "amt": PF._f(p[5]), "merchant": p[6]})
+        elif tag == "CHERR":
+            ch["error"] = "\t".join(p[1:])[:300]
+    ch["available"] = ch["ingest_on"] is not None
+    return out
+
+
+def stream_state(session, instance_id: str, wait_s: float = 25, sleep=time.sleep) -> Dict[str, Any]:
+    """Gửi STATE_SCRIPT qua SSM rồi chờ kết quả (thường 2-4 giây)."""
+    ssm = session.client("ssm", region_name=D.REGION)
+    cid = ssm.send_command(InstanceIds=[instance_id], DocumentName="AWS-RunShellScript", TimeoutSeconds=60,
+                           Comment="fingraph app: tinh trang streaming (chi doc)", Parameters={"commands": [STATE_SCRIPT]})["Command"]["CommandId"]
+    t0, gap = time.monotonic(), 0.5
+    while True:
+        sleep(gap)
+        r = command_result(session, instance_id, cid)
+        if r["done"]:
+            break
+        if time.monotonic() - t0 > wait_s:
+            raise TimeoutError("Máy Kafka chưa trả lời lệnh tình trạng (SSM).")
+        gap = min(2.0, gap * 1.5)
+    if r["status"] != "Success" and not r["output"]:
+        raise RuntimeError(f"Lệnh tình trạng lỗi: {r['status']} {r['error'][:200]}")
+    return parse_stream_state(r["output"])
 
 
 def usage_command(session, instance_id: str, script: str, who: str) -> Dict[str, Any]:

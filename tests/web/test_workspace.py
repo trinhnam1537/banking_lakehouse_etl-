@@ -176,7 +176,16 @@ def test_policy_thao_tac_hep():
     assert not any(a.startswith(("s3:", "iam:", "athena:")) for a in acts)
     ddb = next(s for s in p["Statement"] if s["Action"] == "dynamodb:UpdateItem")
     assert set(ddb["Condition"]["ForAllValues:StringEquals"]["dynamodb:Attributes"]) == {"job_name", *WS.PAUSE_ATTRS}
-    assert not any("s3:" in a for s in WS.console_policy()["Statement"] for a in s["Action"])
+    c = WS.console_policy()
+    s3 = [s for s in c["Statement"] if any(a.startswith("s3:") for a in ([s["Action"]] if isinstance(s["Action"], str) else s["Action"]))]
+    # Console chỉ đọc code job + log Spark (tab Script, Spark UI của Glue), không đọc dữ liệu lake
+    get = next(s for s in s3 if s["Action"] == "s3:GetObject")
+    assert all(r.split(":::", 1)[1].split("/", 1)[1].startswith("_ops/") for r in get["Resource"])
+    assert not any(k in r for r in get["Resource"] for k in ("/src", "/slv", "/gold", "/*/"))
+    assert any("_ops/etl/" in r for r in get["Resource"])      # script bootstrap của job Spark nằm ở đây
+    assert {s["Action"] for s in s3} == {"s3:GetObject", "s3:ListBucket"}
+    assert "glue:RequestLogParsing" in c["Statement"][0]["Action"]
+    assert len(__import__("json").dumps(c, separators=(",", ":"))) < 2048
 
 
 def test_ten_phien_hop_le():

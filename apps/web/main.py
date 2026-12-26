@@ -805,6 +805,17 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return {"machine": k and {x: k[x] for x in ("id", "state", "type", "spot", "since")},
                 "grafana": "/grafana/", "console": "/kafka-console/", "actions": list(WS.STREAM_ACTIONS)}
 
+    @app.get("/api/ws/streaming/state")
+    def ws_stream_state(user: Platform):
+        """Job streaming nào đang bật, container, ClickHouse, consumer lag: lệnh SSM cố định chỉ đọc, nhớ 20 giây (bản cũ tới 5 phút)."""
+        import datetime as _dt
+        k = _kafka()
+        if not k or k["state"] != "running":
+            return {"available": False, "machine_state": k and k["state"]}
+        build = lambda: {**WS.stream_state(aws.status(), k["id"]), "available": True,  # noqa: E731
+                         "as_of": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")}
+        return svc.cache.get(("ws-stream-state", k["id"]), 20, build, stale=300)
+
     @app.post("/api/ws/streaming/{action}", status_code=202)
     def ws_stream(user: Operator, action: Literal["status", "start", "stop"]):
         k = _kafka()
@@ -812,6 +823,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             raise WS.Refused("Máy Kafka đang tắt. Bật máy trước (scripts\\console.ps1 hoặc runbook khởi động).")
         if action != "status":
             A.audit(user, f"ws_streaming_{action}", instance=k["id"], app="web")
+            _expire("ws-stream-state")
         return WS.stream_command(aws.operator(user.name), k["id"], action, user.name)
 
     @app.get("/api/ws/streaming/commands/{command_id}")
@@ -829,7 +841,8 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
                 "profile": None if os.environ.get("DE_ROLE_ARN") else os.environ.get("FINGRAPH_PROFILE_DE", "fg-de-mcp"),
                 "signed_in_at": LG.signed_in_at(request), "stepup_left": left, "stepup_minutes": LG.STEPUP_S // 60,
                 "can_operate": left > 0 and not (not A.required() and D.locked()),
-                "policies": {"read": WS.read_policy(), "operator": WS.operator_policy(), "console": WS.console_policy()}}
+                "policies": {"read": WS.read_policy(), "operator": WS.operator_policy(), "console": WS.console_policy(),
+                             "status": WS.status_policy()}}
 
     @app.post("/api/ws/console")
     def ws_console(user: Operator, request: Request, body: Optional[ConsoleIn] = None):
