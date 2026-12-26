@@ -44,18 +44,19 @@ def trigger_key(manifest: str) -> str:
 
 
 class Aws:
-    def __init__(self, profile: Optional[str], prefix: str):
+    def __init__(self, profile: Optional[str], prefix: str, session=None, account: Optional[str] = None):
+        """session: phiên boto3 có sẵn (app web, apps/web/backfill.py); không có thì mở theo profile."""
         import boto3
         from botocore.config import Config
 
-        self.s = boto3.Session(profile_name=profile, region_name=REGION)
+        self.s = session or boto3.Session(profile_name=profile, region_name=REGION)
         self.prefix = prefix
         self.ddb = self.s.resource("dynamodb")
         self.s3 = self.s.client("s3")
         self.glue = self.s.client("glue")
         # Trigger đợi tối đa 840 s -> timeout đọc phải dài hơn
         self.lam = self.s.client("lambda", config=Config(read_timeout=960, retries={"max_attempts": 0}))
-        acct = self.s.client("sts").get_caller_identity()["Account"]
+        acct = account or self.s.client("sts").get_caller_identity()["Account"]
         self.bucket = f"fingraph-lakehouse-{prefix.split('-')[-1]}-{acct}"
 
     # ---- cấu hình + trạng thái

@@ -4,6 +4,7 @@ Ba chế độ theo nhóm Cognito: khách hàng, nhân viên, nền tảng dữ 
 from __future__ import annotations
 
 import csv
+from datetime import date as _date
 import io
 import os
 import threading
@@ -19,7 +20,9 @@ from pydantic import BaseModel, Field
 from apps.portal import auth as A
 from apps.portal import data as D
 from apps.portal import ops as O
+from apps.web import backfill as BK
 from apps.web import entries as EN
+from apps.web import lineage as LN
 from apps.web import login as LG
 from apps.web import mlops as M
 from apps.web import monitor as MN
@@ -77,6 +80,12 @@ class ConfigIn(BaseModel):
 
 class ResyncIn(BaseModel):
     expect_sha: str = Field(default="", max_length=80)
+
+
+class BackfillIn(BaseModel):
+    date_from: _date = Field(alias="from")
+    date_to: _date = Field(alias="to")
+    expect_runs: int = Field(default=0, ge=0, le=10000)     # số lần chạy lúc xem kế hoạch: đổi thì từ chối (dữ liệu mới đến)
 
 
 class PauseIn(BaseModel):
@@ -318,6 +327,14 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         if q is None:
             raise HTTPException(404, "Không có truy vấn này (đã quá 1 giờ, app khởi động lại, hoặc không phải của bạn).")
         return q, q["session"]() if callable(q["session"]) else sessions.get(q["persona"])
+
+    @app.get("/api/data/lineage")
+    def data_lineage(user: Platform, node: Annotated[Optional[str], Query(max_length=200, pattern=r"^(src|slv|tbl|xfm|app):[\w./-]+$")] = None,
+                     depth: Annotated[int, Query(ge=1, le=8)] = 6):
+        """Dòng dữ liệu đầu cuối: nguồn -> landing -> silver -> transform -> gold / pre-train / ontology -> trang app.
+        node = một nút (vd. tbl:silver_cards.card_authorization): chỉ trả phần đi qua nút đó."""
+        g = svc.cache.get(("lineage",), 300, lambda: LN.graph(WS.entries_view(WS.configs(aws.read()))["entries"]))
+        return LN.around(g, node, depth) if node else g
 
     @app.get("/api/data/table/{db}/{table}")
     def data_table(user: User, db: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")], table: Annotated[str, Path(pattern=r"^[a-z0-9_]{1,128}$")]):
@@ -572,6 +589,39 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.get("/api/ws/jobs/{job_id}")
     def ws_job(user: Platform, job_id: JobId):
         return svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(aws.read(), job_id))
+
+    backfills = BK.Runs()
+
+    @app.post("/api/ws/jobs/{job_id}/backfill/plan")
+    def ws_backfill_plan(user: Platform, job_id: JobId, body: BackfillIn):
+        """Chỉ đọc: manifest nào trong khoảng ngày chưa vào silver (scripts/backfill.py plan)."""
+        entry = BK.entry_name(job_id)
+        BK.check_range(body.date_from, body.date_to)
+        return {**BK.plan_view(BK.build(BK.reader(aws), entry, body.date_from, body.date_to)), "recent": backfills.recent(entry)[:5]}
+
+    @app.post("/api/ws/jobs/{job_id}/backfill")
+    def ws_backfill_run(user: Operator, job_id: JobId, body: BackfillIn):
+        """Chạy backfill chế độ pending ở nền (mỗi manifest một lần Glue, tuần tự). Cần step-up."""
+        entry = BK.entry_name(job_id)
+        BK.check_range(body.date_from, body.date_to)
+        if not body.expect_runs:
+            raise WS.Refused("Không có manifest nào cần chạy (lập kế hoạch trước).")
+        A.audit(user, "ws_backfill", job=job_id, date_from=str(body.date_from), date_to=str(body.date_to), runs=body.expect_runs, app="web")
+        _drop(("ws-job", job_id))
+        return backfills.start(entry, body.date_from, body.date_to, user.name, lambda: BK.runner(aws, user.name), body.expect_runs)
+
+    @app.get("/api/ws/backfill/{bid}")
+    def ws_backfill(user: Platform, bid: Annotated[str, Path(pattern=r"^[0-9a-f]{12}$")]):
+        r = backfills.get(bid)
+        if not r:
+            raise HTTPException(404, "Không có đợt backfill này (app đã khởi động lại?).")
+        return r
+
+    @app.post("/api/ws/backfill/{bid}/cancel")
+    def ws_backfill_cancel(user: Operator, bid: Annotated[str, Path(pattern=r"^[0-9a-f]{12}$")]):
+        """Dừng sau manifest đang chạy (không cắt giữa chừng một lần Glue)."""
+        A.audit(user, "ws_backfill_cancel", backfill=bid, app="web")
+        return backfills.cancel(bid, user.name)
 
     @app.get("/api/ws/jobs/{job_id}/runs/{run_id}/logs")
     def ws_logs(user: Platform, job_id: JobId, run_id: RunId, stream: Literal["output", "error"] = "output"):

@@ -28,6 +28,7 @@ apps/web/ui/dist
 !silver/__init__.py
 !silver/config.py
 !deploy/__init__.py
+!scripts/backfill.py
 !deploy/config_sync.py
 !sourcing_etl/sources
 !silver_etl/entries

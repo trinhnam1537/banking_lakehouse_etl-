@@ -273,6 +273,21 @@ export type WsConfig = {
 export type WsConfigCheck = { ok: boolean; sha: string; changed: boolean; warnings: string[]; diff: string[] };
 export type WsJobDetail = Omit<WsJob, "last" | "recent" | "running"> & {
   glue_job?: string; paused_reason?: string | null; config_sha?: string; config: Record<string, unknown> | null; yaml: string | null; runs: WsRun[];
+  quality_trend?: QualityTrend | null;
+};
+export type QualityPoint = { started_at: string | null; run_id: string; rows_in: number; rows_out: number; dup_permille: number; cast_permille: number; null_permille: number; issues: number };
+export type QualityTrend = { points: QualityPoint[]; flags: string[] };
+export type LineageNode = { id: string; kind: "src" | "slv" | "table" | "transform" | "app"; label: string; level?: number; layer?: string; entry?: string; job?: string | null; path?: string; enabled?: boolean };
+export type Lineage = { center?: string; nodes: LineageNode[]; edges: { from: string; to: string }[] };
+export type BackfillPlan = {
+  entry: string; dataset: string; target: string; writer: string; from: string; to: string; mode: string; manifests_total: number; todo: number; runs: number;
+  records: number; missing: number; scd2: boolean; items: { created_at: string; records: number; silver: string | null; manifest: string; missing: boolean }[];
+  recent: BackfillRun[];
+};
+export type BackfillRun = {
+  id: string; entry: string; from: string; to: string; by: string; state: "running" | "cancelling" | "done" | "failed" | "cancelled"; started_at: string; ended_at: string | null;
+  total: number; steps: { n: number; manifest: string; records: number; status: string; run_id: string | null }[]; log: string | null; error: string | null;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null;
 };
 export type WsLogs = { glue_run_id: string | null; stream: string; lines: { ts: string; text: string }[]; note: string | null };
 export type WsEntry = {
