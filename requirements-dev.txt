@@ -9,3 +9,5 @@ moto[dynamodb,s3,sqs,secretsmanager]>=5.0
 rdflib==7.1.1
 pyshacl==0.29.1
 owlready2==0.47
+# Luong staging Iceberg (tests/streaming): catalog SQLite + file cuc bo thay Glue/S3
+pyiceberg[pyarrow,sql-sqlite]==0.10.0

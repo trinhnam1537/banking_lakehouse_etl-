@@ -401,6 +401,39 @@ def stream_batches(session, now: Optional[dt.datetime] = None) -> List[Dict[str,
     return [r for j in jobs for r in _runs(t, j, now - dt.timedelta(hours=24), limit=600)]
 
 
+STAGE_JOBS = (("stm.card_events_iceberg", "Kafka → Iceberg staging", "stg_stream.card_events", "fingraph-stream-iceberg"),
+              ("stm.card_profile_dynamo", "Iceberg → DynamoDB", "stream-txn-state, stream-card-profile", "fingraph-stream-dynamo"))
+
+
+def stage_view(runs: Dict[str, List[Dict[str, Any]]], now: dt.datetime) -> List[Dict[str, Any]]:
+    """Luồng staging (12-26): mỗi job một dòng từ RUN# 24 giờ (sink ghi 10 phút/lần, dynamo ghi khi có việc). Thuần để test."""
+    out = []
+    for job, label, target, unit in STAGE_JOBS:
+        rs = sorted(runs.get(job) or [], key=lambda r: str(r.get("run_key")), reverse=True)
+        last = rs[0] if rs else None
+        t = _ts(last.get("ended_at") or last.get("started_at")) if last else None
+        age = (now - t).total_seconds() / 60 if t else None
+        m = (last or {}).get("metrics") or {}
+        out.append({"id": job, "label": label, "target": target, "unit": unit,
+                    "status": last and last.get("status"), "last_at": t and t.isoformat(),
+                    "minutes_ago": round(age, 1) if age is not None else None,
+                    "records_24h": sum(int(_f(r.get("records_written")) or 0) for r in rs),
+                    "runs_24h": len(rs), "failed_24h": sum(r.get("status") == LOSS for r in rs),
+                    "lag_seconds": _f(m.get("lag_seconds")), "err": (last or {}).get("err") or None,
+                    "state": "off" if age is None or age > 20 else ("bad" if last.get("status") == LOSS else "ok")})
+    return out
+
+
+def stage_runs(session, now: Optional[dt.datetime] = None) -> Dict[str, List[Dict[str, Any]]]:
+    from boto3.dynamodb.conditions import Key
+
+    now = now or dt.datetime.now(dt.timezone.utc)
+    t = session.resource("dynamodb", region_name=D.REGION).Table(job_tables()["src"][1])
+    since = f"RUN#{(now - dt.timedelta(hours=24)).isoformat(timespec='seconds')}"
+    return {job: t.query(KeyConditionExpression=Key("job_name").eq(job) & Key("run_key").between(since, "RUN#~"),
+                         ScanIndexForward=False, Limit=600).get("Items", []) for job, *_ in STAGE_JOBS}
+
+
 # ------------------------------------------------------------------ chi phí, hạ tầng, bảng (dùng lại apps.portal.ops)
 
 def cost_view(month_rows: List[Dict[str, Any]], daily_rows: List[Dict[str, Any]]) -> Dict[str, Any]:

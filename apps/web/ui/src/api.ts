@@ -154,6 +154,11 @@ export type MonFresh = { rows: FreshRow[]; summary: FreshSummary; backlog: Incid
 export type Streaming = {
   state: "flowing" | "idle" | "off"; machine: { state: string; type: string; spot: boolean } | null; minutes_since_batch: number | null;
   hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; records_24h: number; incidents: Incident[];
+  stage: StageJob[];
+};
+export type StageJob = {
+  id: string; label: string; target: string; unit: string; status: string | null; last_at: string | null; minutes_ago: number | null;
+  records_24h: number; runs_24h: number; failed_24h: number; lag_seconds: number | null; err: string | null; state: "ok" | "bad" | "off";
 };
 export type Tip = { level: "bad" | "warn" | "info"; text: string; hint: string };
 export type MonCost = {
