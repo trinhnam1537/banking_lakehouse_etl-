@@ -7,6 +7,7 @@ import csv
 import io
 import os
 import threading
+import time
 from pathlib import Path as FsPath
 from typing import Annotated, Literal, Optional
 
@@ -38,6 +39,7 @@ Customer = Annotated[A.User, Depends(LG.customer_user)]    # chế độ khách
 Days = Annotated[int, Query(ge=1, le=90)]
 Approver = Annotated[A.User, Depends(LG.approver)]
 Operator = Annotated[A.User, Depends(LG.operator)]       # thao tác AWS: data-platform + vừa đăng nhập lại (MFA)
+Qid = Annotated[str, Path(pattern=r"^[0-9a-f-]{36}$")]
 JobId = Annotated[str, Path(pattern=WS.JOB_ID.pattern)]
 RunId = Annotated[str, Path(pattern=WS.RUN_ID.pattern)]
 PROXIED = tuple(f"/{p}" for p in PX.TARGETS)
@@ -289,15 +291,53 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         p, s = _data(user)
         return {"role": p.label, "databases": svc.cache.get(("catalog", p.key), 600, lambda: PF.catalog(s))}
 
+    # Câu SQL chạy bất đồng bộ: POST trả mã truy vấn ngay, giao diện hỏi trạng thái. CloudFront cắt mọi yêu cầu ở 60 giây,
+    # nên không được giữ kết nối chờ Athena. Ai chạy câu nào chỉ người đó xem / huỷ / tải được (một tiến trình uvicorn).
+    queries = PF.Queries()
+
+    def _mine(user: A.User, qid: str):
+        q = queries.get(qid, user.id)
+        if q is None:
+            raise HTTPException(404, "Không có truy vấn này (đã quá 1 giờ, app khởi động lại, hoặc không phải của bạn).")
+        return q, sessions.get(q["persona"])
+
     @app.post("/api/data/query")
     def data_query(user: User, body: SqlIn):
         try:                                    # kiểm câu lệnh trước khi chạm AWS
-            safe = D.readonly_sql(body.sql)
+            safe = D.statement(body.sql)
         except ValueError as e:
             raise HTTPException(400, str(e))
         p, s = _data(user)
         A.audit(user, "sql", sql=safe[:500], role=p.key, app="web")
-        return PF.query(s, p.workgroup, safe)
+        qid = D.start_sql(s, p.workgroup, safe)
+        queries.add(qid, user.id, p, safe)
+        return {"qid": qid, "sql": safe}
+
+    @app.get("/api/data/query/{qid}")
+    def data_query_status(user: User, qid: Qid, token: Annotated[Optional[str], Query(max_length=4096)] = None):
+        q, s = _mine(user, qid)
+        st = D.sql_status(s, qid)
+        out = {**st, "qid": qid, "sql": q["sql"], "seconds": round(time.time() - q["t0"], 1)}
+        if st["state"] == "SUCCEEDED":
+            out.update(D.sql_page(s, qid, token, header=st["statement_type"] == "DML"))
+        return out
+
+    @app.post("/api/data/query/{qid}/cancel")
+    def data_query_cancel(user: User, qid: Qid):
+        _, s = _mine(user, qid)
+        s.client("athena", region_name=D.REGION).stop_query_execution(QueryExecutionId=qid)
+        return {"ok": True}
+
+    @app.get("/api/data/query/{qid}/csv")
+    def data_query_csv(user: User, qid: Qid):
+        """Tải hết kết quả (tối đa PF.CSV_MAX dòng) theo từng trang 1.000 dòng của Athena."""
+        q, s = _mine(user, qid)
+        st = D.sql_status(s, qid)
+        if st["state"] != "SUCCEEDED":
+            raise HTTPException(409, "Truy vấn chưa xong.")
+        A.audit(user, "sql_csv", qid=qid, app="web")
+        return StreamingResponse(PF.csv_stream(s, qid, header=st["statement_type"] == "DML"), media_type="text/csv",
+                                 headers={"Content-Disposition": 'attachment; filename="ket_qua.csv"'})
 
     # ------------------------------------------------------------ Giám sát nền tảng (nhóm data-platform)
     # Nhật ký chạy / Glue / cảnh báo watchdog đọc bằng phiên đọc của workspace (cập nhật tức thì, cache 60 giây);

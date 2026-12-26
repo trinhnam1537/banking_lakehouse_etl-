@@ -52,6 +52,63 @@ class QueryError(RuntimeError):
     pass
 
 
+USD_PER_TB, MIN_BILLED = 5.0, 10 * 1024 * 1024      # Athena: 5 USD/TB quét, mỗi câu tính tối thiểu 10 MB
+_INT = ("tinyint", "smallint", "integer", "int", "bigint")
+_FLOAT = ("double", "float", "real", "decimal")
+
+
+def typed(v: Optional[str], t: str) -> Any:
+    """Athena trả mọi giá trị là chuỗi: đổi lại theo kiểu cột để sắp xếp số, tổng, biểu đồ đúng."""
+    if v is None:
+        return None
+    t = (t or "").lower()
+    try:
+        if t in _INT:
+            return int(v)
+        if t.startswith(_FLOAT):
+            return float(v)
+    except ValueError:
+        return v
+    if t == "boolean":
+        return v.lower() == "true"
+    return v
+
+
+def start_sql(session, workgroup: str, sql: str) -> str:
+    return session.client("athena", region_name=REGION).start_query_execution(QueryString=sql, WorkGroup=workgroup)["QueryExecutionId"]
+
+
+def sql_status(session, qid: str) -> Dict[str, Any]:
+    """Trạng thái + dung lượng quét + chi phí ước tính của một câu (không chờ)."""
+    q = session.client("athena", region_name=REGION).get_query_execution(QueryExecutionId=qid)["QueryExecution"]
+    st, stats = q["Status"], q.get("Statistics") or {}
+    scanned = int(stats.get("DataScannedInBytes") or 0)
+    done = st["State"] in ("SUCCEEDED", "FAILED", "CANCELLED")
+    return {"state": st["State"], "statement_type": q.get("StatementType"),
+            "error": explain_error(st.get("StateChangeReason", "")) if st["State"] == "FAILED" else None,
+            "scanned_bytes": scanned, "engine_ms": stats.get("EngineExecutionTimeInMillis"),
+            "queue_ms": stats.get("QueryQueueTimeInMillis"), "total_ms": stats.get("TotalExecutionTimeInMillis"),
+            "usd": round(max(scanned, MIN_BILLED) / 1e12 * USD_PER_TB, 6) if done and st["State"] == "SUCCEEDED" else None}
+
+
+def sql_page(session, qid: str, token: Optional[str] = None, max_rows: int = 1000,
+             header: bool = True) -> Dict[str, Any]:
+    """Một trang kết quả đã đổi kiểu. header=False cho câu DDL (SHOW/DESCRIBE): Athena không trả dòng tiêu đề."""
+    athena = session.client("athena", region_name=REGION)
+    kw: Dict[str, Any] = {"QueryExecutionId": qid, "MaxResults": min(1000, max_rows)}
+    if token:
+        kw["NextToken"] = token
+    page = athena.get_query_results(**kw)
+    info = page["ResultSet"].get("ResultSetMetadata", {}).get("ColumnInfo", [])
+    cols = [{"name": c["Name"], "type": c.get("Type", "varchar")} for c in info]
+    rows = page["ResultSet"]["Rows"]
+    if header and not token and rows:
+        rows = rows[1:]
+    return {"columns": cols, "rows": [[typed(c.get("VarCharValue"), cols[i]["type"] if i < len(cols) else "")
+                                       for i, c in enumerate(r["Data"])] for r in rows],
+            "next": page.get("NextToken")}
+
+
 def run_sql(session, workgroup: str, sql: str, timeout_s: int = 90, max_rows: int = 1000) -> List[Dict[str, Any]]:
     athena = session.client("athena", region_name=REGION)
     qid = athena.start_query_execution(QueryString=sql, WorkGroup=workgroup)["QueryExecutionId"]
@@ -89,6 +146,9 @@ def explain_error(reason: str) -> str:
         col = re.search(r"Column '([^']+)'", r)
         return (f"Bạn không có quyền xem cột {col.group(1) if col else ''} (dữ liệu cá nhân được che theo "
                 "vai trò). Bỏ cột đó khỏi câu truy vấn.")
+    if "CREATE TABLE statement cannot be generated" in r:
+        return ("Athena không sinh được SHOW CREATE TABLE cho bảng Iceberg này. Dùng DESCRIBE <bảng>, "
+                "hoặc SELECT * FROM \"<db>\".\"<bảng>$properties\" để xem thuộc tính.")
     if "Insufficient permissions" in r or "AccessDenied" in r or "not authorized" in r:
         return "Vai trò hiện tại không được đọc bảng này (Lake Formation từ chối)."
     return r[:400]
@@ -100,6 +160,38 @@ _FORBIDDEN = re.compile(r"\b(insert|update|delete|merge|drop|create|alter|trunca
                         r"optimize|vacuum|call|prepare|execute|set|reset|use)\b", re.IGNORECASE)
 _START = re.compile(r"^(select|with)\b", re.IGNORECASE)
 _LIMIT = re.compile(r"\blimit\s+\d+\s*$", re.IGNORECASE)
+
+
+_META = re.compile(r"^(explain|describe|desc|show)\b", re.IGNORECASE)
+_SHOW_OK = re.compile(r"^show\s+(create\s+(table|view)|tables|columns|partitions|databases|schemas|tblproperties|views|functions)\b",
+                      re.IGNORECASE)
+
+
+def meta_sql(sql: str) -> Optional[str]:
+    """EXPLAIN / DESCRIBE / SHOW (kể cả SHOW CREATE TABLE): chỉ đọc catalog hoặc kế hoạch; không thêm LIMIT.
+    None nếu câu không phải loại này. EXPLAIN ANALYZE chạy câu bên trong nên câu đó phải qua readonly_sql."""
+    s = (sql or "").strip().rstrip(";").strip()
+    if not _META.match(s):
+        return None
+    if ";" in s:
+        raise ValueError("Chỉ một câu lệnh")
+    word = s.split(None, 1)[0].lower()
+    if word == "explain":
+        rest = re.sub(r"^explain\s+(analyze\s+)?(\([^)]*\)\s*)?", "", s, flags=re.IGNORECASE)
+        readonly_sql(rest)
+        return s
+    if word == "show" and not _SHOW_OK.match(s):
+        raise ValueError("Chỉ cho SHOW CREATE TABLE/VIEW, TABLES, COLUMNS, PARTITIONS, DATABASES, TBLPROPERTIES, VIEWS")
+    body = re.sub(r"'(?:[^']|'')*'", "''", s)
+    body = re.sub(r"^show\s+create\b", "show", body, flags=re.IGNORECASE)
+    if _FORBIDDEN.search(body):
+        raise ValueError("Câu lệnh có từ khoá ghi / DDL")
+    return s
+
+
+def statement(sql: str, max_rows: int = 1000) -> str:
+    """Câu được chạy ở trang Dữ liệu (chế độ đọc): SELECT/WITH có LIMIT, hoặc EXPLAIN/DESCRIBE/SHOW."""
+    return meta_sql(sql) or readonly_sql(sql, max_rows)
 
 
 def readonly_sql(sql: str, max_rows: int = 1000) -> str:

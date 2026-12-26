@@ -4,7 +4,7 @@ import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { get, type ErrGroup, type JobHealth, type MonRun, type MonRuns } from "../../api";
 import { int, pct, when } from "../../format";
-import { secs, Status, useOperate } from "../../operate";
+import { QualityCell, secs, Status, useOperate } from "../../operate";
 import { Load, Notice, Stat, Tag } from "../../ui";
 import { ago, LinkMenu, MON_KEYS, OpDone, runAsk, Sparkline, stopAsk, Timeline, type Op } from "./common";
 
@@ -115,12 +115,13 @@ export function RunTable({ rows, op, empty, compact }: { rows: MonRun[]; op: Op;
   if (!rows.length) return <Notice title={empty} />;
   return <>
     <div className={compact ? "scroll" : "scroll tall"}><table className="runs">
-      <thead><tr><th>Bắt đầu</th>{!compact && <th>Job</th>}<th>Kết quả</th><th className="num">Thời gian</th><th className="num">Bản ghi</th><th>Kích bởi</th><th>Lỗi</th><th /></tr></thead>
+      <thead><tr><th>Bắt đầu</th>{!compact && <th>Job</th>}<th>Kết quả</th><th className="num">Thời gian</th><th className="num">Bản ghi</th><th>Chất lượng</th><th>Kích bởi</th><th>Lỗi</th><th /></tr></thead>
       <tbody>{rows.slice(0, n).map((r) => <tr key={`${r.job_id}-${r.run_id}`} className={failed(r.status) ? "bad-row" : ""}>
         <td>{when(r.started_at)}</td>
         {!compact && <td><Link to={r.links.workspace}>{r.name}</Link><small>{r.layer_label}</small></td>}
         <td><Status s={r.status} /></td>
         <td className="num">{secs(r.seconds)}</td><td className="num">{int(r.records)}</td>
+        <td>{r.layer === "slv" ? <QualityCell q={r.quality} /> : <small>–</small>}</td>
         <td>{r.by ? `app: ${r.by}` : r.trigger ? TRIGGER[r.trigger] ?? r.trigger : "–"}</td>
         <td>{r.error ? <small className="err" title={r.error}>{r.error}</small> : null}</td>
         <td className="actions">

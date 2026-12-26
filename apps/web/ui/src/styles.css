@@ -328,3 +328,14 @@ td:not(.num) svg.spark { margin-left: 0; }
 .menu > div a, .menu > div button { justify-content: start; min-height: 34px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; text-decoration: none; font-weight: 400; white-space: nowrap; }
 .menu > div a:hover, .menu > div button:hover { background: var(--sunk); }
 .menu > div small { padding: 8px 10px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* Chất lượng một lần chạy silver: bấm để xem luật đã bắt gì */
+details.quality > summary { list-style: none; cursor: pointer; display: flex; gap: .4rem; align-items: center; white-space: nowrap; }
+details.quality > summary::-webkit-details-marker { display: none; }
+details.quality .quality-pop { margin-top: .4rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2, var(--bg)); min-width: 16rem; }
+details.quality .quality-pop table { width: 100%; }
+details.quality .quality-pop td { padding: .15rem .3rem; border: 0; }
+
+/* Kết quả SQL: tiêu đề cột bấm để sắp xếp, kiểu cột nhỏ bên dưới */
+table.result th button.link { font-weight: 600; padding: 0; }
+table.result th small { display: block; font-weight: 400; }

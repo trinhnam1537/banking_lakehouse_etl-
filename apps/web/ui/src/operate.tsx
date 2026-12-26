@@ -2,8 +2,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { ApiError, post } from "./api";
-import { dec } from "./format";
+import { ApiError, post, type Quality } from "./api";
+import { dec, int } from "./format";
 import { Confirm, Notice, Tag } from "./ui";
 
 export type Tone = "good" | "warn" | "bad" | "plain";
@@ -51,3 +51,29 @@ export function useOperate(keys: unknown[][]) {
   return { ask: (a: Ask) => { m.reset(); setAsk(a); }, dialog, result: m.data, error: ask ? null : m.error };
 }
 
+
+
+const LABEL_WRITE: Record<string, string> = { inserted: "thêm", updated: "sửa", deleted: "xoá", unchanged: "giữ" };
+
+/** Ô "Chất lượng" của một lần chạy silver: luật chất lượng đã bắt gì (vào/ra, trùng khoá, lỗi ép kiểu, null vi phạm). */
+export function QualityCell({ q }: { q?: Quality | null }) {
+  if (!q) return <small>–</small>;
+  const rows = [
+    ...Object.entries(q.cast_errors).map(([c, n]) => [`Lỗi ép kiểu · ${c}`, n] as const),
+    ...Object.entries(q.null_violations).map(([c, n]) => [`Null vi phạm · ${c}`, n] as const),
+  ];
+  const written = Object.entries(q.written).filter(([, n]) => n).map(([k, n]) => `${LABEL_WRITE[k] ?? k} ${int(n)}`).join(" · ");
+  return <details className="quality">
+    <summary>{q.issues || q.warnings.length ? <Tag tone="warn">{q.issues ? `${int(q.issues)} vấn đề` : "cảnh báo"}</Tag> : <Tag tone="good">đạt</Tag>}
+      <small>{int(q.rows_in)} → {int(q.rows_out)}</small></summary>
+    <div className="quality-pop">
+      <table><tbody>
+        <tr><td>Dòng vào → ra</td><td className="num">{int(q.rows_in)} → {int(q.rows_out)}</td></tr>
+        <tr><td>Trùng khoá (đã gộp)</td><td className="num">{int(q.duplicate_keys)}</td></tr>
+        {rows.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num">{int(n)}</td></tr>)}
+        {written && <tr><td>Đã ghi</td><td className="num">{written}</td></tr>}
+      </tbody></table>
+      {q.warnings.map((w, i) => <p key={i}><small>{w}</small></p>)}
+    </div>
+  </details>;
+}

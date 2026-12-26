@@ -7,7 +7,7 @@ import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, type WsJobDetail, type WsJobs, type WsLogs, type WsRun, type WsStreaming } from "../api";
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
-import { OpError, secs, Status, STATUS, StepUp, useOperate } from "../operate";
+import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
 const Dots = ({ recent }: { recent: (string | null)[] }) => (
   <span className="form" aria-label={`5 lần gần nhất: ${recent.map((r) => (r && STATUS[r]?.[0]) || r).join(", ") || "chưa có"}`}>
@@ -111,12 +111,13 @@ export function JobPage() {
         </dl>
         <section className="panel"><h2>Lần chạy</h2>
           {d.runs.length ? <div className="scroll"><table>
-            <thead><tr><th>Bắt đầu</th><th>Kết quả</th><th className="num">Thời gian</th><th className="num">Dòng ghi</th><th>Kích bởi</th><th /></tr></thead>
+            <thead><tr><th>Bắt đầu</th><th>Kết quả</th><th className="num">Thời gian</th><th className="num">Dòng ghi</th>{d.layer === "slv" && <th>Chất lượng</th>}<th>Kích bởi</th><th /></tr></thead>
             <tbody>{d.runs.map((r) => [
               <tr key={r.run_id} className={r.status === "FAILED" ? "bad-row" : ""}>
                 <td>{when(r.started_at)}<small><code>{r.run_id}</code></small></td>
                 <td><Status s={r.status} />{r.error && <small>{r.error}</small>}</td>
-                <td className="num">{secs(r.seconds)}</td><td className="num">{int(r.records)}</td>
+                <td className="num">{secs(r.seconds)}</td><td className="num">{int(r.records ?? r.quality?.rows_out)}</td>
+                {d.layer === "slv" && <td><QualityCell q={r.quality} /></td>}
                 <td>{r.by ?? r.trigger ?? "–"}{r.workers ? <small>{r.workers} × {r.worker_type}</small> : null}</td>
                 <td className="actions">
                   <button type="button" className="link" onClick={() => setOpen(open === r.run_id ? null : r.run_id)}>{open === r.run_id ? "Ẩn log" : "Log"}</button>
@@ -124,7 +125,7 @@ export function JobPage() {
                     path: `/api/ws/jobs/${id}/runs/${r.run_id}/stop`, text: <p>{d.layer === "xfm" ? "Glue dừng job đang chạy." : "Step Functions huỷ execution, Glue job dừng theo, khoá chạy được nhả."} Dữ liệu ghi dở không được commit.</p> })}>Dừng</button>}
                 </td>
               </tr>,
-              open === r.run_id ? <tr key={`${r.run_id}-log`}><td colSpan={6}><RunLogs id={id} run={r} /></td></tr> : null,
+              open === r.run_id ? <tr key={`${r.run_id}-log`}><td colSpan={d.layer === "slv" ? 7 : 6}><RunLogs id={id} run={r} /></td></tr> : null,
             ])}</tbody>
           </table></div> : <p>Chưa có lần chạy nào được ghi.</p>}
         </section>
