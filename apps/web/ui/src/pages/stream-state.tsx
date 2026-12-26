@@ -1,6 +1,7 @@
 // Tình trạng thật trên máy Kafka: job streaming nào đang bật, container, ClickHouse (bảng, độ tươi, cảnh báo), consumer lag.
 // Lấy bằng một lệnh SSM cố định chỉ đọc (GET /api/ws/streaming/state), không cần đăng nhập lại; app nhớ 20 giây.
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { get, type WsStreamState } from "../api";
 import { dec, int, when } from "../format";
 import { Load, Notice, Stat, Tag } from "../ui";
@@ -14,6 +15,7 @@ export const CH_SAMPLES: [string, string][] = [
   ["Consumer lag", "SELECT ts, grp, topic, partition, lag\nFROM rt.consumer_lag\nWHERE ts > now() - INTERVAL 30 MINUTE\nORDER BY ts DESC\nLIMIT 200"],
   ["Bảng trong rt", "SELECT name, engine, total_rows, formatReadableSize(total_bytes) AS size\nFROM system.tables WHERE database = 'rt' ORDER BY name"],
 ];
+export const chEditor = (sql = CH_SAMPLES[0][1]) => `/du-lieu?engine=ch&sql=${encodeURIComponent(sql)}`;
 export const chExplore = (sql = CH_SAMPLES[0][1]) => `/grafana/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify({
   ch: { datasource: "clickhouse-rt", range: { from: "now-1h", to: "now" },
     queries: [{ refId: "A", datasource: { type: "grafana-clickhouse-datasource", uid: "clickhouse-rt" }, editorType: "sql", queryType: "table", format: 1, rawSql: sql }] },
@@ -65,10 +67,10 @@ export function StreamState({ compact = false }: { compact?: boolean }) {
         </section>
         <section className="panel"><h2>ClickHouse (<code>rt</code>)</h2>
           <div className="actions">
-            <a className="button primary" href={chExplore()} target="_blank" rel="noopener">Truy vấn ClickHouse</a>
-            {CH_SAMPLES.slice(1).map(([label, sql]) => <a key={label} className="button" href={chExplore(sql)} target="_blank" rel="noopener">{label}</a>)}
+            <Link className="button primary" to={chEditor()}>Truy vấn ClickHouse</Link>
+            {CH_SAMPLES.slice(1).map(([label, sql]) => <Link key={label} className="button" to={chEditor(sql)}>{label}</Link>)}
           </div>
-          <p className="note">Mở Grafana Explore với câu SQL mẫu, sửa và chạy tiếp tuỳ ý. User ClickHouse chỉ đọc: tối đa 30 giây, 256 MB mỗi truy vấn.</p>
+          <p className="note">Mở SQL editor của app (engine ClickHouse) với câu mẫu. Chỉ đọc: tối đa 30 giây, 256 MB mỗi truy vấn. Hoặc <a href={chExplore()} target="_blank" rel="noopener">Grafana Explore</a>.</p>
           {ch.error && <Notice tone="bad" title="ClickHouse báo lỗi">{ch.error}</Notice>}
           {ev && <dl className="stats">
             <Stat label="Sự kiện cuối" value={ago(utc(ev.last_event_ts))} sub={when(utc(ev.last_event_ts))} />

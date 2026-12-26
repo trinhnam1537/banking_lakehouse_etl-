@@ -8,7 +8,7 @@ import { get, post, type WsAccess, type WsCommand, type WsEntries, type WsJob, t
 import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 import { EntryEditor } from "./entry-editor";
-import { chExplore, StreamState } from "./stream-state";
+import { chEditor, StreamState } from "./stream-state";
 import { BackfillPanel, JobLineage, QualityTrendPanel } from "./job-extras";
 import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
 
@@ -228,7 +228,7 @@ export function Streaming() {
               <div className="actions">
                 <a className={`button${on ? " primary" : " disabled"}`} href={d.grafana} target="_blank" rel="noopener">Grafana: gian lận realtime</a>
                 <a className={`button${on ? "" : " disabled"}`} href={d.console} target="_blank" rel="noopener">Redpanda Console: topic, consumer lag</a>
-                <a className={`button${on ? "" : " disabled"}`} href={chExplore()} target="_blank" rel="noopener">ClickHouse: truy vấn SQL</a>
+                <Link className={`button${on ? "" : " disabled"}`} to={chEditor()}>ClickHouse: truy vấn SQL</Link>
               </div>
               <p className="note">Grafana đăng nhập bằng tên của bạn (auth proxy). Redpanda Console dùng user Kafka chỉ đọc.</p>
             </section>
