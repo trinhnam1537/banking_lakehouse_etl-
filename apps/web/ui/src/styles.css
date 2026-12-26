@@ -394,3 +394,4 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .report-list li span { display: block; }
 .report-list li small { display: block; color: var(--muted, #888); font-size: .75rem; }
 @media (max-width: 900px) { .report-grid { grid-template-columns: 1fr; } }
+.as-of { display: block; margin: -6px 0 10px; }

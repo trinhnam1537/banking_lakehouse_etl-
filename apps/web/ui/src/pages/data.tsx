@@ -136,7 +136,7 @@ export function DataPage() {
   const stepup = isStepUp(q.error);
 
   return (
-    <Page title="Dữ liệu" lead={<>Bảng và cột bạn được phép đọc, theo vai trò của tài khoản. Chạy được <code>SELECT</code> / <code>WITH</code> (tự thêm <code>LIMIT 1000</code>),
+    <Page title="Dữ liệu" lead={<>Bảng và cột bạn được phép đọc, theo vai trò của tài khoản. Chạy được <code>SELECT</code> / <code>WITH</code> (tự thêm <code>LIMIT 100000</code>, hiện từng trang 1.000 dòng, Tải CSV ra hết),
       <code>EXPLAIN</code>, <code>DESCRIBE</code>, <code>SHOW</code>{platform && <>; chế độ <b>Ghi</b> cho <code>CREATE</code> / <code>INSERT</code> / <code>MERGE</code> / <code>UPDATE</code> / <code>DELETE</code> / <code>OPTIMIZE</code></>}.
       Câu chạy lâu không bị cắt; rời trang thì câu đang chạy bị huỷ.</>}
       actions={<Tag tone={platform ? "good" : "plain"}>{cat.data?.role ?? (platform ? "Data engineer" : "Nhân viên")}</Tag>}>
