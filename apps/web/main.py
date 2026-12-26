@@ -540,6 +540,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         health = _health(7)
         out["jobs"] = [r for r in health if r["kind"] == "kafka" or r["id"] == "slv.cards_authorization"]
         out["incidents"] = [i for i in MN.incidents(_alerts() or [], health, now) if i["job_id"] in {r["id"] for r in out["jobs"]}]
+        out["stage"] = _safe("stage", lambda: PF.stage_view(svc.cache.get(("stage-runs",), 60, lambda: PF.stage_runs(aws.read(), now)), now)) or []
         return MN.jsonable(out)
 
     stream_usage: dict = {}     # lần đo CPU gần nhất của máy Kafka (một tiến trình uvicorn: giữ trong bộ nhớ là đủ)

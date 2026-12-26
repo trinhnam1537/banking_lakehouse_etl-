@@ -37,6 +37,22 @@ export function Streaming() {
           : <Notice title="Không có lô nào trong 24 giờ">Biểu đồ thông lượng trống vì luồng đang tắt.</Notice>}
       </section>
       <section className="panel">
+        <h2>Luồng staging: Kafka → Iceberg → DynamoDB</h2>
+        <p className="muted">Bảng <code>stg_stream.card_events</code> chỉ append, giữ 7 ngày, không có cột cá nhân. DynamoDB: trạng thái từng giao dịch và hồ sơ thẻ (số giao dịch 1 giờ / 24 giờ) cho tra cứu tức thời.</p>
+        <div className="scroll"><table className="runs">
+          <thead><tr><th>Job</th><th>Ghi vào</th><th>Lần ghi cuối</th><th className="num">Bản ghi 24 giờ</th><th className="num">Độ trễ</th><th>Trạng thái</th></tr></thead>
+          <tbody>{(d.stage ?? []).map((j) => <tr key={j.id}>
+            <td><b>{j.label}</b><br /><small className="muted">{j.id} · {j.unit}</small></td>
+            <td><code>{j.target}</code></td>
+            <td>{j.last_at ? <>{when(j.last_at)}<br /><small className="muted">{dec(j.minutes_ago ?? 0, 0)} phút trước</small></> : "–"}</td>
+            <td className="num">{int(j.records_24h)}</td>
+            <td className="num">{j.lag_seconds == null ? "–" : `${dec(j.lag_seconds, 0)} giây`}</td>
+            <td>{j.state === "ok" ? <Tag tone="good">đang chạy</Tag> : j.state === "bad" ? <span title={j.err ?? ""}><Tag tone="bad">lỗi</Tag></span> : <Tag>không chạy</Tag>}
+              {j.failed_24h ? <small className="muted"> {j.failed_24h} lần lỗi / 24 giờ</small> : null}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>
+      <section className="panel">
         <h2>Job của luồng</h2>
         <HealthTable rows={d.jobs} runs={[]} op={op} />
       </section>

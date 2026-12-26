@@ -1,0 +1,4 @@
+# Máy nguồn EC2 (Python 3.9, AL2023): scripts/stream-job.sh repo hạ tầng tạo venv /opt/fingraph/stream-venv
+pyiceberg[glue,pyarrow]==0.10.0
+confluent-kafka==2.5.3
+boto3>=1.34
