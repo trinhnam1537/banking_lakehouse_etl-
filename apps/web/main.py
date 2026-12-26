@@ -475,12 +475,50 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             print(f"[monitor] {name}: {type(e).__name__}: {str(e)[:200]}", flush=True)
             return default
 
+    def _parallel(*fns):
+        """Chạy song song các nguồn của một trang (mỗi nguồn tự nhớ cache). Nguồn lỗi: lần gọi tuần tự sau báo lỗi như cũ."""
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(min(8, len(fns))) as ex:
+            list(ex.map(lambda f: _safe("song-song", f), fns))
+
+    mon_seen = {"t": 0.0}      # lần cuối có người mở Giám sát: bộ làm mới nền nghỉ khi không ai xem
+
+    def _view(key: tuple, ttl: float, stale: float, build):
+        """Cả một tab Giám sát trong cache: hết hạn (chưa quá `stale`) thì trả bản cũ ngay, làm mới ở nền.
+        Người mở trang không chờ Athena / DynamoDB; `as_of` cho biết số liệu lúc nào."""
+        import datetime as _dt
+        mon_seen["t"] = time.monotonic()
+        return svc.cache.get(key, ttl, lambda: {**build(), "as_of": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")},
+                             stale=stale)
+
+    def _expire(prefix: str):
+        """Đánh dấu hết hạn (không xoá): lần mở sau vẫn có bản cũ ngay, bản mới làm ở nền."""
+        old = time.monotonic() - 1
+        for k in [k for k in list(svc.cache.items) if isinstance(k, tuple) and k and str(k[0]) == prefix]:
+            hit = svc.cache.items.get(k)
+            if hit:
+                svc.cache.items[k] = (old, hit[1])
+
+    def _alarms():
+        p, s = _ops()
+        return svc.cache.get(("alarms",), 60, lambda: [{**a, "since": str(a["since"])} for a in O.alarms(s, D.PREFIX)])
+
     def _machines():
         p, s = _ops()
         return svc.cache.get(("machines",), 60, lambda: [{**m, "since": str(m["since"])} for m in O.machines(s, D.PREFIX)])
 
     def _hist(days: int):
-        return svc.cache.get(("mon-hist", days), 60, lambda: MN.history(aws.read(), days))
+        full = lambda: svc.cache.get(("mon-hist", 30), 60, lambda: MN.history(aws.read(), 30))  # noqa: E731
+        if days >= 30:
+            return full()
+
+        def cut():
+            import datetime as _dt
+            h = full()
+            since = h["now"] - _dt.timedelta(days=days)
+            return {**h, "days": days, "runs": {j: [r for r in rs if (MN._ts(r.get("started_at")) or h["now"]) >= since]
+                                                 for j, rs in h["runs"].items()}}
+        return svc.cache.get(("mon-hist", days), 60, cut)
 
     def _health(days: int):
         def build():
@@ -492,16 +530,21 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return _safe("alerts", lambda: svc.cache.get(("mon-alerts",), 60, lambda: MN.open_alerts(aws.read())))
 
     def _drop_monitor():
-        for k in [k for k in list(svc.cache.items) if isinstance(k, tuple) and k and str(k[0]).startswith("mon-")]:
+        for k in [k for k in list(svc.cache.items) if isinstance(k, tuple) and k and str(k[0]).startswith("mon-")
+                  and k[0] != "mon-view"]:
             svc.cache.items.pop(k, None)
+        _expire("mon-view")
 
     @app.get("/api/monitor/overview")
     def monitor_overview(user: Platform):
         """Hệ thống có ổn không, cái gì cần xử lý ngay."""
+        return _view(("mon-view", "overview"), 60, 1800, _overview)
+
+    def _overview():
+        _parallel(lambda: _health(14), _alerts, lambda: _sql(O.SQL_COST_MONTH), _machines, _alarms, svc.health)
         h, health = _hist(14), _health(14)
         now, rows = h["now"], MN.flat_runs(h["runs"], h["cfgs"], 100_000)
         alerts = _alerts()
-        p, s = _ops()
         cost = _safe("cost", lambda: PF.cost_view(_sql(O.SQL_COST_MONTH), []))
         return MN.jsonable({
             "kpi": MN.kpis(rows, health, now), "incidents": MN.incidents(alerts or [], health, now), "alerts_ok": alerts is not None,
@@ -509,14 +552,16 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             "freshness": MN.freshness(health, h["cfgs"])["summary"],
             "cost": cost and {k: cost[k] for k in ("month", "spent", "forecast", "budget")},
             "machines": _safe("machines", _machines),
-            "alarms": _safe("alarms", lambda: svc.cache.get(("alarms",), 60, lambda: [{**a, "since": str(a["since"])}
-                                                                                      for a in O.alarms(s, D.PREFIX)])),
+            "alarms": _safe("alarms", _alarms),
             "reco_api": _safe("reco_api", lambda: (lambda x: None if x is None else bool(x.get("ok", True)))(svc.health())),
             "now": now.isoformat(timespec="seconds")})
 
     @app.get("/api/monitor/runs")
     def monitor_runs(user: Platform, days: Annotated[int, Query(ge=1, le=30)] = 7):
         """Job nào lỗi, vì sao, chạy lại thế nào."""
+        return _view(("mon-view", "runs", days), 60, 1800, lambda: _runs_view(days))
+
+    def _runs_view(days: int):
         h, health = _hist(days), _health(days)
         rows = MN.flat_runs(h["runs"], h["cfgs"], 100_000)
         return MN.jsonable({"days": days, "health": health, "runs": rows[:400], "total_runs": len(rows),
@@ -525,6 +570,10 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.get("/api/monitor/freshness")
     def monitor_freshness(user: Platform):
         """Bảng nào quá ngưỡng tươi, kẹt backlog, tăng trưởng bất thường."""
+        return _view(("mon-view", "freshness"), 300, 3600, _freshness)
+
+    def _freshness():
+        _parallel(lambda: _health(30), _alerts, lambda: _sql(O.SQL_TABLES))
         h, health = _hist(30), _health(30)
         alerts = _alerts()
         backlog = [i for i in MN.incidents(alerts or [], health, h["now"]) if i["kind"] in ("backlog", "nodata")]
@@ -533,14 +582,20 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
 
     @app.get("/api/monitor/streaming")
     def monitor_streaming(user: Platform):
+        return _view(("mon-view", "streaming"), 30, 900, _streaming)
+
+    def _streaming():
         import datetime as _dt
         now = _dt.datetime.now(_dt.timezone.utc)
+        stage = lambda: svc.cache.get(("stage-runs",), 60, lambda: PF.stage_runs(aws.read(), now))  # noqa: E731
+        _parallel(lambda: svc.cache.get(("stream-batches",), 60, lambda: PF.stream_batches(aws.read(), now)),
+                  lambda: _health(7), _alerts, stage, _machines)
         batches = svc.cache.get(("stream-batches",), 60, lambda: PF.stream_batches(aws.read(), now))
         out = PF.streaming_view({"rows": []}, _safe("machines", _machines), now, batches)
         health = _health(7)
         out["jobs"] = [r for r in health if r["kind"] == "kafka" or r["id"] == "slv.cards_authorization"]
         out["incidents"] = [i for i in MN.incidents(_alerts() or [], health, now) if i["job_id"] in {r["id"] for r in out["jobs"]}]
-        out["stage"] = _safe("stage", lambda: PF.stage_view(svc.cache.get(("stage-runs",), 60, lambda: PF.stage_runs(aws.read(), now)), now)) or []
+        out["stage"] = _safe("stage", lambda: PF.stage_view(stage(), now)) or []
         return MN.jsonable(out)
 
     stream_usage: dict = {}     # lần đo CPU gần nhất của máy Kafka (một tiến trình uvicorn: giữ trong bộ nhớ là đủ)
@@ -548,6 +603,13 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.get("/api/monitor/cost")
     def monitor_cost(user: Platform, days: Days = 30):
         """Tiền đi đâu, cái gì nên tắt; theo nhóm nguồn; mỗi job streaming một ô."""
+        return _view(("mv-cost", days), 900, 86400, lambda: _cost(days))
+
+    def _cost(days: int):
+        # CUR cập nhật vài lần mỗi ngày: bản cũ tới 1 ngày vẫn đúng; 6 truy vấn Athena chạy cùng lúc thay vì nối đuôi
+        _parallel(*[lambda q=q: _sql(q) for q in (O.sql_cost(days), O.sql_job_cost(days), O.SQL_COST_MONTH, O.SQL_COST_RESOURCE,
+                                                  MN.sql_failed_cost(days), MN.sql_job_cost_daily(days))],
+                  _machines, lambda: svc.cache.get(("ws-cfgs",), 300, lambda: WS.configs(aws.read())))
         daily = _sql(O.sql_cost(days))
         job_cost = _safe("job-cost", lambda: _sql(O.sql_job_cost(days)), [])
         out = MN.cost_insights(
@@ -578,11 +640,16 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             u = MN.parse_usage(r["output"])
             u["at"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
             stream_usage["last"] = u
+            _expire("mv-cost")        # ô streaming dùng lần đo mới ở lần mở sau
         return {"status": r["status"], "done": r["done"], "output": "", "error": r["error"][-500:] if r["status"] != "Success" else ""}
 
     @app.get("/api/monitor/spark")
     def monitor_spark(user: Platform):
         """Job nào chậm dần, cấp máy thừa hay thiếu."""
+        return _view(("mv-spark",), 900, 86400, _spark)
+
+    def _spark():
+        _parallel(*[lambda q=q: _sql(q) for q in (O.sql_spark(14), MN.sql_spark_daily(30), O.sql_job_cost(30))])
         return MN.jsonable(MN.spark_view(_sql(O.sql_spark(14)), _safe("spark-daily", lambda: _sql(MN.sql_spark_daily(30)), []),
                                          _safe("job-cost", lambda: _sql(O.sql_job_cost(30)), [])))
 
@@ -807,7 +874,22 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             raise HTTPException(404)
         return FileResponse(f, media_type="text/html")
 
+    def _keep_monitor_warm():
+        """Nạp sẵn các tab Giám sát lúc khởi động, rồi 2 phút một lần làm mới khi có người xem trong 2 giờ qua.
+        Hết người xem thì nghỉ (không tốn Athena); lần mở sau vẫn có bản cũ ngay nhờ `stale`."""
+        first = True
+        while True:
+            if first or time.monotonic() - mon_seen["t"] < 7200:
+                seen = mon_seen["t"]
+                for f in (monitor_overview, monitor_streaming, monitor_runs, monitor_freshness, monitor_cost, monitor_spark):
+                    kw = {"days": 7} if f is monitor_runs else {"days": 30} if f is monitor_cost else {}
+                    _safe(f"warm {f.__name__}", lambda: f(None, **kw))
+                mon_seen["t"] = seen          # nạp sẵn không tính là có người xem
+                first = False
+            time.sleep(120)
+
     if D.locked():
+        svc.after_warm = _keep_monitor_warm      # chạy sau phần nạp sẵn nghiệp vụ, cùng luồng nền (test thay warm thì không chạy)
         threading.Thread(target=svc.warm, daemon=True).start()
     return app
 
