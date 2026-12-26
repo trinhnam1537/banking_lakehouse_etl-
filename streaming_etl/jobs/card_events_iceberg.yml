@@ -1,0 +1,16 @@
+# Job streaming stm.card_events_iceberg: Kafka card.authorizations -> Iceberg stg_stream.card_events (service chạy liên tục
+# trên máy Kafka, repo hạ tầng scripts/stream-job.sh). Đổi file này qua pull request; hotfix trên app (Workspace › Streaming ›
+# job) chỉ có hiệu lực tới lần deploy sau đổi file này. Có hiệu lực sau khi khởi động lại job.
+name: card_events_iceberg
+description: Kafka card.authorizations -> Iceberg staging stg_stream.card_events (chỉ append, mỗi lô một snapshot)
+owner: namth
+topic: card.authorizations
+group: fingraph-src-stream-iceberg
+batch:
+  max_records: 5000          # đủ bản ghi thì ghi lô
+  max_seconds: 60            # hoặc đủ thời gian (có ít nhất 1 bản ghi)
+report_seconds: 600          # ghi RUN# vào job_log mỗi 10 phút
+housekeeping:
+  every_seconds: 3600
+  retention_days: 7          # xoá dòng staging cũ hơn
+  snapshot_keep_hours: 24    # hết hạn snapshot cũ hơn

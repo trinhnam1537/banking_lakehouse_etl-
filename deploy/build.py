@@ -8,7 +8,7 @@ import zipfile
 from typing import Iterable, List
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-PACKAGES = ("sourcing", "silver", "orchestrator", "simulators", "transforms", "streaming")
+PACKAGES = ("sourcing", "silver", "orchestrator", "simulators", "transforms", "streaming", "streaming_etl")
 # Ngoai *.py, dong goi them file du lieu cua package (vd simulators/corebank/schema.sql:
 # simulator tren may nguon AWS tu ap schema khi DB rong). Glue/Lambda khong dung toi.
 DATA_SUFFIXES = (".sql", ".yml")

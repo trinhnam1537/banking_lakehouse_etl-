@@ -23,6 +23,7 @@ TABLE = "card_events"
 SINK_JOB = "stm.card_events_iceberg"
 DYNAMO_JOB = "stm.card_profile_dynamo"
 OFFSETS_KEY = "fingraph.kafka.offsets"  # thuộc tính snapshot: {"<partition>": offset kế tiếp}
+SEEK_KEY = "CKPT#SEEK"  # src-job-log, job_name = SINK_JOB: app yêu cầu đọc lại từ offset / thời điểm (apps/web/streamjobs.py)
 RETENTION_DAYS = 7
 SNAPSHOT_KEEP_HOURS = 24
 LOG_TTL_DAYS = 14

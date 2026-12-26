@@ -1,0 +1,11 @@
+# Job streaming stm.card_profile_dynamo: Iceberg stg_stream.card_events -> DynamoDB stream-txn-state + stream-card-profile
+# (timer 1 phút trên máy Kafka). Có hiệu lực ở lần chạy sau. Checkpoint (mốc ingested_at) sửa ở trang job.
+name: card_profile_dynamo
+description: Iceberg staging -> DynamoDB (trạng thái giao dịch theo trans_num, hồ sơ thẻ 1 giờ / 24 giờ)
+owner: namth
+max_rows: 200000             # tối đa dòng đọc mỗi lần (backlog lớn: chạy nhiều lần)
+workers: 8                   # luồng UpdateItem song song cho hồ sơ thẻ
+overlap_minutes: 2           # đọc lùi trước mốc (lô ghi trễ)
+first_run_hours: 24          # chưa có mốc: đọc từ bao lâu trước
+window_hours: 25             # cửa sổ tính hồ sơ thẻ (24 giờ + 1 giờ trễ)
+ttl_days: 30                 # hạn item DynamoDB

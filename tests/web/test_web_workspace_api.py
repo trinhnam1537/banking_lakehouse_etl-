@@ -121,3 +121,27 @@ def test_tinh_trang_streaming_khi_may_tat(env):
     env.mp.setattr(WS, "stream_state", lambda s, iid: pytest.fail("không được gửi lệnh khi máy tắt"))
     c = client(env, claims={**PLATFORM, "auth_time": time.time()})
     assert c.get("/api/ws/streaming/state").json() == {"available": False, "machine_state": "stopped"}
+
+
+def test_job_streaming_dieu_khien_can_mfa_va_chi_lenh_co_dinh(env, capsys):
+    _fake(env)
+    env.mp.setattr(WS, "kafka_instance", lambda s: {"id": "i-1", "state": "running", "ip": "10.0.0.1", "type": "t3.medium", "spot": True, "since": ""})
+    env.mp.setattr(WS.Aws, "status", lambda self: "STATUS")
+    env.mp.setattr(WS, "stream_state", lambda s, iid: {"units": [], "groups": [], "clickhouse": {}})
+    sent = []
+    env.mp.setattr(WS, "run_script", lambda s, iid, script, comment, wait_s=25: sent.append((s, iid, script)) or "active\n")
+    old = client(env, claims={**PLATFORM, "auth_time": time.time() - 3600})
+    assert old.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "restart"}).json()["detail"] == "stepup"
+    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 60})
+    assert c.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "reboot"}).status_code == 422
+    assert c.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "pause"}).status_code == 404
+    assert c.post("/api/ws/stream-jobs/x;ls/control", headers=H, json={"action": "stop"}).status_code in (404, 422)
+    r = c.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "restart"})
+    assert r.status_code == 200 and sent == [("OP:de@x.vn", "i-1", "systemctl restart fingraph-stream-iceberg.service && "
+                                                                   "systemctl is-active fingraph-stream-iceberg.service || true")]
+    assert '"action": "ws_stm_restart"' in capsys.readouterr().out
+    # ClickHouse chỉ lùi theo thời điểm; job khác lùi ở panel Checkpoint
+    assert c.post("/api/ws/stream-jobs/clickhouse_ingest/seek", headers=H, json={"offsets": {"0": 1}}).status_code == 400
+    assert c.post("/api/ws/stream-jobs/card_profile_dynamo/seek", headers=H, json={"at": "2026-12-26T10:00:00Z"}).status_code == 400
+    r = c.post("/api/ws/stream-jobs/clickhouse_ingest/seek", headers=H, json={"at": "2026-12-26T10:00:00Z"})
+    assert r.status_code == 200 and "group seek fingraph-rt-clickhouse --to 1798279200000" in sent[-1][2]

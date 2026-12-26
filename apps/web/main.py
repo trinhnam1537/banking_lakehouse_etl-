@@ -32,9 +32,11 @@ from apps.web import platform as PF
 from apps.web import proxy as PX
 from apps.web import reports as RP
 from apps.web import sqlguard as SG
+from apps.web import streamjobs as SJ
 from apps.web import workspace as WS
 from apps.web.assistant import Assistant
 from apps.web.service import Service
+from streaming import config as SC
 
 DIST = FsPath(os.environ.get("FINGRAPH_WEB_DIST") or FsPath(__file__).parent / "ui" / "dist")
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; "
@@ -50,6 +52,7 @@ Operator = Annotated[A.User, Depends(LG.operator)]       # thao tác AWS: data-p
 Qid = Annotated[str, Path(pattern=r"^[0-9a-f-]{36}$")]
 JobId = Annotated[str, Path(pattern=WS.JOB_ID.pattern)]
 CkJob = Annotated[str, Path(pattern=CK.CKPT_JOB.pattern)]
+StmJob = Annotated[str, Path(pattern=r"^[a-z][a-z_]{2,40}$")]
 RunId = Annotated[str, Path(pattern=WS.RUN_ID.pattern)]
 PROXIED = tuple(f"/{p}" for p in PX.TARGETS)
 N = Annotated[int, Query(ge=10, le=5000)]
@@ -77,6 +80,20 @@ class CkIn(BaseModel):
 
 class CkAtIn(BaseModel):
     at: str = Field(min_length=10, max_length=40)
+
+
+class StmControlIn(BaseModel):
+    action: Literal["start", "stop", "restart", "pause", "resume", "run_once"]
+
+
+class StmConfigIn(BaseModel):
+    yaml: str = Field(min_length=1, max_length=20_000)
+    expect_sha: str = Field(default="", max_length=64)
+
+
+class StmSeekIn(BaseModel):
+    offsets: Optional[Dict[str, int]] = None   # card_events_iceberg: offset kế tiếp từng partition
+    at: Optional[str] = Field(default=None, max_length=40)   # hoặc thời điểm (ISO)
 
 
 class SqlIn(BaseModel):
@@ -880,6 +897,111 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
                             "fingraph app: offset theo thoi diem (chi doc)")
         found = CK.parse_offsets(out)
         return {"at": ts.isoformat(), "found": found, "watermarks": CK.marks_for_time(found, cur), "current": cur}
+
+    # ------------------------------------------------------------ job streaming (apps/web/streamjobs.py)
+    def _stm_log(session):
+        return session.resource("dynamodb", region_name=D.REGION).Table(PF.job_tables()["src"][1])
+
+    def _stm_state(fresh: bool = False):
+        """Kết quả STATE_SCRIPT (None = máy Kafka tắt)."""
+        k = _kafka()
+        if not k or k["state"] != "running":
+            return None, k
+        if fresh:
+            return {**WS.stream_state(aws.status(), k["id"]), "available": True}, k
+        return svc.cache.get(("ws-stream-state", k["id"]), 20, lambda: {**WS.stream_state(aws.status(), k["id"]), "available": True},
+                             stale=300), k
+
+    def _stm_machine():
+        k = _kafka()
+        if not k or k["state"] != "running":
+            raise WS.Refused("Máy Kafka đang tắt. Bật máy trước (scripts\\console.ps1 hoặc runbook khởi động).")
+        return k
+
+    @app.get("/api/ws/stream-jobs")
+    def ws_stm_list(user: Platform):
+        st, k = _stm_state()
+        return {"machine_state": k and k["state"], "jobs": SJ.catalog(st if st is not None else ({} if k else None))}
+
+    @app.get("/api/ws/stream-jobs/{job}")
+    def ws_stm_job(user: Platform, job: StmJob):
+        st, k = _stm_state()
+        out = SJ.detail(job, _stm_log(aws.read()), st if st is not None else ({} if k else None))
+        out["machine_state"] = k and k["state"]
+        return out
+
+    @app.post("/api/ws/stream-jobs/{job}/control")
+    def ws_stm_control(user: Operator, job: StmJob, body: StmControlIn):
+        script = SJ.control_script(job, body.action)
+        k = _stm_machine()
+        A.audit(user, f"ws_stm_{body.action}", job_id=job, instance=k["id"], app="web")
+        out = WS.run_script(aws.operator(user.name), k["id"], script, f"fingraph app: {job} {body.action} ({user.name})", wait_s=40)
+        _expire("ws-stream-state")
+        return {"ok": True, "action": body.action, "output": out[-2000:]}
+
+    @app.get("/api/ws/stream-jobs/{job}/config")
+    def ws_stm_config(user: Platform, job: StmJob):
+        v = SJ.config_view(job, _stm_log(aws.read()))
+        if v is None:
+            raise LookupError("Job này không có cấu hình YAML trên app.")
+        return v
+
+    @app.post("/api/ws/stream-jobs/{job}/config/check")
+    def ws_stm_config_check(user: Platform, job: StmJob, body: StmConfigIn):
+        try:
+            r = SJ.config_check(job, body.yaml)
+        except SC.ConfigError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "sha": r["sha"]}
+
+    @app.post("/api/ws/stream-jobs/{job}/config")
+    def ws_stm_config_save(user: Operator, job: StmJob, body: StmConfigIn):
+        try:
+            out = SJ.config_save(job, body.yaml, body.expect_sha, _stm_log(aws.checkpoint(user.name)), user.name)
+        except SC.ConfigError as e:
+            raise HTTPException(400, str(e))
+        A.audit(user, "ws_stm_config", job_id=job, old=out.get("old_sha", "")[:12], new=out["sha"][:12], origin=out["origin"], app="web")
+        return out
+
+    @app.post("/api/ws/stream-jobs/{job}/config/resync")
+    def ws_stm_config_resync(user: Operator, job: StmJob):
+        out = SJ.config_resync(job, _stm_log(aws.checkpoint(user.name)))
+        A.audit(user, "ws_stm_config_resync", job_id=job, app="web")
+        return out
+
+    @app.post("/api/ws/stream-jobs/{job}/seek")
+    def ws_stm_seek(user: Operator, job: StmJob, body: StmSeekIn):
+        """Kéo lại từ offset / thời điểm. Iceberg: ghi CKPT#SEEK rồi khởi động lại service. ClickHouse: seek consumer group."""
+        j = SJ.check_job(job)
+        ts_ms = None
+        if body.at:
+            try:
+                ts_ms = int(CK._parse_ts(body.at).timestamp() * 1000)
+            except ValueError:
+                raise HTTPException(400, "Thời điểm không hợp lệ (vd. 2026-12-26T10:00:00Z).")
+        if j["checkpoint"] == "seek":
+            k = _stm_machine()
+            try:
+                req = SJ.request_seek(_stm_log(aws.checkpoint(user.name)), user.name, body.offsets, ts_ms)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
+            A.audit(user, "ws_stm_seek", job_id=job, seek=json.dumps(req)[:400], app="web")
+            out = WS.run_script(aws.operator(user.name), k["id"], SJ.control_script(job, "restart"),
+                                f"fingraph app: {job} seek + restart ({user.name})", wait_s=40)
+        elif j["checkpoint"] == "group":
+            if ts_ms is None or body.offsets:
+                raise HTTPException(400, "ClickHouse ingest chỉ lùi theo thời điểm (rpk group seek --to).")
+            if ts_ms > time.time() * 1000 + 60_000:
+                raise HTTPException(400, "Thời điểm ở tương lai.")
+            k = _stm_machine()
+            req = {"timestamp_ms": ts_ms, "by": user.name}
+            A.audit(user, "ws_stm_seek", job_id=job, seek=json.dumps(req), app="web")
+            out = WS.run_script(aws.operator(user.name), k["id"], SJ.clickhouse_seek_script(ts_ms),
+                                f"fingraph app: clickhouse seek ({user.name})", wait_s=60)
+        else:
+            raise HTTPException(400, "Job này lùi mốc ở panel Checkpoint (hoặc trang job sourcing).")
+        _expire("ws-stream-state")
+        return {"ok": True, "seek": req, "output": out[-3000:]}
 
     @app.get("/api/ws/entries")
     def ws_entries(user: Platform):

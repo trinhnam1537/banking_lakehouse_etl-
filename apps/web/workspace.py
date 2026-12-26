@@ -143,7 +143,8 @@ def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
 
 
 def checkpoint_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
-    """Sửa checkpoint (apps/web/checkpoints.py): đọc ghi item CKPT# của bảng src-job-log. App chỉ ghi run_key CKPT#..."""
+    """Sửa checkpoint (apps/web/checkpoints.py) và job streaming (apps/web/streamjobs.py): đọc ghi bảng src-job-log.
+    App chỉ ghi run_key CKPT#... (mốc, CKPT#SEEK) và CONFIG#HOTFIX (cấu hình job stm.*)."""
     p = read_policy(prefix)
     p["Statement"].append({"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem"],
                            "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-src-job-log"})
