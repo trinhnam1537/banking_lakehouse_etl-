@@ -505,13 +505,42 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         out["incidents"] = [i for i in MN.incidents(_alerts() or [], health, now) if i["job_id"] in {r["id"] for r in out["jobs"]}]
         return MN.jsonable(out)
 
+    stream_usage: dict = {}     # lần đo CPU gần nhất của máy Kafka (một tiến trình uvicorn: giữ trong bộ nhớ là đủ)
+
     @app.get("/api/monitor/cost")
     def monitor_cost(user: Platform, days: Days = 30):
-        """Tiền đi đâu, cái gì nên tắt."""
-        return MN.jsonable(MN.cost_insights(
-            _sql(O.SQL_COST_MONTH), _sql(O.sql_cost(days)), _safe("cost-resource", lambda: _sql(O.SQL_COST_RESOURCE), []),
-            _safe("job-cost", lambda: _sql(O.sql_job_cost(days)), []), _safe("failed-cost", lambda: _sql(MN.sql_failed_cost(days)), []),
-            _safe("machines", _machines)))
+        """Tiền đi đâu, cái gì nên tắt; theo nhóm nguồn; mỗi job streaming một ô."""
+        daily = _sql(O.sql_cost(days))
+        job_cost = _safe("job-cost", lambda: _sql(O.sql_job_cost(days)), [])
+        out = MN.cost_insights(
+            _sql(O.SQL_COST_MONTH), daily, _safe("cost-resource", lambda: _sql(O.SQL_COST_RESOURCE), []),
+            job_cost, _safe("failed-cost", lambda: _sql(MN.sql_failed_cost(days)), []), _safe("machines", _machines))
+        cfgs = _safe("configs", lambda: svc.cache.get(("ws-cfgs",), 300, lambda: WS.configs(aws.read())), {}) or {}
+        out.update(MN.group_cost(job_cost, _safe("job-cost-daily", lambda: _sql(MN.sql_job_cost_daily(days)), []), cfgs))
+        out["streams"] = MN.stream_tiles(stream_usage.get("last"), MN.kafka_usd_day(daily), job_cost, days)
+        return MN.jsonable(out)
+
+    @app.post("/api/monitor/cost/stream-usage")
+    def monitor_stream_usage(user: Operator):
+        """Đo CPU từng job streaming trên máy Kafka trong 30 giây (SSM, lệnh cố định chỉ đọc cgroup)."""
+        k = _kafka()
+        if not k or k["state"] != "running":
+            raise WS.Refused("Máy Kafka đang tắt: không đo được.")
+        A.audit(user, "cost_stream_usage", instance=k["id"], app="web")
+        return WS.usage_command(aws.operator(user.name), k["id"], MN.USAGE_SCRIPT, user.name)
+
+    @app.get("/api/monitor/cost/stream-usage/{command_id}")
+    def monitor_stream_usage_result(user: Platform, command_id: Annotated[str, Path(pattern=WS.COMMAND_ID.pattern)]):
+        k = _kafka()
+        if not k:
+            raise HTTPException(404, "Không thấy máy Kafka.")
+        r = WS.command_result(aws.read(), k["id"], command_id)
+        if r["done"] and r["status"] == "Success":
+            import datetime as _dt
+            u = MN.parse_usage(r["output"])
+            u["at"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+            stream_usage["last"] = u
+        return {"status": r["status"], "done": r["done"], "output": "", "error": r["error"][-500:] if r["status"] != "Success" else ""}
 
     @app.get("/api/monitor/spark")
     def monitor_spark(user: Platform):

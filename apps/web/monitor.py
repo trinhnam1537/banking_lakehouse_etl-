@@ -545,6 +545,165 @@ def cost_insights(month_rows: List[Dict[str, Any]], daily_rows: List[Dict[str, A
             "failed": fail, "tips": tips}
 
 
+# ------------------------------------------------------------------ chi phí theo nhóm nguồn
+
+SQL_JOB_COST_DAILY = ("SELECT CAST(date(started_at) AS varchar) AS day, layer, entry, sum(usd_est) AS usd FROM ops.job_run "
+                      "WHERE started_at >= current_date - INTERVAL '{days}' DAY GROUP BY 1, 2, 3")
+LAYER_GROUP = {"gold": "Gold / ontology", "ontology": "Gold / ontology", "pretrain": "Gold / ontology", "ops": "Vận hành"}
+MAINTENANCE = "Bảo trì Iceberg"
+_SRC_DIR = re.compile(r"sourcing_etl/sources/([^/]+)/")
+_SLV_DIR = re.compile(r"silver_etl/entries/([^/]+)/")
+
+
+def sql_job_cost_daily(days: int) -> str:
+    return SQL_JOB_COST_DAILY.format(days=O._days(days))
+
+
+def _domain(s: str) -> str:
+    return s.split("/")[0].split("_")[0]
+
+
+def source_groups(cfgs: Dict[str, List[Dict[str, Any]]]) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """Thuần. Nhóm nguồn = thư mục của entry trong sourcing_etl/sources/<nhóm>/. Entry silver vào nhóm của entry nguồn
+    ghi ra dataset nó đọc (source_dataset); không nối được thì theo thư mục silver_etl/entries/<nhóm>/."""
+    src: Dict[str, str] = {}
+    by_ds: Dict[str, str] = {}
+    for it in cfgs.get("src", []):
+        conf = WS._config(it)
+        ds = WS.dataset_of(conf)
+        m = _SRC_DIR.search(str(it.get("config_path") or ""))
+        g = m.group(1) if m else _domain(ds or it["job_name"])
+        src[it["job_name"]] = g
+        if ds:
+            by_ds.setdefault(ds, g)
+    slv: Dict[str, str] = {}
+    for it in cfgs.get("slv", []):
+        ds = it.get("source_dataset") or WS.dataset_of(WS._config(it))
+        m = _SLV_DIR.search(str(it.get("config_path") or ""))
+        slv[it["job_name"]] = by_ds.get(ds or "") or (m.group(1) if m else _domain(ds or it["job_name"]))
+    return src, slv
+
+
+def job_group(layer: str, entry: str, src: Dict[str, str], slv: Dict[str, str]) -> str:
+    entry = str(entry or "")
+    if entry == "maintenance" or entry.endswith("iceberg_maintenance"):
+        return MAINTENANCE
+    if layer == "source":
+        return src.get(entry) or "Khác"
+    if layer == "silver":
+        return slv.get(entry) or "Khác"
+    return LAYER_GROUP.get(layer, "Khác")
+
+
+def group_cost(job_cost: List[Dict[str, Any]], job_daily: List[Dict[str, Any]], cfgs: Dict[str, List[Dict[str, Any]]],
+               top: int = 6) -> Dict[str, Any]:
+    """Thuần. Chi phí Glue gộp theo nhóm nguồn (berka, cards, corebank...): bảng + chuỗi ngày xếp chồng (top nhóm + Khác)."""
+    src, slv = source_groups(cfgs)
+    g: Dict[str, Dict[str, Any]] = {}
+    for r in job_cost:
+        k = job_group(str(r.get("layer") or ""), str(r.get("entry") or ""), src, slv)
+        x = g.setdefault(k, {"group": k, "usd": 0.0, "runs": 0, "records": 0.0, "jobs": 0, "src": 0, "slv": 0})
+        x["usd"] += PF._f(r.get("usd")) or 0.0
+        x["runs"] += int(PF._f(r.get("runs")) or 0)
+        x["records"] += PF._f(r.get("records")) or 0.0
+        x["jobs"] += 1
+        x["src"] += r.get("layer") == "source"
+        x["slv"] += r.get("layer") == "silver"
+    total = sum(x["usd"] for x in g.values())
+    rows = sorted(g.values(), key=lambda x: (-x["usd"], x["group"]))
+    for x in rows:
+        x["usd_per_run"] = x["usd"] / x["runs"] if x["runs"] else None
+        x["usd_per_m_records"] = x["usd"] / x["records"] * 1e6 if x["records"] else None
+        x["share"] = x["usd"] / total if total else None
+    names = [x["group"] for x in rows if x["usd"] > 0][:top]
+    days: Dict[str, Dict[str, Any]] = {}
+    for r in job_daily:
+        k = job_group(str(r.get("layer") or ""), str(r.get("entry") or ""), src, slv)
+        d = days.setdefault(str(r.get("day")), {"day": str(r.get("day")), **{n: 0.0 for n in names}, "Khác": 0.0})
+        d[k if k in names else "Khác"] += PF._f(r.get("usd")) or 0.0
+    return {"groups": rows, "group_top": names, "group_daily": [days[k] for k in sorted(days)], "glue_usd": total}
+
+
+# ------------------------------------------------------------------ streaming: mỗi job một ô (chia tiền máy Kafka theo CPU)
+
+KAFKA_COMPONENT = "Máy nguồn (Kafka)"
+# (id, tên, cgroup trên máy: unit systemd hoặc tên container compose, loại, entry job_run để lấy số bản ghi)
+STREAM_UNITS: Tuple[Tuple[str, str, str, str, Optional[str]], ...] = (
+    ("cards-stream", "Producer giao dịch thẻ", "fingraph-cards-stream.service", "job", None),
+    ("kafka-sink", "Kafka → lake (kafka-sink)", "fingraph-kafka-sink.service", "job", "cards_authorizations"),
+    ("stream-iceberg", "Kafka → Iceberg staging", "fingraph-stream-iceberg.service", "job", None),
+    ("stream-dynamo", "Iceberg → DynamoDB", "fingraph-stream-dynamo.service", "job", None),
+    ("clickhouse", "ClickHouse: ingest + rule", "fingraph-clickhouse-1", "job", None),
+    ("corebank-sim", "Mô phỏng corebank", "fingraph-corebank-sim.service", "job", None),
+    ("redpanda", "Redpanda (broker)", "fingraph-redpanda-1", "shared", None),
+    ("corebank-db", "Postgres corebank", "fingraph-corebank-db-1", "shared", None),
+    ("grafana", "Grafana", "fingraph-grafana-1", "shared", None),
+    ("console", "Redpanda Console", "fingraph-console-1", "shared", None),
+)
+USAGE_WINDOW_S = 30
+# Lệnh cố định (không nhận tham số): đọc usage_usec của mọi cgroup dưới system.slice hai lần cách nhau 30 giây.
+USAGE_SCRIPT = (
+    "cd /sys/fs/cgroup/system.slice && snap() { for d in */; do f=\"$d/cpu.stat\"; [ -f \"$f\" ] && "
+    "echo \"$1 ${d%/} $(awk '/^usage_usec/{print $2}' \"$f\")\"; done; }; "
+    f"snap A; sleep {USAGE_WINDOW_S}; snap B; "
+    "docker ps --no-trunc --format 'ID {{.ID}} {{.Names}}'; echo \"NPROC $(nproc)\""
+)
+
+
+def kafka_usd_day(daily_rows: List[Dict[str, Any]]) -> Optional[float]:
+    """Tiền máy Kafka TB mỗi ngày trong kỳ (CUR, thành phần Máy nguồn); bỏ ngày cuối (AWS báo trễ, thường chưa đủ)."""
+    per = {}
+    for r in daily_rows:
+        if r.get("component") == KAFKA_COMPONENT:
+            per[str(r["day"])] = per.get(str(r["day"]), 0.0) + (PF._f(r.get("usd")) or 0.0)
+    days = sorted(per)[:-1] if len(per) > 1 else sorted(per)
+    return sum(per[d] for d in days) / len(days) if days else None
+
+
+def parse_usage(output: str, window_s: float = USAGE_WINDOW_S) -> Dict[str, Any]:
+    """Thuần. Kết quả USAGE_SCRIPT -> % CPU của cả máy theo cgroup (container đổi tên bằng docker ps)."""
+    a: Dict[str, int] = {}
+    b: Dict[str, int] = {}
+    names: Dict[str, str] = {}
+    nproc = 1
+    for line in (output or "").splitlines():
+        p = line.split()
+        if len(p) == 3 and p[0] in ("A", "B") and p[2].isdigit():
+            (a if p[0] == "A" else b)[p[1]] = int(p[2])
+        elif len(p) == 3 and p[0] == "ID":
+            names[f"docker-{p[1]}.scope"] = p[2]
+        elif len(p) == 2 and p[0] == "NPROC" and p[1].isdigit():
+            nproc = max(1, int(p[1]))
+    cap = window_s * 1e6 * nproc
+    cpu = {}
+    for k, v in b.items():
+        used = v - a[k] if k in a else v   # unit bắt đầu chạy trong lúc đo (vd. kafka-sink theo lô): tính từ 0
+        if used > 0:
+            cpu[names.get(k, k)] = used / cap
+    return {"cpu": cpu, "nproc": nproc, "window_s": window_s}
+
+
+def stream_tiles(usage: Optional[Dict[str, Any]], usd_day: Optional[float], job_cost: List[Dict[str, Any]],
+                 days: int) -> Dict[str, Any]:
+    """Thuần. Mỗi job streaming một ô: % CPU máy Kafka lúc đo, USD/ngày chia theo CPU, bản ghi và USD / 1 triệu bản ghi.
+    Phần CPU còn lại (hệ điều hành, nhàn rỗi) vẫn tính tiền: hiện riêng để tổng khớp tiền máy."""
+    rec = {str(r.get("entry")): PF._f(r.get("records")) for r in job_cost if r.get("layer") == "source"}
+    cpu = (usage or {}).get("cpu") or {}
+    tiles, used = [], 0.0
+    for sid, label, unit, kind, entry in STREAM_UNITS:
+        c = cpu.get(unit)
+        used += c or 0.0
+        usd = usd_day * c if usage and usd_day is not None and c is not None else (0.0 if usage and usd_day is not None else None)
+        n = rec.get(entry) if entry else None
+        tiles.append({"id": sid, "label": label, "unit": unit, "kind": kind, "cpu": c if usage else None, "usd_day": usd,
+                      "records": n, "usd_per_m_records": (usd * days / n * 1e6) if usd and n else None})
+    other = max(0.0, sum(cpu.values()) - used) if usage else None
+    idle = max(0.0, 1.0 - sum(cpu.values())) if usage else None
+    return {"tiles": tiles, "usd_day": usd_day, "measured_at": (usage or {}).get("at"), "window_s": (usage or {}).get("window_s"),
+            "other": None if other is None else {"cpu": other, "usd_day": usd_day * other if usd_day is not None else None},
+            "idle": None if idle is None else {"cpu": idle, "usd_day": usd_day * idle if usd_day is not None else None}}
+
+
 # ------------------------------------------------------------------ hiệu năng Spark
 
 def sql_spark_daily(days: int = 30) -> str:

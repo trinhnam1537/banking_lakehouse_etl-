@@ -1,11 +1,11 @@
 // Chi phí: tiền đi đâu, cái gì nên tắt. Số liệu từ Cost and Usage Report (trễ khoảng một ngày).
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { get, type MonCost } from "../../api";
+import { get, type MonCost, type StreamCost, type WsCommand } from "../../api";
 import { Chart, type Series } from "../../charts";
 import { dec, int, pct } from "../../format";
-import { secs } from "../../operate";
+import { OpError, secs, useOperate } from "../../operate";
 import { Load, Notice, Stat, Tag } from "../../ui";
 import { dm, usd } from "./common";
 
@@ -65,6 +65,27 @@ export function Cost() {
             {known && <td>{r.running == null ? <small>–</small> : r.running ? <Tag tone="warn">đang chạy</Tag> : <Tag>đã tắt</Tag>}</td>}</tr>)}</tbody>
         </table></div></section>
 
+      <section className="panel"><h2>Theo nhóm nguồn ({days} ngày)</h2>
+        <p className="note">Nhóm = thư mục của entry trong <code>sourcing_etl/sources/&lt;nhóm&gt;/</code>. Job silver tính vào nhóm của nguồn ghi ra
+          dataset nó đọc; gold / ontology / pre-train và bảo trì Iceberg tách riêng. Ước tính từ DPU-giờ (<code>ops.job_run</code>), chỉ phần Glue.</p>
+        {d.groups.length ? <>
+          {d.group_daily.length > 0 && <Chart title="Chi phí Glue mỗi ngày theo nhóm" rows={d.group_daily} x="day" kind="stack"
+            series={[...d.group_top.map((g, i) => ({ key: g, label: g, color: SLOT[i % SLOT.length] })), { key: "Khác", label: "Khác", color: "var(--line-2)" }]
+              .filter((s) => d.group_daily.some((r) => Number(r[s.key]) > 0))}
+            fmt={(v) => usd(v)} axis={(v) => dec(v, v < 1 ? 2 : 1)} xLabel={dm} totalLabel="Cả ngày" />}
+          <div className="scroll"><table>
+            <thead><tr><th>Nhóm</th><th className="num">Job</th><th className="num">Lần chạy</th><th className="num">USD</th><th>Tỉ trọng</th>
+              <th className="num">USD / lần</th><th className="num">Bản ghi</th><th className="num">USD / 1 triệu bản ghi</th></tr></thead>
+            <tbody>{d.groups.map((g) => <tr key={g.group}><td>{g.group}{(g.src || g.slv) ? <small>{g.src} nguồn · {g.slv} silver</small> : null}</td>
+              <td className="num">{int(g.jobs)}</td><td className="num">{int(g.runs)}</td><td className="num">{dec(g.usd, 2)}</td>
+              <td><span className="bar"><i style={{ width: `${(g.share ?? 0) * 100}%` }} /></span> {pct(g.share, 0)}</td>
+              <td className="num">{dec(g.usd_per_run, 3)}</td><td className="num">{g.records ? int(g.records) : "–"}</td>
+              <td className="num">{g.usd_per_m_records == null ? "–" : dec(g.usd_per_m_records, 2)}</td></tr>)}</tbody>
+          </table></div></> : <Notice title="Không có lần chạy Glue nào trong kỳ." />}
+      </section>
+
+      <Streams s={d.streams} days={days} />
+
       <section className="panel"><h2>Chi phí theo job Glue</h2>
         <p className="note">Ước tính từ DPU-giờ của từng lần chạy (<code>ops.job_run</code>). Job tốn nhiều mỗi lần mà chạy dày là ứng viên giảm worker hoặc gộp lịch; xem tab <Link to="/giam-sat/spark">Hiệu năng Spark</Link>.</p>
         {d.jobs.length ? <div className="scroll"><table>
@@ -75,4 +96,40 @@ export function Cost() {
       </section>
     </>;
   }}</Load>;
+}
+
+/** Mỗi job streaming một ô: tiền máy Kafka (CUR) chia theo % CPU đo trong 30 giây (SSM, chỉ đọc cgroup). */
+function Streams({ s, days }: { s: StreamCost; days: number }) {
+  const qc = useQueryClient();
+  const op = useOperate([]);
+  const [cmd, setCmd] = useState<string | null>(null);
+  useEffect(() => { if (op.result?.command_id) setCmd(String(op.result.command_id)); }, [op.result]);
+  const c = useQuery({ queryKey: ["mon", "usage", cmd], queryFn: () => get<WsCommand>(`/api/monitor/cost/stream-usage/${cmd}`), enabled: !!cmd,
+    refetchInterval: (qq) => (qq.state.data?.done ? false : 4_000) });
+  useEffect(() => { if (c.data?.done) void qc.invalidateQueries({ queryKey: ["mon", "cost"] }); }, [c.data?.done, qc]);
+  const busy = !!cmd && !c.data?.done;
+  const measure = () => op.ask({ title: "Đo CPU máy Kafka", action: "Đo 30 giây", path: "/api/monitor/cost/stream-usage",
+    text: <p>Gửi một lệnh SSM cố định lên máy Kafka: đọc mức dùng CPU của từng dịch vụ và container hai lần cách nhau 30 giây. Không đổi gì trên máy.</p> });
+  const tile = (label: string, cpu: number | null, usdDay: number | null, sub?: string, key?: string) =>
+    <Stat key={key ?? label} label={label} value={usdDay == null ? "–" : `${usd(usdDay)}/ngày`}
+      sub={cpu == null ? (sub ?? "chưa đo") : `${pct(cpu, 1)} CPU máy${sub ? ` · ${sub}` : ""}`} />;
+  return <section className="panel">
+    <h2>Streaming: mỗi job một ô</h2>
+    <p className="note">Các job streaming chạy chung máy Kafka ({s.usd_day == null ? "chưa có số tiền máy" : `${usd(s.usd_day)}/ngày theo CUR`}), nên tiền máy được
+      chia theo % CPU lúc đo. {s.measured_at ? <>Lần đo: {new Date(s.measured_at).toLocaleString("vi-VN")}, cửa sổ {s.window_s} giây. </> : null}
+      kafka-sink chạy theo lô 5 phút: lần đo có thể lỡ lô (ô đó ra 0). Phần hệ điều hành và CPU nhàn rỗi vẫn tính tiền nên hiện riêng.</p>
+    <div className="filters"><button onClick={measure} disabled={busy}>{busy ? "Đang đo…" : s.measured_at ? "Đo lại" : "Đo CPU"}</button>
+      {c.data?.done && c.data.status !== "Success" && <Tag tone="bad">Lệnh lỗi: {c.data.status}</Tag>}</div>
+    <OpError e={op.error} />{op.dialog}
+    <dl className="stats">
+      {s.tiles.filter((t) => t.kind === "job").map((t) => tile(t.label, t.cpu, t.usd_day,
+        t.records ? `${int(t.records)} bản ghi ${days} ngày${t.usd_per_m_records != null ? ` · ${dec(t.usd_per_m_records, 2)} USD/1 triệu` : ""}` : undefined, t.id))}
+    </dl>
+    <h3>Hạ tầng dùng chung</h3>
+    <dl className="stats">
+      {s.tiles.filter((t) => t.kind === "shared").map((t) => tile(t.label, t.cpu, t.usd_day, undefined, t.id))}
+      {s.other && tile("Hệ điều hành, khác", s.other.cpu, s.other.usd_day)}
+      {s.idle && tile("Nhàn rỗi", s.idle.cpu, s.idle.usd_day)}
+    </dl>
+  </section>;
 }
