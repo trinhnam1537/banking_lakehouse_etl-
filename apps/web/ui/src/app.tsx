@@ -31,6 +31,7 @@ const JobPage = page(() => import("./pages/workspace"), "JobPage");
 const Entries = page(() => import("./pages/workspace"), "Entries");
 const Streaming = page(() => import("./pages/workspace"), "Streaming");
 const Access = page(() => import("./pages/workspace"), "Access");
+const StreamJobPage = page(() => import("./pages/stream-job"), "StreamJobPage");
 
 const MeCtx = createContext<Me>(null!);
 export const useMe = () => useContext(MeCtx);
@@ -124,6 +125,7 @@ export function App() {
               {u.mode === "platform" && <Route path="/jobs/:id" element={<JobPage />} />}
               {u.mode === "platform" && <Route path="/entries" element={<Entries />} />}
               {u.mode === "platform" && <Route path="/streaming" element={<Streaming />} />}
+              {u.mode === "platform" && <Route path="/streaming/:job" element={<StreamJobPage />} />}
               {u.mode === "platform" && <Route path="/aws" element={<Access />} />}
               <Route path="/khach" element={<CustomerPage />} />
               <Route path="/khach/:cid" element={<Navigate to="goi-y" replace />} />

@@ -9,6 +9,7 @@ import { int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 import { CheckpointPanel } from "./checkpoint";
 import { EntryEditor } from "./entry-editor";
+import { StreamJobs } from "./stream-job";
 import { StreamState } from "./stream-state";
 import { BackfillPanel, JobLineage, QualityTrendPanel } from "./job-extras";
 import { OpError, QualityCell, secs, Status, STATUS, StepUp, useOperate } from "../operate";
@@ -234,6 +235,7 @@ export function Streaming() {
               <p className="note">Grafana đăng nhập bằng tên của bạn (auth proxy). Redpanda Console dùng user Kafka chỉ đọc.</p>
             </section>
           </div>
+          <StreamJobs />
           {on && <StreamState />}
         </>;
       }}</Load>

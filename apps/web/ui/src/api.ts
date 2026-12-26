@@ -339,3 +339,17 @@ export type TableDetail = {
 export type ReportItem = { id: string; category: string; name: string; group: string; source: "image" | "s3"; size: number | null; modified: string | null; kind: "md" | "json" | "csv" };
 export type ReportCatalog = { categories: { name: string; count: number; items: ReportItem[] }[]; total: number };
 export type ReportDoc = ReportItem & { text: string };
+
+// Job streaming (apps/web/streamjobs.py)
+export type StmStatus = { on: boolean; state: string; units: StreamUnit[]; lag: number | null };
+export type StmJobRow = StmStatus & { id: string; label: string; kind: "service" | "timer" | "clickhouse"; summary: string; source_job: string | null };
+export type WsStmJobs = { machine_state: string | null; jobs: StmJobRow[] };
+export type StmConfig = { path: string; main_yaml: string; main_sha: string; origin: "main" | "hotfix"; sha: string; note: string | null; yaml: string;
+  hotfix: { by: string | null; at: string | null; base_sha: string | null; stale: boolean } | null; applies: string };
+export type StmRun = { run_id: string; status: string; started_at: string | null; ended_at: string | null; seconds: number | null; read: number | null;
+  written: number | null; batches: number | null; error: string | null; watermarks: Record<string, string>; metrics: Record<string, unknown>; release: string | null };
+export type WsStmJob = { id: string; label: string; kind: StmJobRow["kind"]; summary: string; unit: string | null; service: string | null;
+  flow: { kind: string; label: string }[]; topic: string | null; group: string | null; actions: string[]; checkpoint: "seek" | "ckpt" | "group" | null;
+  source_job: string | null; log_job: string | null; sql: string | null; status: StmStatus; runs: StmRun[]; offsets: Record<string, string> | null;
+  seek: { offsets?: Record<string, number>; timestamp_ms?: number; by?: string; at?: string; applied_at?: string } | null;
+  config: StmConfig | null; machine_state: string | null };
