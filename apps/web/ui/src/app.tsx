@@ -15,6 +15,7 @@ const Assistant = page(() => import("./pages/assistant"), "Assistant");
 const Campaign = page(() => import("./pages/campaign"), "Campaign");
 const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
 const DataPage = page(() => import("./pages/data"), "DataPage");
+const ReportsPage = page(() => import("./pages/reports"), "ReportsPage");
 const TablePage = page(() => import("./pages/table"), "TablePage");
 const HomePage = page(() => import("./pages/home"), "HomePage");
 const MyAccountPage = page(() => import("./pages/mine"), "MyAccountPage");
@@ -43,7 +44,7 @@ const STAFF: Group[] = [
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ];
 const PLATFORM: Group[] = [{ group: "Workspace", items: [["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] },
-  { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"]] },
+  { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"], ["/bao-cao", "Báo cáo"]] },
   ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => to !== "/du-lieu" && to !== "/mo-hinh") })).filter((g) => g.items.length)];
 const CUSTOMER: Group[] = [{ group: "Ngân hàng của tôi", items: [["/", "Tài khoản của tôi"], ["/uu-dai", "Ưu đãi cho bạn"]] }];
 export const navFor = (m: Mode): Group[] => (m === "platform" ? PLATFORM : m === "customer" ? CUSTOMER : STAFF);
@@ -115,6 +116,7 @@ export function App() {
             </Routes> : <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/du-lieu" element={<DataPage />} />
+              <Route path="/bao-cao" element={<ReportsPage />} />
               <Route path="/du-lieu/bang/:db/:table" element={<TablePage />} />
               {u.mode === "platform" && <Route path="/giam-sat" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/giam-sat/:tab" element={<Monitor />} />}

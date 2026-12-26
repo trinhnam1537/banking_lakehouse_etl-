@@ -314,3 +314,8 @@ export type TableDetail = {
   view_sql: string | null; grants: Grant[] | null; snapshots: Snapshot[] | null; writers: { id: string; name: string; layer: string }[] | null;
   grants_error?: string; snapshots_error?: string; writers_error?: string;
 };
+
+// ---------------------------------------------------------------- Trung tâm báo cáo
+export type ReportItem = { id: string; category: string; name: string; group: string; source: "image" | "s3"; size: number | null; modified: string | null; kind: "md" | "json" | "csv" };
+export type ReportCatalog = { categories: { name: string; count: number; items: ReportItem[] }[]; total: number };
+export type ReportDoc = ReportItem & { text: string };
