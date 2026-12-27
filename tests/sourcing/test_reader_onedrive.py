@@ -38,6 +38,17 @@ class _Resp(io.BytesIO):
         return False
 
 
+class _Broken(_Resp):
+    """Mo duoc nhung doc giua chung thi mat ket noi."""
+
+    def __init__(self, err):
+        super().__init__(b"v\n1\n")
+        self._err = err
+
+    def read(self, *a):
+        raise self._err
+
+
 @pytest.fixture
 def graph(monkeypatch):
     """pages: url -> body. token_replies: list cac phan hoi lan luot cua endpoint token."""
@@ -59,6 +70,10 @@ def graph(monkeypatch):
             # downloadUrl da ky san: khong duoc gui kem token
             assert req.get_header("Authorization") is None
         body = state["pages"][url]
+        if isinstance(body, list):  # moi lan goi lay mot phan hoi
+            body = body.pop(0)
+        if isinstance(body, BaseException):
+            return _Broken(body)
         return _Resp(body if isinstance(body, bytes) else json.dumps(body).encode())
 
     monkeypatch.setattr("urllib.request.urlopen", _open)
@@ -81,8 +96,9 @@ def _cfg(mode="cdc1", **over):
     return make_cfg(source_type="onedrive", onedrive=od, cdc=cdc)
 
 
-def _file(name, modified, url):
-    return {"id": f"id-{name}", "name": name, "size": 10, "file": {},
+def _file(name, modified, url, size=0):
+    # size 0 = khong ro kich thuoc: reader bo qua buoc so so byte da tai
+    return {"id": f"id-{name}", "name": name, "size": size, "file": {},
             "lastModifiedDateTime": modified, "@microsoft.graph.downloadUrl": url}
 
 
@@ -233,3 +249,45 @@ def test_folder_id_hoi_thang_graph_khong_di_tu_goc(graph, secret):
     files = OneDriveReader(_cfg(folder_path="", folder_id=fid), secrets_client=secret).list_files()
     assert [f["path"] for f in files] == ["Tài liệu/inbox/a.csv"]
     assert not any(u.endswith("/root?$select=id,name") for u in graph["calls"])
+
+
+# ---------- tải file: thử lại khi mạng lỗi ----------
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    monkeypatch.setattr("sourcing.readers.onedrive.time.sleep", lambda *_: None)
+
+
+def test_tai_loi_giua_chung_thi_tai_lai_qua_graph_content(graph, secret, no_sleep):
+    _seed(graph, [_file("a.csv", OLD, "https://dl.test/a")])
+    graph["pages"]["https://dl.test/a"] = ConnectionResetError(104, "Connection reset by peer")
+    graph["pages"][f"{GRAPH}/me/drive/items/id-a.csv/content"] = b"v\n1\n2\n"
+
+    batches = list(OneDriveReader(_cfg(), secrets_client=secret).read(None))
+
+    assert [r["v"] for b in batches for r in b.records] == ["1", "2"]
+    assert batches[-1].watermark.endswith("/Inbox/a.csv")
+    assert graph["calls"].count(f"{GRAPH}/me/drive/items/id-a.csv/content") == 1
+
+
+def test_tai_thieu_byte_thi_tai_lai(graph, secret, no_sleep):
+    body = b"v\n1\n2\n"
+    _seed(graph, [_file("a.csv", OLD, "https://dl.test/a", size=len(body))])
+    graph["pages"]["https://dl.test/a"] = body[:3]  # link tra thieu
+    graph["pages"][f"{GRAPH}/me/drive/items/id-a.csv/content"] = body
+
+    batches = list(OneDriveReader(_cfg(), secrets_client=secret).read(None))
+    assert [r["v"] for b in batches for r in b.records] == ["1", "2"]
+
+
+def test_tai_loi_ca_3_lan_bao_ro_va_khong_mang_moc(graph, secret, no_sleep):
+    _seed(graph, [_file("a.csv", OLD, "https://dl.test/a")])
+    graph["pages"]["https://dl.test/a"] = ConnectionResetError(104, "reset")
+    graph["pages"][f"{GRAPH}/me/drive/items/id-a.csv/content"] = [
+        ConnectionResetError(104, "reset"), TimeoutError("timed out")]
+
+    got = []
+    with pytest.raises(RuntimeError, match="khong tai duoc .*a.csv sau 3 lan"):
+        for b in OneDriveReader(_cfg(), secrets_client=secret).read(None):
+            got.append(b)
+    assert got == []  # chua co lo nao: runner giu nguyen moc
