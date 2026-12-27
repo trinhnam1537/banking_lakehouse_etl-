@@ -45,3 +45,59 @@ def test_doc_log_bi_tach_va_tong_tu_tung_bang():
     assert s["maintained"] == 1 and s["data_files"] == [5, 1] and s["rows_match"] and s["failed_steps"] == 0
     bad = dict(tables[0], after=dict(tables[0]["after"], rows=9))
     assert not S.summarize([bad])["rows_match"]
+
+
+class _Row(dict):
+    def asDict(self):
+        return dict(self)
+
+    def __getitem__(self, k):
+        return dict.__getitem__(self, k)
+
+
+class _Res:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def collect(self):
+        return self.rows
+
+
+class _FakeSpark:
+    """Bảng stg_stream.card_events đang được sink ghi: số dòng tăng giữa trước / sau; snapshot replace 2 có cha 1."""
+    def __init__(self, replace_rows=1000, parent_rows=1000):
+        self.count_calls = 0
+        self.replace_rows, self.parent_rows = replace_rows, parent_rows
+
+    def sql(self, q):
+        if q.startswith("SHOW TABLES"):
+            return _Res([_Row(tableName="card_events")])
+        if ".files" in q:
+            return _Res([_Row(content=0, n=40, b=40 * 2**20)])
+        if "operation = 'replace'" in q:
+            return _Res([_Row(snapshot_id=2, parent_id=1)])
+        if ".snapshots" in q:
+            return _Res([_Row(n=60)])
+        if "VERSION AS OF 2" in q:
+            return _Res([_Row(n=self.replace_rows)])
+        if "VERSION AS OF 1" in q:
+            return _Res([_Row(n=self.parent_rows)])
+        if q.startswith("SELECT count(*)"):
+            self.count_calls += 1
+            return _Res([_Row(n=1000 if self.count_calls == 1 else 1065)])      # sink append 65 dòng trong lúc bảo trì
+        if q.startswith("CALL"):
+            return _Res([_Row(ok=1)])
+        raise AssertionError(q)
+
+
+def test_bang_dang_ghi_so_replace_voi_snapshot_cha():
+    out = M.maintain(_FakeSpark(), ["stg_stream"], {"CONCURRENT_WRITES": "true"}, log=lambda *_: None)
+    t = out["tables"][0]
+    assert t["before"]["rows"] == 1000 and t["after"]["rows"] == 1065            # đổi số dòng nhưng không lỗi
+    assert t["replace_checks"] == [{"snapshot": 2, "parent": 1, "rows": 1000, "parent_rows": 1000}]
+    # không bật CONCURRENT_WRITES: phép so cũ báo lệch
+    with pytest.raises(RuntimeError):
+        M.maintain(_FakeSpark(), ["stg_stream"], {}, log=lambda *_: None)
+    # snapshot replace làm mất dòng: lỗi
+    with pytest.raises(RuntimeError):
+        M.maintain(_FakeSpark(replace_rows=990), ["stg_stream"], {"CONCURRENT_WRITES": "true"}, log=lambda *_: None)
