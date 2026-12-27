@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import datetime as dt
 import fnmatch
+import http.client
 import json
+import shutil
+import socket
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -24,6 +28,12 @@ GRAPH = "https://graph.microsoft.com/v1.0"
 LOGIN = "https://login.microsoftonline.com"
 # Files.Read: doc file cua chinh nguoi dang nhap. offline_access: duoc cap refresh token.
 SCOPE = "Files.Read offline_access"
+# Tai file ve file tam truoc khi parse: doc thang tu downloadUrl trong luc ghi landing tung lo
+# thi ket noi de bi reset giua chung (12-27: ConnectionResetError sau ~14 phut).
+DOWNLOAD_ATTEMPTS = 3
+SPOOL_BYTES = 64 * 1024 * 1024
+_NET_ERRORS = (ConnectionError, socket.timeout, TimeoutError, http.client.IncompleteRead,
+               urllib.error.URLError)
 
 
 def _norm(name: str) -> str:
@@ -216,6 +226,40 @@ class OneDriveReader(Reader):
                 })
         return sorted(out, key=lambda f: f["key"])
 
+    def _download(self, f: Dict[str, Any]):
+        """Tai ca file ve file tam (RAM toi 64 MB, lon hon thi ra dia), thu lai khi mang loi
+        hoac tai thieu byte. Lan dau dung downloadUrl da ky (KHONG gui token); lan sau hoi
+        lai Graph `/content` de lay link moi (link cu co the da het han)."""
+        last: Optional[BaseException] = None
+        for attempt in range(DOWNLOAD_ATTEMPTS):
+            tmp = tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES)
+            try:
+                if attempt == 0 and f["download_url"]:
+                    resp = self._open(f["download_url"], auth=False)
+                else:
+                    resp = self._open(f"{GRAPH}/me/drive/items/{f['id']}/content")
+                with resp:
+                    shutil.copyfileobj(resp, tmp, 1024 * 1024)
+                got = tmp.tell()
+                if f.get("size") and got != f["size"]:
+                    raise http.client.IncompleteRead(b"", f["size"] - got)
+                tmp.seek(0)
+                if attempt:
+                    print(f"[{self.cfg.name}] tai lai {f['path']} thanh cong o lan {attempt + 1}")
+                return tmp
+            except _NET_ERRORS as e:
+                tmp.close()
+                last = e
+                print(f"[{self.cfg.name}] tai {f['path']} loi lan {attempt + 1}/{DOWNLOAD_ATTEMPTS}: "
+                      f"{type(e).__name__}: {e}")
+                if attempt + 1 < DOWNLOAD_ATTEMPTS:
+                    time.sleep(2.0 * (attempt + 1))
+            except BaseException:
+                tmp.close()
+                raise
+        raise RuntimeError(f"[{self.cfg.name}] khong tai duoc {f['path']} sau {DOWNLOAD_ATTEMPTS} lan: "
+                           f"{type(last).__name__}: {last}") from last
+
     # ---------- đọc ----------
 
     def read(self, checkpoint: Optional[Checkpoint]) -> Iterator[Batch]:
@@ -228,15 +272,12 @@ class OneDriveReader(Reader):
                   f"lan nay; lan sau tiep tuc tu checkpoint.")
             files = files[: self.o.max_files_per_run]
 
+        print(f"[{self.cfg.name}] {len(files)} file moi: " + ", ".join(
+            f"{f['path']} ({f['size'] / 1e6:.2f} MB, sua {f['modified']})" for f in files))
         for f in files:
-            # downloadUrl da ky san (song ~1 gio), KHONG gui kem token
-            if f["download_url"]:
-                resp = self._open(f["download_url"], auth=False)
-            else:
-                resp = self._open(f"{GRAPH}/me/drive/items/{f['id']}/content")
             buf: List[Dict[str, Any]] = []
             total = 0
-            with resp:
+            with self._download(f) as resp:
                 for row_no, rec in iter_records(
                     resp, self.o.file_format, name=f["path"],
                     gzip_on=is_gzip(f["path"], self.o.compression),
