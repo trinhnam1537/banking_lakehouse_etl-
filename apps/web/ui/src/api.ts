@@ -155,7 +155,7 @@ export type TableHealth = {
 export type MonFresh = { rows: FreshRow[]; summary: FreshSummary; backlog: Incident[]; alerts_ok: boolean; tables: TableHealth[] | null };
 export type Streaming = {
   state: "flowing" | "idle" | "off"; machine: { state: string; type: string; spot: boolean } | null; minutes_since_batch: number | null;
-  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; records_24h: number; incidents: Incident[];
+  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; runs?: MonRun[]; records_24h: number; incidents: Incident[];
   stage: StageJob[];
 };
 export type StageJob = {
@@ -179,10 +179,10 @@ export type CostGroup = {
 };
 export type StreamTile = {
   id: string; label: string; unit: string; kind: "job" | "shared"; cpu: number | null; usd_day: number | null;
-  records: number | null; usd_per_m_records: number | null;
+  records: number | null; usd_per_m_records: number | null; estimated?: boolean;
 };
 export type StreamCost = {
-  tiles: StreamTile[]; usd_day: number | null; measured_at: string | null; window_s: number | null;
+  tiles: StreamTile[]; usd_day: number | null; measured_at: string | null; window_s: number | null; measuring?: boolean;
   other: { cpu: number; usd_day: number | null } | null; idle: { cpu: number; usd_day: number | null } | null;
 };
 export type SparkRow = {

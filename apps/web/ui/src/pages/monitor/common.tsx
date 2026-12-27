@@ -45,6 +45,16 @@ const AWS: [keyof MonLinks, string][] = [
   ["ddb_config", "Cấu hình (DynamoDB job_config)"], ["ddb_log", "Nhật ký chạy (DynamoDB job_log)"],
 ];
 
+/** Nút mở thẳng execution Step Functions / lần chạy Glue của một lần chạy (không phải vào menu ⋯). */
+export function AwsRunLinks({ links }: { links: MonLinks }) {
+  const { open, busy } = useContext(ConsoleCtx);
+  const items: [keyof MonLinks, string, string][] = [["sfn", "Step Functions", "Mở execution Step Functions của lần chạy này (xác thực lại)"],
+    ["glue_run", "Glue", "Mở lần chạy Glue (xác thực lại)"]];
+  const has = items.filter(([k]) => links[k]);
+  if (!has.length) return null;
+  return <>{has.map(([k, t, title]) => <button key={k} type="button" className="link" title={title} disabled={busy} onClick={() => open(links[k] as string)}>{t} ↗</button>)}</>;
+}
+
 /** Menu ⋯: mở trong Workspace, YAML trên GitHub (sửa qua pull request), các trang AWS Console. */
 export function LinkMenu({ links, label = "Liên kết" }: { links: MonLinks; label?: string }) {
   const { open, busy } = useContext(ConsoleCtx);

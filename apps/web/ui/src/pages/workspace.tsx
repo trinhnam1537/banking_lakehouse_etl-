@@ -1,6 +1,6 @@
 // Workspace của nhóm data-platform (kiểu Databricks): Job & luồng chạy, Entry, Streaming, Truy cập AWS.
 // Xem thì vào là xem được. Việc có ghi trên AWS (chạy, dừng, tạm dừng lịch, bật tắt streaming, mở Console) đòi đăng nhập lại
-// Cognito (mật khẩu + mã TOTP) trong vài phút gần nhất: máy chủ trả 403 "stepup" và trang mời đăng nhập lại, quay về đúng chỗ.
+// mã TOTP (đăng nhập Cognito hoặc khung xác thực lại) trong STEPUP phút: máy chủ trả 403 "stepup", trang mời xác thực lại ở cửa sổ riêng.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";

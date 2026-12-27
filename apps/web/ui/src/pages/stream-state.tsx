@@ -6,6 +6,11 @@ import { get, type WsStreamState } from "../api";
 import { dec, int, when } from "../format";
 import { Load, Notice, Stat, Tag } from "../ui";
 
+/** Unit systemd -> trang job (stream-job.tsx; kafka-sink là job sourcing src.cards_authorizations). */
+const UNIT_PAGE: [string, string][] = [["fingraph-cards-stream", "/streaming/cards_producer"], ["fingraph-stream-iceberg", "/streaming/card_events_iceberg"],
+  ["fingraph-stream-dynamo", "/streaming/card_profile_dynamo"], ["fingraph-kafka-sink", "/jobs/src.cards_authorizations"]];
+const unitPage = (unit: string) => UNIT_PAGE.find(([p]) => unit.startsWith(`${p}.`))?.[1];
+
 // Trình truy vấn ClickHouse = Grafana Explore trên datasource clickhouse-rt (user `grafana`, profile readonly_rt:
 // chỉ đọc, 30 giây, 256 MB mỗi truy vấn). Đi qua proxy /grafana/ của app nên dùng đúng đăng nhập hiện tại.
 export const CH_SAMPLES: [string, string][] = [
@@ -51,7 +56,7 @@ export function StreamState({ compact = false }: { compact?: boolean }) {
           <div className="scroll"><table>
             <thead><tr><th>Job</th><th>Trạng thái</th><th>Tự bật</th><th>Chạy từ</th></tr></thead>
             <tbody>{d.units.map((u) => <tr key={u.unit}>
-              <td>{u.label}<br /><small><code>{u.unit}</code></small></td>
+              <td>{unitPage(u.unit) ? <Link to={unitPage(u.unit)!}>{u.label}</Link> : u.label}<br /><small><code>{u.unit}</code></small></td>
               <td>{u.on ? <Tag tone="good">{u.kind === "timer" ? "lịch đang bật" : "đang chạy"}</Tag>
                 : <Tag tone={d.flag && u.kind !== "service" ? "bad" : "plain"}>{u.active}</Tag>}</td>
               <td>{u.enabled}</td><td>{u.since ? when(u.since) : "–"}</td></tr>)}</tbody>
