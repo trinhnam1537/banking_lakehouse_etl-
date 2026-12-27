@@ -25,6 +25,7 @@ apps/web/ui/dist
 # Ngoại lệ: phần app cần để sửa entry YAML (xem apps/portal/docker/Dockerfile)
 !sourcing/__init__.py
 !sourcing/config.py
+!sourcing/sqltemplate.py
 !silver/__init__.py
 !silver/config.py
 !deploy/__init__.py

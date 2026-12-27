@@ -37,3 +37,13 @@ def test_imports_of_copied_modules_are_copied():
             if target not in files and not (ROOT / target.replace(".py", "/__init__.py")).exists():
                 missing.append(f"{f} -> {target}")
     assert not missing, missing
+
+
+def test_copied_files_not_excluded_by_dockerignore():
+    """Build context goc repo: .dockerignore loai ca thu muc sourcing/... roi mo ngoai le `!file`. Thieu ngoai le -> COPY bao not found."""
+    lines = [l.strip() for l in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    excluded_dirs = {l for l in lines if not l.startswith("!") and "/" not in l and "*" not in l}
+    allowed = {l[1:] for l in lines if l.startswith("!")}
+    blocked = [f for f in sorted(copied_files())
+               if f.split("/")[0] in excluded_dirs and f not in allowed and not any(f.startswith(a.rstrip("/") + "/") for a in allowed)]
+    assert not blocked, blocked
