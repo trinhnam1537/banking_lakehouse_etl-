@@ -5,8 +5,8 @@ Mọi lời gọi AWS đi bằng role data-engineer, cắt bằng session policy
 - THAO TÁC (operator_policy): chạy / dừng job, tạm dừng lịch, bật tắt streaming. Mỗi người một phiên,
   SourceIdentity = tên người bấm (CloudTrail ghi đích danh, phiên con không đổi được), chỉ cấp khi người đó
   vừa đăng nhập lại Cognito (mật khẩu + mã TOTP) trong FINGRAPH_STEPUP_MINUTES phút (login.operator).
-- AWS CONSOLE (console_policy): link đăng nhập Console 1 giờ, chỉ xem vận hành. S3 chỉ đọc được code job, log Spark
-  (tab Script / Spark UI của Glue), không đọc được dữ liệu lake.
+- AWS CONSOLE (console_policy): link đăng nhập Console 1 giờ, đủ quyền của role data-engineer (12-27: không cắt thêm;
+  trần quyền là IAM role + Lake Formation ở repo hạ tầng governance/iam.tf). Cần xác thực lại như THAO TÁC.
 - TÌNH TRẠNG STREAMING (status_policy): gửi đúng một lệnh SSM cố định, chỉ đọc (STATE_SCRIPT), không cần đăng nhập lại.
 
 Job chạy qua đúng một cửa như mọi nơi khác: Lambda trigger (src.* / slv.*) hoặc Glue job transforms (xfm.<tầng>.<tên>).
@@ -113,35 +113,12 @@ def sql_write_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     ]}
 
 
-# Code và log của job (không phải dữ liệu): Glue console đọc script job (tab Script), Spark UI đọc event log.
-CODE_PREFIXES = ("_ops/etl/", "_ops/glue-scripts/", "_ops/spark-logs/")
-
-
-LF_VIEW = ("lakeformation:ListPermissions", "lakeformation:GetEffectivePermissionsForPath", "lakeformation:ListDataCellsFilter",
-           "lakeformation:GetDataCellsFilter", "lakeformation:ListResources", "lakeformation:DescribeResource",
-           "lakeformation:GetDataLakeSettings", "lakeformation:ListLFTags")
-
-
 def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
-    """AWS Console từ app: xem job, script, Spark UI, luồng chạy, log, máy, cảnh báo.
-    S3 chỉ đọc được CODE_PREFIXES; file dữ liệu lake (src/, slv/, gold/...) vẫn bị chặn."""
-    lake = f"arn:aws:s3:::fingraph-lakehouse-{D.ENV}-*"
-    return {"Version": "2012-10-17", "Statement": [
-        {"Effect": "Allow", "Resource": "*", "Action": [
-            "glue:Get*", "glue:List*", "glue:BatchGet*", "glue:RequestLogParsing", "states:Describe*", "states:List*", "states:GetExecutionHistory",
-            "logs:Describe*", "logs:Get*", "logs:FilterLogEvents", "logs:StartQuery", "logs:StopQuery",
-            "cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*", "ec2:Describe*", "lambda:List*", "lambda:GetFunction",
-            "dynamodb:Describe*", "dynamodb:List*", "scheduler:List*", "scheduler:Get*", "athena:List*", "athena:GetWorkGroup",
-            "ssm:DescribeInstanceInformation", "ssm:ListCommands", "ssm:ListCommandInvocations"]},
-        # 12-27: trang Lake Formation cua Console bao "no session policy allows lakeformation:ListLFTags". Dung 8 quyen XEM ma role
-        # data-engineer co (repo ha tang governance/iam.tf "LakeFormationXem"); khong co GetDataAccess (doc file du lieu) hay Grant/Revoke.
-        {"Effect": "Allow", "Resource": "*", "Action": list(LF_VIEW)},
-        {"Effect": "Allow", "Action": ["dynamodb:Query", "dynamodb:Scan", "dynamodb:GetItem"],
-         "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-*"},
-        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": [f"{lake}/{p}*" for p in CODE_PREFIXES]},
-        {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": lake,
-         "Condition": {"StringLike": {"s3:prefix": ["_ops/", *[f"{p}*" for p in CODE_PREFIXES]]}}},
-    ]}
+    """AWS Console từ app: đúng quyền của role data-engineer (S3, Glue, Step Functions, Athena, Lake Formation admin, log...).
+    12-27: trước đó cắt còn xem vận hành (S3 chỉ code job, LF 8 quyền xem) -> Console báo thiếu quyền ở S3 / Lake Formation /
+    Step Functions. Session policy chỉ thu hẹp, không mở rộng được quyền role: Allow * = không cắt thêm. Mỗi lần mở vẫn
+    là phiên riêng của người bấm (SourceIdentity), cần xác thực lại, ghi audit ws_aws_console."""
+    return {"Version": "2012-10-17", "Statement": [{"Sid": "BangQuyenRoleDE", "Effect": "Allow", "Action": "*", "Resource": "*"}]}
 
 
 def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:

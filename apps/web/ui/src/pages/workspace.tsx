@@ -126,7 +126,7 @@ export function JobPage() {
           <Stat label="Chủ entry" value={d.owner || "–"} sub={d.config_sha ? `cấu hình ${d.config_sha.slice(0, 10)}` : undefined} />
         </dl>
         {d.paths && (d.paths.landing || d.paths.silver) && <section className="panel"><h2>Đường dẫn S3</h2><S3Paths p={d.paths} />
-          <p className="note">Dữ liệu chỉ đọc qua Athena / SQL editor (Lake Formation); Console từ app không mở được file dữ liệu.</p></section>}
+          <p className="note">Mở bằng Console từ app (Truy cập AWS, đủ quyền của role data engineer) hoặc truy vấn bảng qua SQL editor.</p></section>}
         <div className="tabs" role="tablist" aria-label="Phần của job">{jobTabs(d).map(([k, label]) =>
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}</div>
         {tab === "flow" && <><JobFlowPanel id={id} onTab={setTab} /><JobLineage layer={d.layer} name={d.name} /></>}
