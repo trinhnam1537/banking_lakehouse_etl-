@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api";
 import { App } from "./app";
-import { STEPUP_CHANNEL } from "./operate";
+import { STEPUP_CHANNEL, StepUpTotp } from "./operate";
 import "./styles.css";
 
 const client = new QueryClient({
@@ -24,11 +24,18 @@ client.getQueryCache().subscribe((ev) => {
 });
 const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(STEPUP_CHANNEL);
 const root = document.getElementById("root")!;
-if (new URLSearchParams(window.location.search).get("stepup") === "done") {
+const stepup = new URLSearchParams(window.location.search).get("stepup");
+const finish = () => {
   // Cửa sổ xác thực lại (operate.tsx StepUp): phiên đã đổi, báo các tab còn lại rồi đóng
   channel?.postMessage("done");
   window.close();
   root.textContent = "Đã xác thực lại. Bạn có thể đóng cửa sổ này và quay lại trang đang làm.";
+};
+if (stepup === "done") {
+  finish();
+} else if (stepup === "totp") {
+  const r = createRoot(root);
+  r.render(<StepUpTotp onDone={() => { r.unmount(); finish(); }} />);
 } else {
   // Tab khác vừa xác thực lại: cookie phiên dùng chung, hỏi lại mọi dữ liệu (quyền thao tác, thời gian còn lại)
   if (channel) channel.onmessage = () => client.invalidateQueries();

@@ -434,3 +434,10 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .pipe-node.k-source, .pipe-node.k-checkpoint { border-left-color: var(--s1); } .pipe-node.k-run, .pipe-node.k-silver { border-left-color: var(--s2); }
 .pipe-node.k-transform, .pipe-node.k-quality { border-left-color: var(--s3); } .pipe-node.k-uses { border-left-color: var(--s4); }
 .pipe-node details { margin-top: 6px; font-size: .8rem; } .pipe-node details pre { max-width: 260px; overflow-x: auto; }
+
+/* Cửa sổ xác thực lại (operate.tsx StepUpTotp): chỉ một ô mã 6 số */
+.stepup-totp { max-width: 340px; margin: 40px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 12px; }
+.stepup-totp h1 { font-size: 1.4rem; margin: 0; }
+.stepup-totp input { font: 600 1.8rem/1.2 ui-monospace, monospace; letter-spacing: .4em; text-align: center; padding: 10px 8px; }
+.stepup-totp .err { color: var(--bad); margin: 0; }
+.stepup-totp button { padding: 10px; font-size: 1rem; }

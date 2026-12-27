@@ -1,8 +1,8 @@
 // Thao tác ghi trên AWS dùng chung cho Workspace và Giám sát: hộp xác nhận, mời xác thực lại (step-up MFA), nhãn trạng thái lần chạy.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { ApiError, post, type Quality } from "./api";
+import { ApiError, get, post, type Me, type Quality } from "./api";
 import { dec, int } from "./format";
 import { Confirm, Notice, Tag } from "./ui";
 
@@ -21,28 +21,62 @@ export const Status = ({ s }: { s: string | null | undefined }) => {
 
 export const secs = (v: number | null | undefined) => (v == null ? "–" : v < 90 ? `${dec(v, 0)} giây` : `${dec(v / 60, 1)} phút`);
 
-// Xác thực lại trong cửa sổ riêng: trang đang làm (bộ lọc, SQL, hộp xác nhận) giữ nguyên. Cửa sổ đó quay về /?stepup=done,
-// báo qua BroadcastChannel (main.tsx) để mọi tab hỏi lại quyền, rồi tự đóng.
+// Xác thực lại trong cửa sổ riêng: trang đang làm (bộ lọc, SQL, hộp xác nhận) giữ nguyên. Cửa sổ mở /?stepup=totp (StepUpTotp):
+// chỉ nhập mã 6 số của tài khoản đang đăng nhập. Không kiểm được bằng mã (máy chủ trả 409 "full") thì cửa sổ chuyển sang đăng nhập
+// Cognito đầy đủ rồi quay về /?stepup=done. Xong thì báo qua BroadcastChannel (main.tsx) để mọi tab hỏi lại quyền, rồi tự đóng.
 export const STEPUP_CHANNEL = "fingraph-stepup";
 export const STEPUP_DONE = "/?stepup=done";
+export const STEPUP_TOTP = "/?stepup=totp";
 export const stepupUrl = (next: string) => `/auth/login?fresh=1&next=${encodeURIComponent(next)}`;
 
-/** Mời đăng nhập lại (mật khẩu + TOTP). Mở cửa sổ riêng; trình duyệt chặn popup thì chuyển cả trang rồi quay về đúng chỗ. */
+/** Mời xác thực lại (mã TOTP). Mở cửa sổ riêng; trình duyệt chặn popup thì chuyển cả trang sang đăng nhập đầy đủ rồi quay về đúng chỗ. */
 export function StepUp({ minutes }: { minutes?: number }) {
   const { pathname, search } = useLocation();
   const [waiting, setWaiting] = useState(false);
   const fallback = stepupUrl(pathname + search);
   const open = (e: MouseEvent) => {
     e.preventDefault();
-    const w = window.open(stepupUrl(STEPUP_DONE), "fingraph-stepup", "popup,width=520,height=720");
+    const w = window.open(STEPUP_TOTP, "fingraph-stepup", "popup,width=440,height=420");
     if (w) setWaiting(true); else window.location.assign(fallback);
   };
   return (
     <Notice tone="warn" title="Cần xác thực lại trước khi thao tác trên AWS">
-      Việc này thay đổi hệ thống thật nên app chỉ cấp quyền khi bạn vừa đăng nhập bằng mật khẩu và mã xác thực{minutes ? ` (trong ${minutes} phút gần nhất)` : ""}.
-      Đăng nhập mở ở cửa sổ riêng, trang này giữ nguyên và tự cập nhật khi xong.{" "}
+      Việc này thay đổi hệ thống thật nên app hỏi lại mã xác thực (TOTP) của bạn{minutes ? `, có hiệu lực ${minutes} phút` : ""}.
+      Khung nhập mã mở ở cửa sổ riêng, trang này giữ nguyên và tự cập nhật khi xong.{" "}
       <a className="button primary" href={fallback} onClick={open}>{waiting ? "Mở lại cửa sổ xác thực" : "Xác thực lại"}</a>
     </Notice>
+  );
+}
+
+/** Nội dung cửa sổ xác thực lại: một ô mã 6 số. Không phụ thuộc router (main.tsx dựng riêng). */
+export function StepUpTotp({ onDone }: { onDone: () => void }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const full = () => window.location.assign(stepupUrl(STEPUP_DONE));
+  useEffect(() => { get<Me>("/api/me").then(setMe).catch(() => full()); input.current?.focus(); }, []);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(code) || busy) return;
+    setBusy(true); setErr("");
+    try { await post("/api/auth/stepup", { code }); onDone(); }
+    catch (x) {
+      if (x instanceof ApiError && x.status === 409) { full(); return; }
+      setErr(x instanceof ApiError ? x.message : "Có lỗi, hãy thử lại."); setCode(""); input.current?.focus();
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="stepup-totp" onSubmit={submit}>
+      <h1>Xác thực lại</h1>
+      <p>Nhập mã 6 số trong ứng dụng xác thực của tài khoản <b>{me?.name ?? "…"}</b> để thao tác trên AWS.</p>
+      <input ref={input} value={code} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setCode(v); setErr(""); }}
+        inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} placeholder="000000" aria-label="Mã xác thực 6 số" />
+      {err && <p className="err" role="alert">{err}</p>}
+      <button type="submit" className="primary" disabled={code.length !== 6 || busy}>{busy ? "Đang kiểm…" : "Xác nhận"}</button>
+      <p className="note"><a href={stepupUrl(STEPUP_DONE)}>Đăng nhập đầy đủ (mật khẩu + mã)</a></p>
+    </form>
   );
 }
 
