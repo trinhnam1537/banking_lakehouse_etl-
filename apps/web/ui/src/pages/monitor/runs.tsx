@@ -6,7 +6,7 @@ import { get, type ErrGroup, type JobHealth, type MonRun, type MonRuns } from ".
 import { int, pct, when } from "../../format";
 import { QualityCell, secs, Status, useOperate } from "../../operate";
 import { Load, Notice, Stat, Tag } from "../../ui";
-import { ago, LinkMenu, MON_KEYS, OpDone, runAsk, Sparkline, stopAsk, Timeline, type Op } from "./common";
+import { ago, AwsRunLinks, LinkMenu, MON_KEYS, OpDone, runAsk, Sparkline, stopAsk, Timeline, type Op } from "./common";
 
 const LAYERS: [string, string][] = [["src", "Nguồn"], ["slv", "Silver"], ["gold", "Gold"], ["pretrain", "Pre-train"], ["onto", "Ontology"], ["recsys", "Gợi ý"], ["ops", "Vận hành"]];
 const STATES: [string, string][] = [["FAILED", "Lỗi"], ["RUNNING", "Đang chạy"], ["SUCCESS", "Thành công"], ["NO_DATA", "Không có dữ liệu mới"]];
@@ -128,6 +128,8 @@ export function RunTable({ rows, op, empty, compact }: { rows: MonRun[]; op: Op;
           {failed(r.status) && <button type="button" className="primary" onClick={() => runAsk(op, r.job_id, r.name, "Chạy lại sau lần lỗi này.")}>Chạy lại</button>}
           {live(r.status) && <button type="button" onClick={() => stopAsk(op, r.job_id, r.run_id, r.name)}>Dừng</button>}
           <Link className="button" to={`${r.links.workspace}?run=${encodeURIComponent(r.run_id)}`}>Log</Link>
+          <AwsRunLinks links={r.links} />
+          {!r.links.sfn && !r.links.glue_run && r.job_id === "src.cards_authorizations" && <small className="muted" title="kafka-sink chạy bằng systemd trên máy Kafka">máy Kafka</small>}
           <LinkMenu links={r.links} />
         </td>
       </tr>)}</tbody>

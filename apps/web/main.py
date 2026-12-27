@@ -632,6 +632,10 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         out = PF.streaming_view({"rows": []}, _safe("machines", _machines), now, batches)
         health = _health(7)
         out["jobs"] = [r for r in health if r["kind"] == "kafka" or r["id"] == "slv.cards_authorization"]
+        # 12-27: bảng "Job của luồng" mở ra từng lần chạy (kèm link Glue / Step Functions); trước truyền rỗng nên luôn "không có lần chạy"
+        ids = {r["id"] for r in out["jobs"]}
+        h = _hist(7)
+        out["runs"] = [r for r in MN.flat_runs(h["runs"], h["cfgs"], 100_000) if r["job_id"] in ids][:80]
         out["incidents"] = [i for i in MN.incidents(_alerts() or [], health, now) if i["job_id"] in {r["id"] for r in out["jobs"]}]
         out["stage"] = _safe("stage", lambda: PF.stage_view(stage(), now)) or []
         return MN.jsonable(out)

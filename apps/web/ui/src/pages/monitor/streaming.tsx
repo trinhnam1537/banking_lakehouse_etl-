@@ -44,7 +44,7 @@ export function Streaming() {
         <div className="scroll"><table className="runs">
           <thead><tr><th>Job</th><th>Ghi vào</th><th>Lần ghi cuối</th><th className="num">Bản ghi 24 giờ</th><th className="num">Độ trễ</th><th>Trạng thái</th></tr></thead>
           <tbody>{(d.stage ?? []).map((j) => <tr key={j.id}>
-            <td><b>{j.label}</b><br /><small className="muted">{j.id} · {j.unit}</small></td>
+            <td><Link to={`/streaming/${j.id.replace(/^stm\./, "")}`}><b>{j.label}</b></Link><br /><small className="muted">{j.id} · {j.unit}</small></td>
             <td><code>{j.target}</code></td>
             <td>{j.last_at ? <>{when(j.last_at)}<br /><small className="muted">{dec(j.minutes_ago ?? 0, 0)} phút trước</small></> : "–"}</td>
             <td className="num">{int(j.records_24h)}</td>
@@ -55,8 +55,11 @@ export function Streaming() {
         </table></div>
       </section>
       <section className="panel">
-        <h2>Job của luồng</h2>
-        <HealthTable rows={d.jobs} runs={[]} op={op} />
+        <h2>Job của luồng (batch)</h2>
+        <p className="note">Job ghi lô vào lake: kafka-sink (<code>src.cards_authorizations</code>, systemd trên máy Kafka, 5 phút/lần) và silver
+          (<code>slv.cards_authorization</code>, Lambda → Step Functions → Glue). Mở một dòng để xem từng lần chạy và link Step Functions / Glue.
+          Job chạy liên tục (producer, Kafka → Iceberg, Iceberg → DynamoDB, ClickHouse) ở bảng "Luồng staging" phía trên và trang <Link to="/streaming">Workspace › Streaming</Link>.</p>
+        <HealthTable rows={d.jobs} runs={d.runs ?? []} op={op} />
       </section>
       <section className="panel">
         <h2>Xem sâu hơn</h2>

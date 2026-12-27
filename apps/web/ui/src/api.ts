@@ -155,7 +155,7 @@ export type TableHealth = {
 export type MonFresh = { rows: FreshRow[]; summary: FreshSummary; backlog: Incident[]; alerts_ok: boolean; tables: TableHealth[] | null };
 export type Streaming = {
   state: "flowing" | "idle" | "off"; machine: { state: string; type: string; spot: boolean } | null; minutes_since_batch: number | null;
-  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; records_24h: number; incidents: Incident[];
+  hourly: { hour: string; records: number; batches: number; failed: number }[]; jobs: JobHealth[]; runs?: MonRun[]; records_24h: number; incidents: Incident[];
   stage: StageJob[];
 };
 export type StageJob = {
