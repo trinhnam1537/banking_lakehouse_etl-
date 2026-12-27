@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api";
 import { App } from "./app";
+import { STEPUP_CHANNEL } from "./operate";
 import "./styles.css";
 
 const client = new QueryClient({
@@ -21,4 +22,15 @@ client.getQueryCache().subscribe((ev) => {
   if (ev.type === "updated" && ev.action.type === "error" && ev.query.queryKey[0] !== "me" && (ev.query.state.error as ApiError)?.status === 401)
     client.resetQueries({ queryKey: ["me"] });
 });
-createRoot(document.getElementById("root")!).render(<QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>);
+const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(STEPUP_CHANNEL);
+const root = document.getElementById("root")!;
+if (new URLSearchParams(window.location.search).get("stepup") === "done") {
+  // Cửa sổ xác thực lại (operate.tsx StepUp): phiên đã đổi, báo các tab còn lại rồi đóng
+  channel?.postMessage("done");
+  window.close();
+  root.textContent = "Đã xác thực lại. Bạn có thể đóng cửa sổ này và quay lại trang đang làm.";
+} else {
+  // Tab khác vừa xác thực lại: cookie phiên dùng chung, hỏi lại mọi dữ liệu (quyền thao tác, thời gian còn lại)
+  if (channel) channel.onmessage = () => client.invalidateQueries();
+  createRoot(root).render(<QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>);
+}

@@ -26,7 +26,8 @@ COPY --chown=portal recsys ./recsys
 COPY --chown=portal transforms/__init__.py transforms/main.py ./transforms/
 COPY --chown=portal transforms/onto ./transforms/onto
 # Sửa entry YAML trên app (apps/web/entries.py): bộ kiểm của CI (chỉ cần PyYAML) + bản YAML trên main để so / đồng bộ lại
-COPY --chown=portal sourcing/__init__.py sourcing/config.py ./sourcing/
+# sqltemplate: config.py import khi kiem entry jdbc (sql_query); thieu -> 'No module named sourcing.sqltemplate' (12-27)
+COPY --chown=portal sourcing/__init__.py sourcing/config.py sourcing/sqltemplate.py ./sourcing/
 COPY --chown=portal silver/__init__.py silver/config.py ./silver/
 COPY --chown=portal deploy/__init__.py deploy/config_sync.py ./deploy/
 COPY --chown=portal sourcing_etl/sources ./sourcing_etl/sources

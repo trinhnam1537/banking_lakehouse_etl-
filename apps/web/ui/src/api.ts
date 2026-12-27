@@ -265,7 +265,13 @@ export type WsRun = {
   run_id: string; status: string | null; started_at: string | null; ended_at: string | null; seconds: number | null; records: number | null;
   error: string; glue_job: string | null; glue_run_id: string | null; execution_arn: string | null; trigger: string | null; by: string | null;
   workers?: number; worker_type?: string; dpu_seconds?: number | null; quality?: Quality | null;
+  manifest?: string | null; parent?: { job_id: string; run_id: string } | null;
 };
+export type WsPaths = { landing: string | null; manifests: string | null; silver_table: string | null; silver: string | null; manifest?: string | null };
+export type WsFlowStep = { name: string; kind: string; started_at: string | null; ended_at: string | null; seconds: number | null; status: string; error: string | null };
+export type WsExecution = { arn: string; name: string; status: string; started_at: string | null; ended_at: string | null; error: string | null; console: string; steps: WsFlowStep[] };
+export type WsChild = { job_id: string; run_id: string; status: string | null; requested_at: string | null; execution_arn: string | null; console: string | null };
+export type WsRunFlow = { execution: WsExecution | null; children: WsChild[]; parent: { job_id: string; run_id: string } | null; paths?: WsPaths; note: string | null };
 export type WsJob = {
   id: string; layer: "src" | "slv" | "xfm"; layer_label: string; name: string; enabled: boolean; kind: string; owner: string; description: string;
   schedule: string | null; schedule_on: boolean; paused: boolean; paused_by: string | null; paused_at: string | null; target: string | null;
@@ -280,7 +286,7 @@ export type WsConfig = {
 export type WsConfigCheck = { ok: boolean; sha: string; changed: boolean; warnings: string[]; diff: string[] };
 export type WsJobDetail = Omit<WsJob, "last" | "recent" | "running"> & {
   glue_job?: string; paused_reason?: string | null; config_sha?: string; config: Record<string, unknown> | null; yaml: string | null; runs: WsRun[];
-  quality_trend?: QualityTrend | null;
+  quality_trend?: QualityTrend | null; dataset?: string | null; paths?: WsPaths;
 };
 export type QualityPoint = { started_at: string | null; run_id: string; rows_in: number; rows_out: number; dup_permille: number; cast_permille: number; null_permille: number; issues: number };
 export type QualityTrend = { points: QualityPoint[]; flags: string[] };
@@ -296,7 +302,7 @@ export type BackfillRun = {
   total: number; steps: { n: number; manifest: string; records: number; status: string; run_id: string | null }[]; log: string | null; error: string | null;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null;
 };
-export type WsLogs = { glue_run_id: string | null; stream: string; lines: { ts: string; text: string }[]; note: string | null };
+export type WsLogs = { glue_run_id: string | null; stream: string; group?: string | null; lines: { ts: string; text: string }[]; note: string | null };
 export type WsEntry = {
   id: string; layer: "src" | "slv"; layer_label: string; name: string; enabled: boolean; kind: string; owner: string; description: string;
   dataset: string | null; target: string | null; schedule: string | null; paused: boolean; domain: string; upstream: string[]; downstream: string[];
@@ -355,3 +361,8 @@ export type WsStmJob = { id: string; label: string; kind: StmJobRow["kind"]; sum
   source_job: string | null; log_job: string | null; sql: string | null; status: StmStatus; runs: StmRun[]; offsets: Record<string, string> | null;
   seek: { offsets?: Record<string, number>; timestamp_ms?: number; by?: string; at?: string; applied_at?: string } | null;
   config: StmConfig | null; machine_state: string | null };
+
+// Flow bên trong một job (apps/web/lineage.py job_flow)
+export type FlowLink = { label: string; job?: string | null; table?: string; sql?: string; path?: string; detail?: string };
+export type FlowStep = { kind: string; title: string; lines?: string[]; links?: FlowLink[]; tab?: string | null; query?: string | null };
+export type JobFlow = { layer: string; name: string; steps: FlowStep[] };

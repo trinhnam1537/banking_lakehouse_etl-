@@ -109,7 +109,8 @@ def approver(user: A.User = Depends(current_user)) -> A.User:
     return user
 
 
-STEPUP_S = int(os.environ.get("FINGRAPH_STEPUP_MINUTES", "15")) * 60
+# 12-27: 60 phút (trước là 15): một lần xác thực lại đủ cho một buổi xử lý sự cố / demo
+STEPUP_S = int(os.environ.get("FINGRAPH_STEPUP_MINUTES", "60")) * 60
 
 
 def safe_next(v: Optional[str]) -> str:
