@@ -63,7 +63,10 @@ def test_recommend_small_segment_falls_back_to_overall_rate():
 def test_explain_error_messages():
     m = D.explain_error("COLUMN_NOT_FOUND: line 1:8: Column 'full_name' cannot be resolved or requester "
                         "is not authorized to access requested resources")
-    assert "full_name" in m and "che" in m
+    assert "full_name" in m and "che" in m and "không có cột" in m
+    m = D.explain_error("COLUMN_NOT_FOUND: line 1:8: Column 'committed_at' cannot be resolved or requester "
+                        "is not authorized to access requested resources")
+    assert "$snapshots" in m and "metadata" in m
     assert "không được đọc" in D.explain_error("Insufficient permissions to execute the query.")
 
 

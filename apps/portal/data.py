@@ -139,13 +139,25 @@ def run_sql(session, workgroup: str, sql: str, timeout_s: int = 90, max_rows: in
     return out
 
 
+# Cột của bảng metadata Iceberg ("<db>"."<bảng>$snapshots" / $history / $files), không có trong bảng dữ liệu
+ICEBERG_META_COLS = {"committed_at", "snapshot_id", "parent_id", "operation", "manifest_list", "summary",
+                     "made_current_at", "is_current_ancestor", "file_path", "file_format", "record_count", "file_size_in_bytes"}
+
+
 def explain_error(reason: str) -> str:
     """Dịch lỗi quyền của Lake Formation sang câu người dùng hiểu."""
     r = reason or ""
     if "COLUMN_NOT_FOUND" in r and "not authorized" in r:
-        col = re.search(r"Column '([^']+)'", r)
-        return (f"Bạn không có quyền xem cột {col.group(1) if col else ''} (dữ liệu cá nhân được che theo "
-                "vai trò). Bỏ cột đó khỏi câu truy vấn.")
+        # Athena gộp hai trường hợp vào một lỗi: cột không có trong bảng, hoặc Lake Formation che cột (12-27: hỏi
+        # committed_at của stg_stream.card_events bị báo là "bị che", thật ra cột nằm ở bảng $snapshots)
+        m = re.search(r"Column '([^']+)'", r)
+        col = m.group(1) if m else ""
+        if col.lower() in ICEBERG_META_COLS:
+            return (f"Bảng không có cột {col}: đây là cột metadata của Iceberg. Truy vấn bảng "
+                    f"\"<db>\".\"<bảng>$snapshots\" (hoặc $history, $files), ví dụ "
+                    f"SELECT {col} FROM \"stg_stream\".\"card_events$snapshots\".")
+        return (f"Không đọc được cột {col}: bảng không có cột này, hoặc cột chứa dữ liệu cá nhân bị che theo vai trò "
+                "của bạn. Xem các cột bạn được đọc bằng DESCRIBE <bảng>, rồi bỏ cột đó khỏi câu truy vấn.")
     if "CREATE TABLE statement cannot be generated" in r:
         return ("Athena không sinh được SHOW CREATE TABLE cho bảng Iceberg này. Dùng DESCRIBE <bảng>, "
                 "hoặc SELECT * FROM \"<db>\".\"<bảng>$properties\" để xem thuộc tính.")
