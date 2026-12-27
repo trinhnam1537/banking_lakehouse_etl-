@@ -1,0 +1,38 @@
+# File Excel nguoi dung keo tha len CUNG thu muc OneDrive voi onedrive_uploads (entry do doc *.csv).
+# Entry rieng = checkpoint rieng: file xlsx va csv tien moc doc lap, khong lam lech nhau.
+# Kiem 12-27: dry-run voi override xlsx doc 2223 dong tu mot file 0,16 MB trong 4 giay.
+
+name: onedrive_uploads_xlsx
+source_type: onedrive
+description: "File Excel (.xlsx) upload len thu muc OneDrive chia se (theo folder_id) - sheet dau, dong 1 la ten cot"
+owner: namth
+enabled: true
+
+onedrive:
+  secret_name: fingraph/src/oauth/onedrive
+  folder_id: "AFEECB8F63339F68!s891c5821359e4271b88e13a60880a460"
+  name_pattern: "*.xlsx"
+  file_format: xlsx
+  # Rong = sheet dau tien. File co dong tieu de phia tren bang thi tang header_row.
+  sheet: ""
+  header_row: 1
+  min_age_seconds: 300
+  max_files_per_run: 100
+  # openpyxl nap ca file vao RAM: xlsx > 64 MB bi tu choi o buoc doc (xuat CSV o nguon).
+  max_file_mb: 64
+
+cdc:
+  mode: cdc1
+  watermark_column: _file_key
+  watermark_type: string
+
+target:
+  dataset: onedrive/uploads_xlsx
+
+schedule:
+  enabled: false
+  expression: "cron(0 1 * * ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 15
