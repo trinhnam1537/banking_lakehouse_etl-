@@ -54,6 +54,13 @@ def _resolve(env_key: str, arg_val: Optional[str], what: str) -> str:
 
 
 def main(argv=None) -> int:
+    # Glue Python shell dem stdout toi khi thoat: job bi kill (TIMEOUT) thi mat sach log.
+    # In tung dong ngay de CloudWatch thay tien do.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+        sys.stderr.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     p = argparse.ArgumentParser(description="Keo du lieu tu nguon xuong tang raw")
     p.add_argument("--config", help="Duong dan file YAML tren may (chay tay)")
     p.add_argument("--JOB_NAME", dest="job_name")

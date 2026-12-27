@@ -291,3 +291,11 @@ def test_tai_loi_ca_3_lan_bao_ro_va_khong_mang_moc(graph, secret, no_sleep):
         for b in OneDriveReader(_cfg(), secrets_client=secret).read(None):
             got.append(b)
     assert got == []  # chua co lo nao: runner giu nguyen moc
+
+
+def test_file_qua_lon_dung_ngay_khong_tai(graph, secret):
+    _seed(graph, [_file("nho.csv", OLDER, "https://dl.test/n", size=100),
+                  _file("to.csv", OLD, "https://dl.test/t", size=300 * 10**6)])
+    with pytest.raises(RuntimeError, match=r"qua lon.*to\.csv \(300 MB\)"):
+        list(OneDriveReader(_cfg(), secrets_client=secret).read(None))
+    assert not any(c.startswith("https://dl.test/") for c in graph["calls"])

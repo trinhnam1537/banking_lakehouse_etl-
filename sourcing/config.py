@@ -186,6 +186,9 @@ class OneDriveSource:
     timeout_seconds: int = 120
     batch_size: int = 10_000
     max_files_per_run: int = 100
+    # File lon hon thi dung ngay, bao ro (job src-shell timeout 15 phut, tai tu OneDrive ca nhan cham).
+    # File lon: chep vao landing/_inbox/ va nap bang entry s3file / src-spark.
+    max_file_mb: int = 200
 
 
 @dataclass

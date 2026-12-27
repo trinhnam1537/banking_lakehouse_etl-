@@ -6,7 +6,6 @@ import datetime as dt
 import fnmatch
 import http.client
 import json
-import shutil
 import socket
 import tempfile
 import time
@@ -238,8 +237,17 @@ class OneDriveReader(Reader):
                     resp = self._open(f["download_url"], auth=False)
                 else:
                     resp = self._open(f"{GRAPH}/me/drive/items/{f['id']}/content")
+                started, mark = time.monotonic(), 0
                 with resp:
-                    shutil.copyfileobj(resp, tmp, 1024 * 1024)
+                    while True:
+                        chunk = resp.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        tmp.write(chunk)
+                        if tmp.tell() - mark >= 20 * 1024 * 1024:
+                            mark = tmp.tell()
+                            print(f"[{self.cfg.name}] dang tai {f['path']}: {mark / 1e6:.0f} MB, "
+                                  f"{time.monotonic() - started:.0f}s")
                 got = tmp.tell()
                 if f.get("size") and got != f["size"]:
                     raise http.client.IncompleteRead(b"", f["size"] - got)
@@ -274,6 +282,13 @@ class OneDriveReader(Reader):
 
         print(f"[{self.cfg.name}] {len(files)} file moi: " + ", ".join(
             f"{f['path']} ({f['size'] / 1e6:.2f} MB, sua {f['modified']})" for f in files))
+        big = [f for f in files if f["size"] > self.o.max_file_mb * 1e6]
+        if big:
+            raise RuntimeError(
+                f"[{self.cfg.name}] file qua lon (> max_file_mb={self.o.max_file_mb}): "
+                + ", ".join(f"{f['path']} ({f['size'] / 1e6:.0f} MB)" for f in big)
+                + ". Chuyen file ra khoi thu muc, hoac chep vao landing/_inbox/ va nap bang entry s3file; "
+                  "moc giu nguyen, chua nap file nao.")
         for f in files:
             buf: List[Dict[str, Any]] = []
             total = 0
