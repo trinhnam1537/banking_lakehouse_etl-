@@ -179,10 +179,10 @@ export type CostGroup = {
 };
 export type StreamTile = {
   id: string; label: string; unit: string; kind: "job" | "shared"; cpu: number | null; usd_day: number | null;
-  records: number | null; usd_per_m_records: number | null;
+  records: number | null; usd_per_m_records: number | null; estimated?: boolean;
 };
 export type StreamCost = {
-  tiles: StreamTile[]; usd_day: number | null; measured_at: string | null; window_s: number | null;
+  tiles: StreamTile[]; usd_day: number | null; measured_at: string | null; window_s: number | null; measuring?: boolean;
   other: { cpu: number; usd_day: number | null } | null; idle: { cpu: number; usd_day: number | null } | null;
 };
 export type SparkRow = {

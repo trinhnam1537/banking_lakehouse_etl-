@@ -620,7 +620,7 @@ def group_cost(job_cost: List[Dict[str, Any]], job_daily: List[Dict[str, Any]], 
     return {"groups": rows, "group_top": names, "group_daily": [days[k] for k in sorted(days)], "glue_usd": total}
 
 
-# ------------------------------------------------------------------ streaming: mỗi job một ô (chia tiền máy Kafka theo CPU)
+# ------------------------------------------------------------------ streaming: tiền từng job (chia tiền máy Kafka theo CPU)
 
 KAFKA_COMPONENT = "Máy nguồn (Kafka)"
 # (id, tên, cgroup trên máy: unit systemd hoặc tên container compose, loại, entry job_run để lấy số bản ghi)
@@ -636,6 +636,27 @@ STREAM_UNITS: Tuple[Tuple[str, str, str, str, Optional[str]], ...] = (
     ("grafana", "Grafana", "fingraph-grafana-1", "shared", None),
     ("console", "Redpanda Console", "fingraph-console-1", "shared", None),
 )
+# Job chạy theo lô (unit .service static, timer kích): lần đo 30 giây lúc trúng lô lúc lỡ -> luôn tính theo thời gian chạy (job_log)
+STREAM_BATCH_JOBS = {"fingraph-kafka-sink.service": "src.cards_authorizations"}           # health 7 ngày (RUN# src-job-log)
+STREAM_BATCH_STAGE = {"fingraph-stream-dynamo.service": "stm.card_profile_dynamo"}         # RUN# 24 giờ (PF.stage_runs)
+
+
+def batch_from_runs(items: List[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    """Thuần. RUN# (started_at, ended_at) -> số lần mỗi ngày (theo khoảng thời gian các lần chạy phủ) và trung vị giây mỗi lần."""
+    secs, starts = [], []
+    for it in items:
+        try:
+            a = dt.datetime.fromisoformat(str(it["started_at"]))
+            b = dt.datetime.fromisoformat(str(it["ended_at"]))
+        except (KeyError, ValueError):
+            continue
+        starts.append(a)
+        secs.append(max(0.0, (b - a).total_seconds()))
+    if len(secs) < 2:
+        return None
+    span_h = max((max(starts) - min(starts)).total_seconds() / 3600, 1 / 60)
+    secs.sort()
+    return {"runs_day": len(secs) / span_h * 24, "p50_s": secs[len(secs) // 2]}
 USAGE_WINDOW_S = 30
 # Lệnh cố định (không nhận tham số): đọc usage_usec của mọi cgroup dưới system.slice hai lần cách nhau 30 giây.
 USAGE_SCRIPT = (
@@ -680,21 +701,29 @@ def parse_usage(output: str, window_s: float = USAGE_WINDOW_S) -> Dict[str, Any]
 
 
 def stream_tiles(usage: Optional[Dict[str, Any]], usd_day: Optional[float], job_cost: List[Dict[str, Any]],
-                 days: int) -> Dict[str, Any]:
-    """Thuần. Mỗi job streaming một ô: % CPU máy Kafka lúc đo, USD/ngày chia theo CPU, bản ghi và USD / 1 triệu bản ghi.
+                 days: int, batch: Optional[Dict[str, Dict[str, float]]] = None) -> Dict[str, Any]:
+    """Thuần. Tiền từng job streaming: % CPU máy Kafka lúc đo, USD/ngày chia theo CPU, bản ghi và USD / 1 triệu bản ghi.
+    Job theo lô bị lỡ lúc đo (batch: runs_day, p50_s) -> ước tính: thời gian chạy mỗi ngày trên một nhân / số nhân.
     Phần CPU còn lại (hệ điều hành, nhàn rỗi) vẫn tính tiền: hiện riêng để tổng khớp tiền máy."""
     rec = {str(r.get("entry")): PF._f(r.get("records")) for r in job_cost if r.get("layer") == "source"}
     cpu = (usage or {}).get("cpu") or {}
-    tiles, used = [], 0.0
+    nproc = (usage or {}).get("nproc") or 2
+    batch = batch or {}
+    tiles, used, est_total = [], 0.0, 0.0
     for sid, label, unit, kind, entry in STREAM_UNITS:
-        c = cpu.get(unit)
-        used += c or 0.0
+        c, est = cpu.get(unit), False
+        b = batch.get(unit)
+        if usage and b:
+            c, est = min(1.0, b["runs_day"] * b["p50_s"] / 86400 / nproc), True
+            est_total += c
+        used += 0.0 if est else (c or 0.0)
         usd = usd_day * c if usage and usd_day is not None and c is not None else (0.0 if usage and usd_day is not None else None)
         n = rec.get(entry) if entry else None
-        tiles.append({"id": sid, "label": label, "unit": unit, "kind": kind, "cpu": c if usage else None, "usd_day": usd,
+        tiles.append({"id": sid, "label": label, "unit": unit, "kind": kind, "cpu": c if usage else None, "usd_day": usd, "estimated": est,
                       "records": n, "usd_per_m_records": (usd * days / n * 1e6) if usd and n else None})
-    other = max(0.0, sum(cpu.values()) - used) if usage else None
-    idle = max(0.0, 1.0 - sum(cpu.values())) if usage else None
+    sampled = sum(v for k, v in cpu.items() if k not in batch)       # lần đo của job theo lô thay bằng ước tính
+    other = max(0.0, sampled - used) if usage else None
+    idle = max(0.0, 1.0 - sampled - est_total) if usage else None
     return {"tiles": tiles, "usd_day": usd_day, "measured_at": (usage or {}).get("at"), "window_s": (usage or {}).get("window_s"),
             "other": None if other is None else {"cpu": other, "usd_day": usd_day * other if usd_day is not None else None},
             "idle": None if idle is None else {"cpu": idle, "usd_day": usd_day * idle if usd_day is not None else None}}

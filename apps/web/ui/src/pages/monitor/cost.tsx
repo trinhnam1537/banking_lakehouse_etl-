@@ -98,7 +98,8 @@ export function Cost() {
   }}</Load>;
 }
 
-/** Mỗi job streaming một ô: tiền máy Kafka (CUR) chia theo % CPU đo trong 30 giây (SSM, chỉ đọc cgroup). */
+/** Tiền từng job streaming: tiền máy Kafka (CUR) chia theo % CPU đo trong 30 giây (SSM, chỉ đọc cgroup). Máy chủ tự đo khi
+ *  chưa có lần đo / quá 1 giờ; trong lúc đo (khoảng 40 giây) trang hỏi lại mỗi 10 giây. */
 function Streams({ s, days }: { s: StreamCost; days: number }) {
   const qc = useQueryClient();
   const op = useOperate([]);
@@ -107,23 +108,31 @@ function Streams({ s, days }: { s: StreamCost; days: number }) {
   const c = useQuery({ queryKey: ["mon", "usage", cmd], queryFn: () => get<WsCommand>(`/api/monitor/cost/stream-usage/${cmd}`), enabled: !!cmd,
     refetchInterval: (qq) => (qq.state.data?.done ? false : 4_000) });
   useEffect(() => { if (c.data?.done) void qc.invalidateQueries({ queryKey: ["mon", "cost"] }); }, [c.data?.done, qc]);
-  const busy = !!cmd && !c.data?.done;
-  const measure = () => op.ask({ title: "Đo CPU máy Kafka", action: "Đo 30 giây", path: "/api/monitor/cost/stream-usage",
+  const busy = (!!cmd && !c.data?.done) || !!s.measuring;
+  useEffect(() => {
+    if (!s.measuring) return;
+    const t = setInterval(() => void qc.invalidateQueries({ queryKey: ["mon", "cost"] }), 10_000);
+    return () => clearInterval(t);
+  }, [s.measuring, qc]);
+  const measure = () => op.ask({ title: "Đo lại CPU máy Kafka", action: "Đo 30 giây", path: "/api/monitor/cost/stream-usage",
     text: <p>Gửi một lệnh SSM cố định lên máy Kafka: đọc mức dùng CPU của từng dịch vụ và container hai lần cách nhau 30 giây. Không đổi gì trên máy.</p> });
   const tile = (label: string, cpu: number | null, usdDay: number | null, sub?: string, key?: string) =>
     <Stat key={key ?? label} label={label} value={usdDay == null ? "–" : `${usd(usdDay)}/ngày`}
-      sub={cpu == null ? (sub ?? "chưa đo") : `${pct(cpu, 1)} CPU máy${sub ? ` · ${sub}` : ""}`} />;
+      sub={cpu == null ? (sub ?? (busy ? "đang đo…" : "chưa đo")) : `${pct(cpu, 1)} CPU máy${sub ? ` · ${sub}` : ""}`} />;
   return <section className="panel">
-    <h2>Streaming: mỗi job một ô</h2>
+    <h2>Chi phí từng job streaming</h2>
     <p className="note">Các job streaming chạy chung máy Kafka ({s.usd_day == null ? "chưa có số tiền máy" : `${usd(s.usd_day)}/ngày theo CUR`}), nên tiền máy được
       chia theo % CPU lúc đo. {s.measured_at ? <>Lần đo: {new Date(s.measured_at).toLocaleString("vi-VN")}, cửa sổ {s.window_s} giây. </> : null}
-      kafka-sink chạy theo lô 5 phút: lần đo có thể lỡ lô (ô đó ra 0). Phần hệ điều hành và CPU nhàn rỗi vẫn tính tiền nên hiện riêng.</p>
-    <div className="filters"><button onClick={measure} disabled={busy}>{busy ? "Đang đo…" : s.measured_at ? "Đo lại" : "Đo CPU"}</button>
+      Máy chủ tự đo lại mỗi giờ. Job chạy theo lô (kafka-sink) lỡ lô lúc đo thì ước tính theo thời gian chạy thật trong nhật ký.
+      Phần hệ điều hành và CPU nhàn rỗi vẫn tính tiền nên hiện riêng.</p>
+    <div className="filters"><button onClick={measure} disabled={busy}>{busy ? "Đang đo…" : "Đo lại ngay"}</button>
       {c.data?.done && c.data.status !== "Success" && <Tag tone="bad">Lệnh lỗi: {c.data.status}</Tag>}</div>
     <OpError e={op.error} />{op.dialog}
     <dl className="stats">
       {s.tiles.filter((t) => t.kind === "job").map((t) => tile(t.label, t.cpu, t.usd_day,
-        t.records ? `${int(t.records)} bản ghi ${days} ngày${t.usd_per_m_records != null ? ` · ${dec(t.usd_per_m_records, 2)} USD/1 triệu` : ""}` : undefined, t.id))}
+        [t.estimated ? "ước tính theo thời gian chạy" : "",
+         t.records ? `${int(t.records)} bản ghi ${days} ngày${t.usd_per_m_records != null ? ` · ${dec(t.usd_per_m_records, 2)} USD/1 triệu` : ""}` : ""]
+          .filter(Boolean).join(" · ") || undefined, t.id))}
     </dl>
     <h3>Hạ tầng dùng chung</h3>
     <dl className="stats">

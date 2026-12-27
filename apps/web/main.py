@@ -641,11 +641,47 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         return MN.jsonable(out)
 
     stream_usage: dict = {}     # lần đo CPU gần nhất của máy Kafka (một tiến trình uvicorn: giữ trong bộ nhớ là đủ)
+    USAGE_MAX_AGE_S, USAGE_PENDING_S = 3600, 180
+
+    def _usage_store(output: str):
+        import datetime as _dt
+        u = MN.parse_usage(output)
+        u["at"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+        stream_usage["last"] = u
+
+    def _usage_refresh():
+        """12-27: tự đo CPU máy Kafka khi chưa có lần đo / quá 1 giờ (trước chỉ đo khi bấm nút, cần xác thực lại, mất khi deploy).
+        Lệnh cố định chỉ đọc (USAGE_SCRIPT) gửi bằng phiên tình trạng streaming (status_policy); lần mở sau đọc kết quả."""
+        k = _safe("kafka", _kafka)
+        if not k or k.get("state") != "running":
+            return
+        pend = stream_usage.get("pending")
+        if pend:
+            r = _safe("usage-result", lambda: WS.command_result(aws.status(), k["id"], pend["id"]))
+            if r and r["done"]:
+                stream_usage.pop("pending", None)
+                if r["status"] == "Success":
+                    _usage_store(r["output"])
+            elif time.monotonic() - pend["t"] > USAGE_PENDING_S:
+                stream_usage.pop("pending", None)
+            return
+        last = stream_usage.get("last")
+        if last and time.time() - stream_usage.get("last_t", 0) < USAGE_MAX_AGE_S:
+            return
+        c = _safe("usage-send", lambda: WS.usage_command(aws.status(), k["id"], MN.USAGE_SCRIPT, "tu dong"))
+        if c:
+            stream_usage["pending"] = {"id": c["command_id"], "t": time.monotonic()}
+            stream_usage["last_t"] = time.time()
 
     @app.get("/api/monitor/cost")
     def monitor_cost(user: Platform, days: Days = 30):
-        """Tiền đi đâu, cái gì nên tắt; theo nhóm nguồn; mỗi job streaming một ô."""
-        return _view(("mv-cost", days), 900, 86400, lambda: _cost(days))
+        """Tiền đi đâu, cái gì nên tắt; theo nhóm nguồn; tiền từng job streaming (tính lại mỗi lần mở, theo lần đo CPU mới nhất)."""
+        _usage_refresh()
+        res = dict(_view(("mv-cost", days), 900, 86400, lambda: _cost(days)))
+        si = res.pop("_stream_in", None) or {}
+        res["streams"] = {**MN.stream_tiles(stream_usage.get("last"), si.get("usd_day"), si.get("job_cost") or [], days, si.get("batch")),
+                          "measuring": bool(stream_usage.get("pending"))}
+        return res
 
     def _cost(days: int):
         # CUR cập nhật vài lần mỗi ngày: bản cũ tới 1 ngày vẫn đúng; 6 truy vấn Athena chạy cùng lúc thay vì nối đuôi
@@ -659,17 +695,31 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             job_cost, _safe("failed-cost", lambda: _sql(MN.sql_failed_cost(days)), []), _safe("machines", _machines))
         cfgs = _safe("configs", lambda: svc.cache.get(("ws-cfgs",), 300, lambda: WS.configs(aws.read())), {}) or {}
         out.update(MN.group_cost(job_cost, _safe("job-cost-daily", lambda: _sql(MN.sql_job_cost_daily(days)), []), cfgs))
-        out["streams"] = MN.stream_tiles(stream_usage.get("last"), MN.kafka_usd_day(daily), job_cost, days)
+        # ô streaming tính ở monitor_cost (lần đo CPU đổi mà không phải dựng lại cả tab); kafka-sink chạy theo lô nên ước tính
+        # thêm theo thời gian chạy thật (lần đo 30 giây hay lỡ lô)
+        hs = {h["id"]: h for h in (_safe("health", lambda: _health(7)) or [])}
+        batch = {}
+        for unit, jid in MN.STREAM_BATCH_JOBS.items():
+            h = hs.get(jid)
+            if h and h.get("runs") and h.get("p50_s"):
+                batch[unit] = {"runs_day": h["runs"] / 7, "p50_s": h["p50_s"]}
+        import datetime as _dt
+        st = _safe("stage", lambda: svc.cache.get(("stage-runs",), 60, lambda: PF.stage_runs(aws.read(), _dt.datetime.now(_dt.timezone.utc)))) or {}
+        for unit, jid in MN.STREAM_BATCH_STAGE.items():
+            b = MN.batch_from_runs(st.get(jid) or [])
+            if b:
+                batch[unit] = b
+        out["_stream_in"] = {"usd_day": MN.kafka_usd_day(daily), "job_cost": [r for r in job_cost if r.get("layer") == "source"], "batch": batch}
         return MN.jsonable(out)
 
     @app.post("/api/monitor/cost/stream-usage")
-    def monitor_stream_usage(user: Operator):
-        """Đo CPU từng job streaming trên máy Kafka trong 30 giây (SSM, lệnh cố định chỉ đọc cgroup)."""
+    def monitor_stream_usage(user: Platform):
+        """Đo lại ngay CPU từng job streaming trên máy Kafka (30 giây, lệnh cố định chỉ đọc cgroup, phiên tình trạng streaming)."""
         k = _kafka()
         if not k or k["state"] != "running":
             raise WS.Refused("Máy Kafka đang tắt: không đo được.")
         A.audit(user, "cost_stream_usage", instance=k["id"], app="web")
-        return WS.usage_command(aws.operator(user.name), k["id"], MN.USAGE_SCRIPT, user.name)
+        return WS.usage_command(aws.status(), k["id"], MN.USAGE_SCRIPT, user.name)
 
     @app.get("/api/monitor/cost/stream-usage/{command_id}")
     def monitor_stream_usage_result(user: Platform, command_id: Annotated[str, Path(pattern=WS.COMMAND_ID.pattern)]):
@@ -678,11 +728,8 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             raise HTTPException(404, "Không thấy máy Kafka.")
         r = WS.command_result(aws.read(), k["id"], command_id)
         if r["done"] and r["status"] == "Success":
-            import datetime as _dt
-            u = MN.parse_usage(r["output"])
-            u["at"] = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
-            stream_usage["last"] = u
-            _expire("mv-cost")        # ô streaming dùng lần đo mới ở lần mở sau
+            _usage_store(r["output"])
+            stream_usage["last_t"] = time.time()
         return {"status": r["status"], "done": r["done"], "output": "", "error": r["error"][-500:] if r["status"] != "Success" else ""}
 
     @app.get("/api/monitor/spark")

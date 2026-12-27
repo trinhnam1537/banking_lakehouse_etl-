@@ -125,3 +125,24 @@ def test_usage_script_fixed_and_readonly():
     assert "/sys/fs/cgroup/system.slice" in s and "docker ps" in s
     for bad in ("rm ", "systemctl ", "docker exec", ">"):
         assert bad not in s.replace("2>", "")
+
+
+def test_stream_tiles_uoc_tinh_job_theo_lo_khi_lo_luc_do():
+    """kafka-sink lỡ lô trong 30 giây đo: ước tính 288 lần/ngày × 11 giây trên 2 nhân, trừ khỏi phần nhàn rỗi."""
+    usage = {"cpu": {"fingraph-stream-iceberg.service": 0.10, "fingraph-clickhouse-1": 0.20}, "nproc": 2, "at": "2026-12-27T08:00:00+00:00"}
+    batch = {"fingraph-kafka-sink.service": {"runs_day": 288, "p50_s": 11}}
+    out = MN.stream_tiles(usage, 0.55, [], 30, batch)
+    t = {x["id"]: x for x in out["tiles"]}
+    est = 288 * 11 / 86400 / 2
+    assert t["kafka-sink"]["estimated"] and abs(t["kafka-sink"]["cpu"] - est) < 1e-9
+    assert abs(t["kafka-sink"]["usd_day"] - 0.55 * est) < 1e-9
+    assert not t["stream-iceberg"]["estimated"] and t["stream-iceberg"]["usd_day"] == 0.55 * 0.10
+    assert abs(out["idle"]["cpu"] - (1 - 0.30 - est)) < 1e-9
+    # job theo lô bị lần đo bắt trúng (24 % trong 30 giây) vẫn tính theo thời gian chạy
+    usage["cpu"]["fingraph-stream-dynamo.service"] = 0.24
+    batch["fingraph-stream-dynamo.service"] = MN.batch_from_runs(
+        [{"started_at": f"2026-12-27T07:{m:02d}:00+00:00", "ended_at": f"2026-12-27T07:{m:02d}:36+00:00"} for m in range(0, 60, 2)])
+    assert abs(batch["fingraph-stream-dynamo.service"]["runs_day"] - 30 / (58 / 60) * 24) < 1e-6
+    t = {x["id"]: x for x in MN.stream_tiles(usage, 0.55, [], 30, batch)["tiles"]}
+    assert t["stream-dynamo"]["estimated"] and t["stream-dynamo"]["cpu"] < 0.24
+    assert MN.stream_tiles(None, 0.55, [], 30, batch)["tiles"][1]["cpu"] is None     # chưa đo: không ước tính
