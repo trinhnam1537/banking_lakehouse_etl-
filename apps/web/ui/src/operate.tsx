@@ -10,6 +10,7 @@ export type Tone = "good" | "warn" | "bad" | "plain";
 export const STATUS: Record<string, [string, Tone]> = {
   SUCCESS: ["Thành công", "good"], NO_DATA: ["Không có dữ liệu mới", "plain"], FAILED: ["Lỗi", "bad"], RUNNING: ["Đang chạy", "warn"],
   STARTED: ["Đã kích", "warn"], STOPPED: ["Đã dừng", "plain"], SUCCEEDED: ["Thành công", "good"], START_FAILED: ["Không khởi động được", "bad"],
+  ABORTED: ["Đã huỷ", "plain"], TIMED_OUT: ["Quá giờ", "bad"], PENDING_REDRIVE: ["Chờ chạy lại", "warn"],
 };
 
 export const Status = ({ s }: { s: string | null | undefined }) => {

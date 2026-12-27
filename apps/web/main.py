@@ -712,9 +712,43 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     def ws_jobs(user: Platform):
         return svc.cache.get(("ws-jobs",), 30, lambda: WS.job_catalog(aws.read()))
 
+    def _lake_bucket(s) -> str:
+        return os.environ.get("FINGRAPH_LAKEHOUSE_BUCKET") or svc.cache.get(
+            ("lake-bucket",), 86400, lambda: f"fingraph-lakehouse-{D.ENV}-{s.client('sts').get_caller_identity()['Account']}")
+
     @app.get("/api/ws/jobs/{job_id}")
     def ws_job(user: Platform, job_id: JobId):
-        return svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(aws.read(), job_id))
+        def load():
+            s = aws.read()
+            return WS.job_detail(s, job_id, _lake_bucket(s))
+        return svc.cache.get(("ws-job", job_id), 10, load)
+
+    @app.get("/api/ws/jobs/{job_id}/runs/{run_id}/flow")
+    def ws_run_flow(user: Platform, job_id: JobId, run_id: RunId):
+        """Luồng Step Functions của một lần chạy (các bước, lỗi, link Console) + lần chạy cha / con (sourcing -> silver)."""
+        s = aws.read()
+        layer, _ = WS.check_job(job_id)
+        if layer == "xfm":
+            return {"execution": None, "children": [], "parent": None, "note": "Transform chạy thẳng Glue, không qua Step Functions."}
+        d = svc.cache.get(("ws-job", job_id), 10, lambda: WS.job_detail(s, job_id, _lake_bucket(s)))
+        run = next((r for r in d["runs"] if r["run_id"] == run_id), None)
+        if run is None:
+            raise HTTPException(404, "Không có lần chạy này.")
+        arn = run.get("execution_arn")
+        live = run.get("status") in ("RUNNING", "STARTED")
+        ex = svc.cache.get(("ws-flow-run", arn), 5 if live else 300, lambda: WS.execution_flow(s, arn)) if arn else None
+        children: list = []
+        if layer == "src":
+            ents = svc.cache.get(("ws-entries",), 60, lambda: WS.entries_view(WS.configs(s)))
+            down = next((e.get("downstream") or [] for e in ents["entries"] if e["id"] == job_id), [])
+            children = svc.cache.get(("ws-children", job_id, run_id), 10 if live or not ex or ex["status"] == "RUNNING" else 120,
+                                     lambda: WS.chained_runs(s, job_id, run_id, down))
+        b = d.get("paths") or {}
+        man = run.get("manifest")
+        bucket = (b.get("landing") or "").split("/landing/")[0] or None
+        return {"execution": ex, "children": children, "parent": run.get("parent"),
+                "paths": {**b, "manifest": f"{bucket}/{man}" if bucket and man else None},
+                "note": None if arn else "Lần chạy này không đi qua Step Functions (chạy thẳng Glue hoặc bản ghi cũ)."}
 
     backfills = BK.Runs()
 

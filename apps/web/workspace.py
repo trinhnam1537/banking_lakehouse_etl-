@@ -34,6 +34,7 @@ STREAM_ACTIONS = ("status", "start", "stop")
 JOB_ID = re.compile(r"^(src|slv)\.[a-z0-9_]{1,80}$|^xfm\.[a-z]+\.[a-z0-9_]{1,80}$")
 RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 GLUE_RUN = re.compile(r"^jr_[0-9a-f]{20,80}$")
+EXEC_ARN = re.compile(r"^arn:aws:states:[a-z0-9-]+:\d{12}:execution:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_.-]{1,80}$")
 COMMAND_ID = re.compile(r"^[0-9a-f-]{36}$")
 
 try:                                           # Danh sách transform lấy từ đúng file Glue job đọc (image có transforms/main.py)
@@ -52,7 +53,8 @@ class Refused(Exception):
 def read_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     return {"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Resource": "*", "Action": [
-            "glue:GetJob", "glue:GetJobs", "glue:GetJobRun", "glue:GetJobRuns", "states:DescribeExecution",
+            "glue:GetJob", "glue:GetJobs", "glue:GetJobRun", "glue:GetJobRuns", "glue:GetTable", "states:DescribeExecution",
+            "states:GetExecutionHistory",
             "ec2:DescribeInstances", "ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]},
         {"Effect": "Allow", "Action": ["dynamodb:Query", "dynamodb:Scan", "dynamodb:GetItem"],
          # + trạng thái cảnh báo của watchdog (sự cố đang mở ở trang Giám sát)
@@ -271,7 +273,15 @@ def run_row(r: Dict[str, Any], orch: Optional[Dict[str, Any]] = None) -> Dict[st
             "glue_job": o.get("glue_job") or None, "glue_run_id": (r.get("glue_job_run_id") or o.get("glue_run_id") or None),
             "execution_arn": o.get("execution_arn") or None, "trigger": (o.get("trigger") or {}).get("type") if isinstance(o.get("trigger"), dict) else None,
             "by": (o.get("trigger") or {}).get("user") if isinstance(o.get("trigger"), dict) else None,
+            "manifest": o.get("manifest") or None, "parent": _parent(o.get("trigger")),
             "quality": quality(r.get("metrics"))}
+
+
+def _parent(trigger: Any) -> Optional[Dict[str, str]]:
+    """ORCH#.trigger của lần silver do sourcing kích: {type: upstream, parent_job_id, parent_run_id}."""
+    if isinstance(trigger, dict) and trigger.get("parent_job_id") and trigger.get("parent_run_id"):
+        return {"job_id": str(trigger["parent_job_id"]), "run_id": str(trigger["parent_run_id"])}
+    return None
 
 
 def glue_row(j: Dict[str, Any]) -> Dict[str, Any]:
@@ -406,7 +416,26 @@ def check_job(job_id: str) -> Tuple[str, str]:
     return layer, name
 
 
-def job_detail(session, job_id: str) -> Dict[str, Any]:
+def table_location(glue, table: Optional[str]) -> Optional[str]:
+    """silver_corebank.card -> s3://.../track-a/silver_corebank.db/card (Glue Catalog). Không đọc được thì None."""
+    if not table or "." not in table:
+        return None
+    db, _, t = table.partition(".")
+    try:
+        return glue.get_table(DatabaseName=db, Name=t)["Table"].get("StorageDescriptor", {}).get("Location") or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def job_paths(layer: str, dataset: Optional[str], target: Optional[str], bucket: Optional[str], location: Optional[str]) -> Dict[str, Optional[str]]:
+    """Thuần. Đường dẫn S3 của một job: landing (raw), manifest, bảng silver."""
+    b = f"s3://{bucket}" if bucket else None
+    return {"landing": f"{b}/landing/{dataset}/" if b and dataset else None,
+            "manifests": f"{b}/landing/_manifests/{dataset}/" if b and dataset else None,
+            "silver_table": target if layer == "slv" else None, "silver": location if layer == "slv" else None}
+
+
+def job_detail(session, job_id: str, bucket: Optional[str] = None) -> Dict[str, Any]:
     layer, name = check_job(job_id)
     if layer == "xfm":
         glue = session.client("glue", region_name=D.REGION)
@@ -430,7 +459,11 @@ def job_detail(session, job_id: str) -> Dict[str, Any]:
     runs += [run_row({"run_id": rid}, o) for rid, o in orch.items() if rid not in seen]
     runs.sort(key=lambda r: str(r.get("started_at") or ""), reverse=True)
     conf = _config(item)
+    ds = dataset_of(conf) if layer == "src" else (item.get("source_dataset") or dataset_of(conf))
+    target = item.get("target_table") or None
+    loc = table_location(session.client("glue", region_name=D.REGION), target) if layer == "slv" else None
     return {"id": job_id, "layer": layer, "layer_label": LAYERS[layer], "name": name, "enabled": bool(item.get("enabled", True)),
+            "dataset": ds, "paths": job_paths(layer, ds, target, bucket, loc),
             "kind": item.get("source_type") or item.get("writer") or "", "owner": item.get("owner") or "", "description": item.get("description") or "",
             "schedule": item.get("schedule_expression") or None, "schedule_on": bool(item.get("schedule_enabled")),
             "paused": bool(item.get("paused")), "paused_by": item.get("paused_by"), "paused_at": item.get("paused_at"),
@@ -509,15 +542,108 @@ def run_logs(session, glue_run_id: str, stream: str = "output", limit: int = 300
     if not GLUE_RUN.match(glue_run_id or "") or stream not in ("output", "error"):
         raise LookupError("Không có lần chạy này.")
     logs = session.client("logs", region_name=D.REGION)
-    try:
-        r = logs.get_log_events(logGroupName=f"/aws-glue/jobs/{stream}", logStreamName=glue_run_id, limit=min(limit, 1000), startFromHead=False)
-    except Exception as e:  # noqa: BLE001  (Glue chưa tạo log stream: job đang khởi động)
-        if type(e).__name__ == "ResourceNotFoundException" or "ResourceNotFound" in str(e):
-            return {"glue_run_id": glue_run_id, "stream": stream, "lines": [], "note": "Chưa có log (job đang khởi động hoặc log đã hết hạn)."}
-        raise
-    lines = [{"ts": dt.datetime.fromtimestamp(e["timestamp"] / 1000, dt.timezone.utc).isoformat(timespec="seconds"),
-              "text": e.get("message", "").rstrip()[:4000]} for e in r.get("events", [])]
-    return {"glue_run_id": glue_run_id, "stream": stream, "lines": lines, "note": None}
+    # Spark ghi /aws-glue/jobs/*, Python shell (src-shell) ghi /aws-glue/python-jobs/* (12-27: trước chỉ đọc nhóm đầu, log shell trống)
+    for group in (f"/aws-glue/jobs/{stream}", f"/aws-glue/python-jobs/{stream}"):
+        try:
+            r = logs.get_log_events(logGroupName=group, logStreamName=glue_run_id, limit=min(limit, 1000), startFromHead=False)
+        except Exception as e:  # noqa: BLE001  (Glue chưa tạo log stream: job đang khởi động)
+            if type(e).__name__ == "ResourceNotFoundException" or "ResourceNotFound" in str(e):
+                continue
+            raise
+        lines = [{"ts": dt.datetime.fromtimestamp(e["timestamp"] / 1000, dt.timezone.utc).isoformat(timespec="seconds"),
+                  "text": e.get("message", "").rstrip()[:4000]} for e in r.get("events", [])]
+        return {"glue_run_id": glue_run_id, "stream": stream, "group": group, "lines": lines, "note": None}
+    return {"glue_run_id": glue_run_id, "stream": stream, "group": None, "lines": [], "note": "Chưa có log (job đang khởi động hoặc log đã hết hạn)."}
+
+
+# ------------------------------------------------------------------ luồng Step Functions của một lần chạy
+
+def sfn_url(arn: str, region: str = D.REGION) -> str:
+    return f"https://{region}.console.aws.amazon.com/states/home?region={region}#/v2/executions/details/{arn}"
+
+
+def _iso(t: Any) -> Optional[str]:
+    if isinstance(t, dt.datetime):
+        return t.astimezone(dt.timezone.utc).isoformat(timespec="seconds")
+    return str(t) if t else None
+
+
+def parse_history(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Thuần. Sự kiện GetExecutionHistory -> các bước (state) theo thứ tự: tên, kiểu, bắt đầu, kết thúc, giây, trạng thái, lỗi."""
+    steps: List[Dict[str, Any]] = []
+
+    def open_step() -> Optional[Dict[str, Any]]:
+        return next((s for s in reversed(steps) if s["ended_at"] is None), None)
+    for e in events:
+        t, ts = str(e.get("type") or ""), e.get("timestamp")
+        if t.endswith("StateEntered"):
+            steps.append({"name": (e.get("stateEnteredEventDetails") or {}).get("name") or "?", "kind": t[: -len("StateEntered")],
+                          "started_at": _iso(ts), "ended_at": None, "seconds": None, "status": "RUNNING", "error": None, "_t0": ts})
+        elif t.endswith("StateExited"):
+            name = (e.get("stateExitedEventDetails") or {}).get("name")
+            s = next((x for x in reversed(steps) if x["name"] == name and x["ended_at"] is None), None)
+            if s:
+                s["ended_at"] = _iso(ts)
+                if isinstance(ts, dt.datetime) and isinstance(s["_t0"], dt.datetime):
+                    s["seconds"] = round((ts - s["_t0"]).total_seconds(), 1)
+                if s["status"] == "RUNNING":
+                    s["status"] = "SUCCEEDED"
+        elif t.endswith(("Failed", "TimedOut", "Aborted")) and not t.startswith("Execution"):
+            det = next((v for k, v in e.items() if k.endswith("EventDetails") and isinstance(v, dict)), {})
+            s = open_step()
+            if s:
+                s["status"] = "FAILED"
+                s["error"] = " · ".join(x for x in (det.get("error"), str(det.get("cause") or "")[:400]) if x) or t
+        elif t == "TaskSucceeded":
+            s = open_step()
+            if s and s["status"] == "FAILED":          # thử lại (Retry) rồi thành công
+                s["status"], s["error"] = "SUCCEEDED", f"thử lại sau lỗi: {s['error']}"
+    for s in steps:
+        s.pop("_t0", None)
+    return steps
+
+
+def execution_flow(session, arn: str, max_events: int = 1000) -> Dict[str, Any]:
+    if not EXEC_ARN.match(arn or "") or f":execution:{D.PREFIX}-" not in arn:
+        raise LookupError("Không có luồng điều phối này.")
+    sfn = session.client("stepfunctions", region_name=D.REGION)
+    d = sfn.describe_execution(executionArn=arn)
+    events: List[Dict[str, Any]] = []
+    kw: Dict[str, Any] = {"executionArn": arn, "maxResults": 500, "includeExecutionData": False}
+    while len(events) < max_events:
+        r = sfn.get_execution_history(**kw)
+        events += r.get("events", [])
+        if not r.get("nextToken"):
+            break
+        kw["nextToken"] = r["nextToken"]
+    return {"arn": arn, "name": d.get("name"), "status": d.get("status"), "started_at": _iso(d.get("startDate")),
+            "ended_at": _iso(d.get("stopDate")), "error": " · ".join(x for x in (d.get("error"), str(d.get("cause") or "")[:400]) if x) or None,
+            "console": sfn_url(arn), "steps": parse_history(events)}
+
+
+def chained_runs(session, parent_job_id: str, run_id: str, children: List[str], pages: int = 5) -> List[Dict[str, Any]]:
+    """Lần chạy silver do lần sourcing này kích (ORCH#.trigger.parent_run_id), kèm link execution."""
+    from boto3.dynamodb.conditions import Attr, Key
+
+    _cfg, log_t = _layer_tables("slv")
+    t = session.resource("dynamodb", region_name=D.REGION).Table(log_t)
+    out: List[Dict[str, Any]] = []
+    for cid in children[:10]:
+        layer, name = check_job(cid)
+        if layer != "slv":
+            continue
+        kw: Dict[str, Any] = {"KeyConditionExpression": Key("job_name").eq(name) & Key("run_key").begins_with("ORCH#"),
+                              "FilterExpression": Attr("trigger.parent_run_id").eq(run_id) & Attr("trigger.parent_job_id").eq(parent_job_id)}
+        for _ in range(pages):
+            r = t.query(**kw)
+            for o in r.get("Items", []):
+                arn = o.get("execution_arn")
+                out.append({"job_id": cid, "run_id": o.get("run_id") or str(o.get("run_key", ""))[5:], "status": o.get("run_status") or o.get("orch_status"),
+                            "requested_at": o.get("requested_at"), "execution_arn": arn, "console": sfn_url(arn) if arn else None})
+            if not r.get("LastEvaluatedKey"):
+                break
+            kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+    return sorted(out, key=lambda x: str(x.get("requested_at") or ""))
 
 
 # ------------------------------------------------------------------ thao tác (phiên operator, có SourceIdentity)

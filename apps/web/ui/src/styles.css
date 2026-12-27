@@ -59,6 +59,20 @@ nav.side footer b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; 
 .page-head { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: end; }
 .page-head p { margin-top: 4px; max-width: 68ch; color: var(--ink-2); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Ô bảng giữ display table-cell: flex trên <td> làm ô lệch khỏi hàng, đường kẻ dưới lệch (12-27) */
+td.actions { display: table-cell; white-space: nowrap; }
+td.actions > * + * { margin-left: 12px; }
+.run-flow { display: grid; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.sfn-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sfn-steps li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.sfn-steps li.bad { border-color: var(--bad); background: var(--bad-bg); }
+.sfn-steps .err { flex-basis: 100%; color: var(--bad); white-space: pre-wrap; }
+.child-run { display: inline-flex; gap: 6px; align-items: center; }
+.s3-paths { display: grid; gap: 4px; margin: 0; }
+.s3-paths > div { display: grid; grid-template-columns: 170px 1fr; gap: 8px; align-items: baseline; }
+.s3-paths dt { color: var(--ink-2); font-size: .88rem; }
+.s3-paths dd { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.s3-paths code { word-break: break-all; }
 .said, .note { font-size: .88rem; color: var(--ink-2); }
 .note { max-width: 78ch; }
 
