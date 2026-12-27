@@ -3,7 +3,10 @@
 Chạy trong job của đúng tầng (gold / pretrain / onto: --TRANSFORM <tầng>.iceberg_maintenance; silver: --MODE maintain).
 Đo file, delete file, snapshot và SỐ DÒNG trước / sau; số dòng lệch hoặc tầng không xử lý được bảng nào thì job FAILED.
 Tham số: DATABASES, TABLES, RETAIN_DAYS (7), RETAIN_LAST (5), ORPHAN_DAYS (3), TARGET_FILE_MB (128), MIN_INPUT_FILES (5),
-DRY_RUN (chỉ đo).
+DRY_RUN (chỉ đo), CONCURRENT_WRITES (bảng vẫn đang được ghi trong lúc bảo trì, vd. stg_stream của luồng streaming).
+
+CONCURRENT_WRITES (12-27): số dòng trước / sau đổi là chuyện bình thường (sink append mỗi phút, xoá dòng quá hạn mỗi giờ), nên thay
+phép so bằng: mỗi snapshot `replace` mà lần bảo trì tạo ra phải có đúng số dòng của snapshot cha (gộp file không đổi dữ liệu).
 """
 
 from __future__ import annotations
@@ -29,7 +32,8 @@ def opts(args: Dict[str, str]) -> Dict[str, Any]:
     return {"retain_days": int(args.get("RETAIN_DAYS", "7")), "retain_last": int(args.get("RETAIN_LAST", "5")),
             "orphan_days": int(args.get("ORPHAN_DAYS", "3")), "target_mb": int(args.get("TARGET_FILE_MB", "128")),
             "min_input_files": int(args.get("MIN_INPUT_FILES", "5")),
-            "dry_run": str(args.get("DRY_RUN", "false")).lower() in ("1", "true", "yes")}
+            "dry_run": str(args.get("DRY_RUN", "false")).lower() in ("1", "true", "yes"),
+            "concurrent": str(args.get("CONCURRENT_WRITES", "false")).lower() in ("1", "true", "yes")}
 
 
 def plan_sql(db: str, table: str, o: Dict[str, Any], now: Optional[dt.datetime] = None) -> List[str]:
@@ -62,6 +66,21 @@ def stats(spark, db: str, table: str) -> Dict[str, Any]:
             "avg_file_mb": round(data_b / 2**20 / data_n, 3) if data_n else 0.0}
 
 
+def replace_checks(spark, db: str, table: str, since: str) -> List[Dict[str, Any]]:
+    """Snapshot `replace` (rewrite_data_files / rewrite_position_delete_files) từ `since`: số dòng của nó và của snapshot cha."""
+    fq = f"{CATALOG}.{_ident(db)}.{_ident(table)}"
+    out = []
+    for r in spark.sql(f"SELECT snapshot_id, parent_id FROM {fq}.snapshots WHERE operation = 'replace' "
+                       f"AND committed_at >= TIMESTAMP '{since}' ORDER BY committed_at").collect():
+        sid, parent = int(r["snapshot_id"]), r["parent_id"]
+        if parent is None:
+            continue
+        n = spark.sql(f"SELECT count(*) AS n FROM {fq} VERSION AS OF {sid}").collect()[0]["n"]
+        m = spark.sql(f"SELECT count(*) AS n FROM {fq} VERSION AS OF {int(parent)}").collect()[0]["n"]
+        out.append({"snapshot": sid, "parent": int(parent), "rows": int(n), "parent_rows": int(m)})
+    return out
+
+
 def iceberg_tables(spark, db: str) -> List[str]:
     out = []
     for r in spark.sql(f"SHOW TABLES IN {CATALOG}.{_ident(db)}").collect():
@@ -88,6 +107,7 @@ def maintain(spark, databases: List[str], args: Dict[str, str], log=print) -> Di
                 rows.append(row)
                 continue
             if not o["dry_run"]:
+                since = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
                 row["steps"] = []
                 for q in plan_sql(db, table, o):
                     step = q.split("system.")[1].split("(")[0]
@@ -99,7 +119,17 @@ def maintain(spark, databases: List[str], args: Dict[str, str], log=print) -> Di
                     except Exception as e:  # noqa: BLE001
                         row["steps"].append({"step": step, "ok": False, "error": str(e)[:200]})
                 row["after"] = stats(spark, db, table)
-                if row["after"]["rows"] != row["before"]["rows"]:      # bảo trì không bao giờ được đổi dữ liệu
+                if o["concurrent"]:          # bảng đang được ghi: so từng snapshot replace với snapshot cha
+                    try:
+                        checks = replace_checks(spark, db, table, since)
+                    except Exception as e:  # noqa: BLE001
+                        checks, row["steps"] = [], row["steps"] + [{"step": "replace_check", "ok": False, "error": str(e)[:200]}]
+                    row["replace_checks"] = checks
+                    bad = [c for c in checks if c["rows"] != c["parent_rows"]]
+                    if bad:
+                        row["steps"].append({"step": "replace_check", "ok": False,
+                                             "error": f"snapshot {bad[0]['snapshot']}: {bad[0]['parent_rows']} -> {bad[0]['rows']} dong"})
+                elif row["after"]["rows"] != row["before"]["rows"]:      # bảo trì không bao giờ được đổi dữ liệu
                     row["steps"].append({"step": "row_count_check", "ok": False,
                                          "error": f"so dong {row['before']['rows']} -> {row['after']['rows']}"})
             row["seconds"] = round(time.monotonic() - t1, 1)

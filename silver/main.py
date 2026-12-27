@@ -101,7 +101,7 @@ def main(argv=None) -> int:
     p.add_argument("--MODE", dest="mode", default="run", choices=["run", "ddl", "apply_ddl", "maintain"])
     # --MODE maintain: bao tri Iceberg cac database silver (transforms/ops/iceberg_maintenance.py); role silver co ALL
     p.add_argument("--DATABASES", dest="databases", default="")
-    for k in ("TABLES", "RETAIN_DAYS", "RETAIN_LAST", "ORPHAN_DAYS", "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN"):
+    for k in ("TABLES", "RETAIN_DAYS", "RETAIN_LAST", "ORPHAN_DAYS", "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN", "CONCURRENT_WRITES"):
         p.add_argument(f"--{k}", dest=f"maint_{k.lower()}", default=None)
     args, _ = p.parse_known_args(argv)
 
@@ -119,7 +119,7 @@ def main(argv=None) -> int:
         if not dbs:
             raise SystemExit("--MODE maintain can --DATABASES silver_corebank,silver_cards,...")
         extra = {k: getattr(args, f"maint_{k.lower()}") for k in ("TABLES", "RETAIN_DAYS", "RETAIN_LAST", "ORPHAN_DAYS",
-                                                                  "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN")}
+                                                                  "TARGET_FILE_MB", "MIN_INPUT_FILES", "DRY_RUN", "CONCURRENT_WRITES")}
         res = maintain(spark, dbs, {k: v for k, v in extra.items() if v not in (None, "")})
         return 0 if res["summary"]["failed_steps"] == 0 else 1
 
