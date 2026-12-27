@@ -6,7 +6,7 @@
                 --rebuild (hoàn tác silver từ một ngày) và --by-day vẫn chỉ chạy từ máy (CLI): ghi đè silver, cần người xem từng bước.
 
 Phiên AWS: role data-engineer cắt bằng session policy dưới đây. Luồng chạy lấy lại phiên mỗi lần gọi AWS
-(phiên thao tác chỉ sống 15 phút, một đợt backfill có thể dài hơn).
+(phiên AWS sống 1 giờ, một đợt backfill có thể dài hơn).
 """
 from __future__ import annotations
 

@@ -115,6 +115,11 @@ def sql_write_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
 CODE_PREFIXES = ("_ops/etl/", "_ops/glue-scripts/", "_ops/spark-logs/")
 
 
+LF_VIEW = ("lakeformation:ListPermissions", "lakeformation:GetEffectivePermissionsForPath", "lakeformation:ListDataCellsFilter",
+           "lakeformation:GetDataCellsFilter", "lakeformation:ListResources", "lakeformation:DescribeResource",
+           "lakeformation:GetDataLakeSettings", "lakeformation:ListLFTags")
+
+
 def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     """AWS Console từ app: xem job, script, Spark UI, luồng chạy, log, máy, cảnh báo.
     S3 chỉ đọc được CODE_PREFIXES; file dữ liệu lake (src/, slv/, gold/...) vẫn bị chặn."""
@@ -126,6 +131,9 @@ def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
             "cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*", "ec2:Describe*", "lambda:List*", "lambda:GetFunction",
             "dynamodb:Describe*", "dynamodb:List*", "scheduler:List*", "scheduler:Get*", "athena:List*", "athena:GetWorkGroup",
             "ssm:DescribeInstanceInformation", "ssm:ListCommands", "ssm:ListCommandInvocations"]},
+        # 12-27: trang Lake Formation cua Console bao "no session policy allows lakeformation:ListLFTags". Dung 8 quyen XEM ma role
+        # data-engineer co (repo ha tang governance/iam.tf "LakeFormationXem"); khong co GetDataAccess (doc file du lieu) hay Grant/Revoke.
+        {"Effect": "Allow", "Resource": "*", "Action": list(LF_VIEW)},
         {"Effect": "Allow", "Action": ["dynamodb:Query", "dynamodb:Scan", "dynamodb:GetItem"],
          "Resource": f"arn:aws:dynamodb:*:*:table/{prefix}-*-job-*"},
         {"Effect": "Allow", "Action": "s3:GetObject", "Resource": [f"{lake}/{p}*" for p in CODE_PREFIXES]},
@@ -768,7 +776,8 @@ FEDERATION = "https://signin.aws.amazon.com/federation"
 
 
 def console_url(creds: Dict[str, str], issuer: str, destination: str = "", opener=urllib.request.urlopen) -> str:
-    dest = destination or f"https://{D.REGION}.console.aws.amazon.com/glue/home?region={D.REGION}#/v2/etl-configuration/jobs"
+    # 12-27: glue/home#/v2/etl-configuration/jobs tra 404; danh sach job nam o Glue Studio (cung kieu link monitor.links)
+    dest = destination or f"https://{D.REGION}.console.aws.amazon.com/gluestudio/home?region={D.REGION}#/jobs"
     sess = json.dumps({"sessionId": creds["AccessKeyId"], "sessionKey": creds["SecretAccessKey"], "sessionToken": creds["SessionToken"]})
     with opener(f"{FEDERATION}?Action=getSigninToken&Session={urllib.parse.quote(sess)}", timeout=10) as r:
         token = json.loads(r.read())["SigninToken"]

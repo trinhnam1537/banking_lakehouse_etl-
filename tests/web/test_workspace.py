@@ -229,3 +229,11 @@ def test_upstream_tim_lai_ip_sau_ttl(monkeypatch):
     assert u.base("kafka-console") == "http://10.0.0.2:8080"
     monkeypatch.setenv("FINGRAPH_GRAFANA_UPSTREAM", "http://localhost:3000/")
     assert u.base("grafana") == "http://localhost:3000"
+
+
+def test_console_policy_lake_formation_view_only():
+    acts = [a for st in WS.console_policy()["Statement"] for a in ([st["Action"]] if isinstance(st["Action"], str) else st["Action"])]
+    lf = {a for a in acts if a.startswith("lakeformation:")}
+    assert "lakeformation:ListLFTags" in lf and "lakeformation:ListPermissions" in lf
+    assert not lf & {"lakeformation:GetDataAccess", "lakeformation:GrantPermissions", "lakeformation:RevokePermissions"}
+    assert lf == set(WS.LF_VIEW)

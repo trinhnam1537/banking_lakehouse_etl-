@@ -440,7 +440,7 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
     @app.post("/api/data/query")
     def data_query(user: User, request: Request, body: SqlIn):
         if body.mode == "write":
-            LG.operator(request, user)          # data-platform + vừa xác thực lại (403 "stepup" nếu quá 15 phút)
+            LG.operator(request, user)          # data-platform + vừa xác thực lại (403 "stepup" nếu quá FINGRAPH_STEPUP_MINUTES)
             try:
                 c = SG.check(body.sql, body.confirm)
             except ValueError as e:
