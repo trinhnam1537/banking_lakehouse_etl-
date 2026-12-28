@@ -44,9 +44,9 @@ const STAFF: Group[] = [
   { group: "Phân tích", items: [["/du-lieu", "Dữ liệu (danh mục, SQL)"]] },
   { group: "Kênh số (demo)", items: [["/uu-dai", "Ưu đãi cho bạn"]] },
 ];
-const PLATFORM: Group[] = [{ group: "Workspace", items: [["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] },
+const PLATFORM: Group[] = [{ group: "Workspace", items: [["/tro-ly", "Trợ lý AI"], ["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] },
   { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"], ["/bao-cao", "Báo cáo"]] },
-  ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => to !== "/du-lieu" && to !== "/mo-hinh") })).filter((g) => g.items.length)];
+  ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => !["/du-lieu", "/mo-hinh", "/tro-ly"].includes(to)) })).filter((g) => g.items.length)];
 const CUSTOMER: Group[] = [{ group: "Ngân hàng của tôi", items: [["/", "Tài khoản của tôi"], ["/uu-dai", "Ưu đãi cho bạn"]] }];
 export const navFor = (m: Mode): Group[] => (m === "platform" ? PLATFORM : m === "customer" ? CUSTOMER : STAFF);
 const MODE_VI: Record<Mode, string> = { platform: "Nhóm data-platform", staff: "Nhân viên", customer: "Khách hàng" };

@@ -1,4 +1,8 @@
-"""Trợ lý AI của app: chạy agent/loop.py, phát tiến trình bằng SSE, ẩn khách nhóm đối chứng và dịch trích dẫn thành nguồn đọc được."""
+"""Trợ lý AI của app: chạy agent/loop.py, phát tiến trình bằng SSE, ẩn khách nhóm đối chứng và dịch trích dẫn thành nguồn đọc được.
+
+Một trợ lý cho mọi người trong ngân hàng, bộ tool theo chế độ đăng nhập: nhân viên dùng tool nghiệp vụ (đồ thị, gold, gợi ý) dưới
+persona analyst; nhóm data-platform có thêm tool vận hành chỉ đọc (apps/web/ops_tools.py) dưới quyền đọc của app và persona
+data engineer chỉ đọc. Khách hàng không vào trang này."""
 
 from __future__ import annotations
 
@@ -8,10 +12,11 @@ import os
 import re
 import threading
 import time
-from typing import Any, AsyncIterator, Callable, Dict, List
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional
 
 from agent.grounding import CITE
-from agent.tools import AthenaBackend, ToolError, Tools
+from agent.tools import TOOL_SPECS, AthenaBackend, ToolError, Tools
+from apps.web import ops_tools as OT
 from apps.portal import auth as A
 from recsys.v2.online import in_holdout
 
@@ -22,7 +27,7 @@ TOOL_VI = {"describe": "Tra định nghĩa trong ontology", "find_entity": "Tìm
            "neighborhood": "Xem các quan hệ liền kề", "count_holders": "Đếm khách giữ sản phẩm", "query": "Truy vấn bảng dữ liệu",
            "explain_link": "Tìm đường liên hệ", "aml_subgraph": "Đọc vùng điều tra AML", "sanctions_review": "Đọc hàng đợi cấm vận",
            "recommend": "Đọc gợi ý và lý do", "why_not": "Kiểm điều kiện chào", "product_catalog": "Đọc danh mục sản phẩm",
-           "metric": "Tính chỉ số"}
+           "metric": "Tính chỉ số", **OT.TOOL_VI}
 HOLDOUT_NOTE = ("Khach thuoc nhom doi chung (10% khach, de do hieu qua that cua goi y): KHONG duoc chao san pham nao. Noi ro dieu "
                 "nay va khong neu san pham hay xac suat. Khach tu hoi thi phuc vu binh thuong.")
 _RECO_SQL = re.compile(r"reco_(topk|reason|score)|recommendation|hasreason", re.IGNORECASE)
@@ -81,6 +86,30 @@ class StaffTools(Tools):
                                             "tool": TOOL_VI.get(tool, tool), "source": tables}
 
 
+class PlatformTools(StaffTools):
+    """Tool của nhân viên + tool vận hành chỉ đọc cho nhóm data-platform. ops: loader của app (main.py), cùng cache với trang Workspace."""
+
+    def __init__(self, *a, ops: Dict[str, Callable[..., Any]], user: Optional[A.User] = None, **kw):
+        super().__init__(*a, **kw)
+        self.ops, self.user = ops, user
+
+    def _dispatch(self, name: str, a: Dict[str, Any]) -> Dict[str, Any]:
+        if name not in OT.NAMES:
+            return super()._dispatch(name, a)
+        if name == "lake_sql" and _RECO_SQL.search(str(a.get("sql") or "")):
+            raise ToolError("bang goi y chi doc qua tool recommend / why_not")
+        if name in ("lake_sql", "clickhouse_sql") and self.user is not None:      # câu SQL của agent cũng vào nhật ký như câu người gõ
+            A.audit(self.user, "assistant_sql", engine=name, sql=str(a.get("sql") or "")[:500], app="web")
+        try:
+            out = OT.run(name, a, self.ops, self.user.name if self.user is not None else "")
+        except (OT.Refused, LookupError, ValueError) as e:
+            raise ToolError(str(e)[:400])
+        except Exception as e:  # noqa: BLE001  (HTTPException, AWS, máy Kafka tắt...: trả cho model để nó nói rõ)
+            raise ToolError(f"{type(e).__name__}: {str(getattr(e, 'detail', None) or e)[:400]}")
+        self.sources[out["cite_id"]] = {"text": OT.label(name, a), "tool": TOOL_VI.get(name, name), "source": OT.SOURCE.get(name, "")}
+        return out
+
+
 class Cancelled(Exception):
     pass
 
@@ -95,7 +124,10 @@ def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], No
 
     def on_event(ev: Dict[str, Any]) -> None:
         emit({**ev, "label": TOOL_VI.get(ev["name"], ev["name"])} if ev["type"] == "tool" else ev)
-    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event)
+    platform = isinstance(tools, PlatformTools)
+    system = L.system_blocks(tools.cat) + [{"type": "text", "text": OT.RULES}] if platform else None
+    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system,
+                tool_specs=TOOL_SPECS + OT.SPECS if platform else None)
     ids: List[str] = list(dict.fromkeys(m.group(2) for m in CITE.finditer(ans.text)))
     return {"type": "done", "text": ans.text, "grounded": ans.grounded, "turns": ans.turns, "model": model, "usage": ans.usage,
             "tools": [[r.get("tool"), r.get("ms")] for r in ans.tool_log],
@@ -107,9 +139,13 @@ class Assistant:
         self.svc = svc
         self.quota = A.make_quota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
         self.slots = threading.BoundedSemaphore(MAX_PARALLEL)
+        self.ops: Dict[str, Callable[..., Any]] = {}     # main.py gắn loader vận hành; rỗng = chỉ tool nghiệp vụ
 
     def tools(self, user: A.User) -> StaffTools:
-        return StaffTools(AthenaBackend(self.svc.p.workgroup, session=self.svc.session()), asker=user.id)
+        backend = AthenaBackend(self.svc.p.workgroup, session=self.svc.session())
+        if user.mode == "platform" and self.ops:
+            return PlatformTools(backend, asker=user.id, ops=self.ops, user=user)
+        return StaffTools(backend, asker=user.id)
 
     async def stream(self, user: A.User, question: str) -> AsyncIterator[str]:
         """SSE. Người dùng đóng trang thì lần phát kế tiếp dừng agent, không trả tiền cho câu không ai đọc."""

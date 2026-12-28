@@ -63,7 +63,11 @@ export function Assistant() {
   const list = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => turns);
   const [text, setText] = useState(""), end = useRef<HTMLDivElement>(null), busy = stop !== null;
   const who = recentCustomers()[0]?.id ?? "874";
-  const samples = [`Khách ${who} nên được chào sản phẩm gì, vì sao?`, `Vì sao không chào thẻ vàng cho khách ${who}?`, "Có bao nhiêu khách đang giữ sản phẩm tín dụng?"];
+  const ops = me.mode === "platform";
+  const samples = ops
+    ? ["Hôm nay hệ thống có ổn không? Job nào lỗi, vì sao?", "Luồng streaming thẻ có đang trễ không? Lag bao nhiêu?",
+      "Checkpoint của src.corebank_trans đang ở mốc nào?", "Bảng silver nào đang quá hạn độ tươi, ảnh hưởng tới đâu?", `Khách ${who} nên được chào sản phẩm gì, vì sao?`]
+    : [`Khách ${who} nên được chào sản phẩm gì, vì sao?`, `Vì sao không chào thẻ vàng cho khách ${who}?`, "Có bao nhiêu khách đang giữ sản phẩm tín dụng?"];
   useEffect(() => { if (list.length) end.current?.scrollIntoView({ block: "end" }); }, [list.length, busy]);
   const send = (q: string) => {
     if (busy || q.trim().length < 3) return;
@@ -71,7 +75,9 @@ export function Assistant() {
     void run(q.trim()).then(() => qc.invalidateQueries({ queryKey: ["me"] }));
   };
   return (
-    <Page title="Trợ lý AI" lead="Trả lời từ dữ liệu bạn được phép xem, kèm nguồn. Mỗi câu hỏi là độc lập: hãy nêu đủ mã khách trong từng câu."
+    <Page title="Trợ lý AI" lead={ops
+      ? "Hỏi về khách hàng lẫn vận hành: job, lần chạy lỗi, log, checkpoint, độ tươi bảng, streaming, SQL trên lake và ClickHouse. Trợ lý chỉ đọc; chạy, dừng, sửa checkpoint vẫn bấm trên trang Job. Mỗi câu hỏi là độc lập."
+      : "Trả lời từ dữ liệu bạn được phép xem, kèm nguồn. Mỗi câu hỏi là độc lập: hãy nêu đủ mã khách trong từng câu."}
       actions={list.length > 0 && !busy && <button type="button" onClick={() => set([])}>Xoá hội thoại</button>}>
       <div className="chat">
         {!list.length && <div className="jobs">{samples.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}</div>}
@@ -79,7 +85,7 @@ export function Assistant() {
         <div ref={end} />
       </div>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <textarea value={text} rows={2} maxLength={1000} aria-label="Câu hỏi" placeholder={`Ví dụ: Khách ${who} đang giữ sản phẩm nào?`} onChange={(e) => setText(e.target.value)}
+        <textarea value={text} rows={2} maxLength={1000} aria-label="Câu hỏi" placeholder={ops ? "Ví dụ: Vì sao src.corebank_trans lỗi lần chạy cuối?" : `Ví dụ: Khách ${who} đang giữ sản phẩm nào?`} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         {busy ? <button type="button" onClick={() => stop?.abort()}>Dừng</button>
           : <button className="primary" disabled={text.trim().length < 3 || (me.signed_in && me.ai_left === 0)}>Hỏi</button>}

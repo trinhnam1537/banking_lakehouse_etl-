@@ -29,6 +29,7 @@ from apps.web import lineage as LN
 from apps.web import login as LG
 from apps.web import mlops as M
 from apps.web import monitor as MN
+from apps.web import ops_tools as OT
 from apps.web import platform as PF
 from apps.web import proxy as PX
 from apps.web import reports as RP
@@ -1212,6 +1213,21 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         except Exception as e:  # noqa: BLE001
             print(f"[clickhouse] schema {type(e).__name__}: {str(e)[:200]}", flush=True)
             raise HTTPException(502, "Chưa đọc được danh mục ClickHouse.")
+
+    # Trợ lý AI cho nhóm data-platform: tool vận hành CHỈ ĐỌC gọi đúng các loader trên (cùng cache, cùng quyền đọc của app).
+    # Không có loader ghi nào ở đây: chạy / dừng / sửa checkpoint vẫn chỉ qua nút trên app (Operator, xác thực lại MFA).
+    def _lake_sql(sql: str):
+        p = PF.data_persona("platform")
+        from agent.tools import AthenaBackend
+        return {"rows": AthenaBackend(p.workgroup, session=sessions.get(p)).run_sql(D.statement(sql, OT.SQL_ROWS))}
+
+    ai.ops = {"overview": lambda: monitor_overview(None), "jobs": lambda: ws_jobs(None), "job": lambda j: ws_job(None, j),
+              "flow": lambda j: ws_job_flow(None, j), "logs": lambda j, r, s: ws_logs(None, j, r, s),
+              "runs": lambda days: monitor_runs(None, days), "freshness": lambda: monitor_freshness(None),
+              "checkpoint": lambda j: ws_ckpt(None, j), "lineage": lambda n: data_lineage(None, n, 3),
+              "streaming": lambda: {"monitor": monitor_streaming(None), "jobs": ws_stm_list(None),
+                                    "state": _safe("stream-state", lambda: ws_stream_state(None))},
+              "lake_sql": _lake_sql, "clickhouse_sql": lambda sql, who: CH.query(_grafana(), who, sql)}
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
     def unknown(rest: str):

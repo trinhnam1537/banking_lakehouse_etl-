@@ -278,7 +278,7 @@ def _events(r):
 def test_tro_ly_phat_dan_va_tru_han_muc(env):
     from agent import loop as L
 
-    def ask(q, tools, client, model, provider, on_event):
+    def ask(q, tools, client, model, provider, on_event, **kw):
         on_event({"type": "tool", "name": "recommend"})
         on_event({"type": "text", "text": "Nháp"})
         tools.sources[UID] = {"text": "Gợi ý: Thẻ vàng", "tool": "x", "source": "s"}
