@@ -231,7 +231,8 @@ dialog .actions { justify-content: end; }
 .report[open] summary { margin-bottom: 8px; }
 /* ---- dữ liệu: danh mục + SQL ---- */
 .data { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; }
-.catalog { display: grid; gap: 10px; position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow: auto; }
+.catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow-y: auto; overflow-x: hidden; }
+.catalog > *, .tree details { min-width: 0; }
 .catalog > * + * { margin-top: 0; }
 .tree { display: grid; gap: 2px; font-size: .9rem; }
 .tree summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; list-style: none; }
@@ -241,6 +242,9 @@ dialog .actions { justify-content: end; }
 .tree summary > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree summary:hover { background: var(--sunk); }
 .tree .tbl { margin-left: 14px; }
+.tree .layer > summary { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin-top: 6px; }
+.tree .layer-dbs { margin-left: 10px; display: grid; gap: 2px; }
+.tree summary > small { flex: none; }
 .tree .tbl summary .link { font-size: .82rem; }
 .tree ul { margin: 2px 0 6px 22px; padding: 0; list-style: none; display: grid; gap: 1px; }
 .tree li { display: flex; justify-content: space-between; gap: 8px; }

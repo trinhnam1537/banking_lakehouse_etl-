@@ -119,6 +119,31 @@ class Sessions:
 
 # ------------------------------------------------------------------ danh mục dữ liệu
 
+# Tầng của database trong danh mục (kiểu catalog > schema > bảng của Databricks), xếp theo dòng chảy dữ liệu.
+LAYERS = (("bronze", "Bronze & staging"), ("silver", "Silver"), ("gold", "Gold"), ("pretrain", "Pre-train"),
+          ("onto", "Ontology"), ("ops", "Vận hành"), ("sandbox", "Sandbox"), ("other", "Khác"))
+_LAYER_DB = {"track_a_bronze": "bronze", "stg_stream": "bronze", "track_a_silver": "silver", "track_a_gold": "gold",
+             "track_a_pretrain": "pretrain", "track_a_onto": "onto", "ops": "ops", "sandbox": "sandbox"}
+
+
+def db_layer(name: str) -> str:
+    if name in _LAYER_DB:
+        return _LAYER_DB[name]
+    if name.startswith("silver_"):
+        return "silver"
+    if name.startswith(("landing", "bronze", "stg_")):
+        return "bronze"
+    return "other"
+
+
+def with_layers(dbs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Gắn tầng cho từng database và xếp theo tầng rồi theo tên."""
+    order = {k: i for i, (k, _) in enumerate(LAYERS)}
+    label = dict(LAYERS)
+    out = [{**d, "layer": db_layer(d["database"]), "layer_label": label[db_layer(d["database"])]} for d in dbs]
+    return sorted(out, key=lambda d: (order[d["layer"]], d["database"]))
+
+
 def catalog(session) -> List[Dict[str, Any]]:
     """database -> bảng -> cột mà role THẤY được (Glue trả metadata đã lọc theo grant DESCRIBE của Lake Formation)."""
     glue = session.client("glue", region_name=D.REGION)
@@ -137,7 +162,7 @@ def catalog(session) -> List[Dict[str, Any]]:
             except Exception as e:  # noqa: BLE001  (database thấy tên nhưng không được DESCRIBE bảng)
                 print(f"[catalog] {db['Name']}: {type(e).__name__}", flush=True)
             out.append({"database": db["Name"], "description": db.get("Description") or "", "tables": sorted(tables, key=lambda x: x["name"])})
-    return sorted(out, key=lambda x: x["database"])
+    return with_layers(out)
 
 
 NAME = re.compile(r"^[a-z0-9_]{1,128}$")

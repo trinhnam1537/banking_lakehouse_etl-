@@ -152,3 +152,14 @@ def test_audit_events_bo_dong_khong_phai_json():
 
     s = type("S", (), {"client": lambda self, name: Insights()})()
     assert PF.audit_events(s, 0) == [{"action": "sql"}]
+
+
+def test_danh_muc_gom_theo_tang_theo_dong_chay_du_lieu():
+    names = ["sandbox", "track_a_gold", "silver_cards", "ops", "stg_stream", "track_a_onto", "track_a_pretrain", "track_a_bronze",
+             "track_a_silver", "silver_aml", "la_la"]
+    out = PF.with_layers([{"database": n, "description": "", "tables": []} for n in names])
+    assert [(d["layer"], d["database"]) for d in out] == [
+        ("bronze", "stg_stream"), ("bronze", "track_a_bronze"), ("silver", "silver_aml"), ("silver", "silver_cards"),
+        ("silver", "track_a_silver"), ("gold", "track_a_gold"), ("pretrain", "track_a_pretrain"), ("onto", "track_a_onto"),
+        ("ops", "ops"), ("sandbox", "sandbox"), ("other", "la_la")]
+    assert out[0]["layer_label"] == "Bronze & staging" and out[5]["layer_label"] == "Gold"
