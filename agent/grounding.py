@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import List, Set
 
-CITE = re.compile(r"\[(uid|triple|metric):([0-9a-f]{32})\]")
+CITE = re.compile(r"\[(uid|triple|metric|ops):([0-9a-f]{32})\]")
 LOOKS_FACTUAL = re.compile(r"\d|Khách |Tài khoản |Doanh nghiệp ")
 
 
