@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from apps.portal import auth as A
 from apps.portal import data as D
 from apps.portal import ops as O
+from apps.web import aws_links as AL
 from apps.web import backfill as BK
 from apps.web import checkpoints as CK
 from apps.web import clickhouse as CH
@@ -1239,6 +1240,18 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
               "streaming": lambda: {"monitor": monitor_streaming(None), "jobs": ws_stm_list(None),
                                     "state": _safe("stream-state", lambda: ws_stream_state(None))},
               "lake_sql": _lake_sql, "clickhouse_sql": lambda sql, who: CH.query(_grafana(), who, sql)}
+
+    # Link / ARN / lệnh CLI cho trợ lý: danh mục đọc thật từ AWS bằng phiên chỉ liệt kê (WS.inventory_policy), nhớ 10 phút
+    def _aws_inventory():
+        return svc.cache.get(("aws-inventory",), 600, lambda: AL.collect(aws.inventory(), D.PREFIX, D.REGION))
+
+    def _job_aws(job_id: str):
+        d = ws_job(None, job_id)
+        last = (d.get("runs") or [{}])[0]
+        return AL.job_resources(job_id, d, MN.links(job_id, {"config_path": d.get("config_path")}, last), D.PREFIX, D.REGION,
+                                _aws_inventory()["account"], PF.job_tables(), WS.transform_job)
+
+    ai.ops.update({"aws": _aws_inventory, "job_aws": _job_aws})
 
     def _explain(user: A.User, engine: str, sql: str):
         """Kiểm câu SQL cho trợ lý sử dụng mà không chạy nó: chỉ câu đọc, EXPLAIN không quét dữ liệu, không trả dòng dữ liệu."""

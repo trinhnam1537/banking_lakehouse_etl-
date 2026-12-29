@@ -121,6 +121,13 @@ def console_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     return {"Version": "2012-10-17", "Statement": [{"Sid": "BangQuyenRoleDE", "Effect": "Allow", "Action": "*", "Resource": "*"}]}
 
 
+def inventory_policy() -> Dict[str, Any]:
+    """Danh mục tài nguyên cho trợ lý AI (apps/web/aws_links.py): chỉ các lệnh liệt kê, không đọc nội dung, không ghi."""
+    return {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Resource": "*", "Action": [
+        "states:ListStateMachines", "lambda:ListFunctions", "glue:GetJobs", "glue:GetTriggers", "glue:GetCrawlers", "glue:ListWorkflows",
+        "dynamodb:ListTables", "s3:ListAllMyBuckets", "athena:ListWorkGroups", "ec2:DescribeInstances", "logs:DescribeLogGroups"]}]}
+
+
 def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
     """Tình trạng streaming: read_policy + gửi lệnh SSM. App chỉ gửi STATE_SCRIPT (cố định, chỉ đọc), role DE giới hạn máy."""
     p = read_policy(prefix)
@@ -167,6 +174,9 @@ class Aws:
 
     def status(self):
         return self.sessions.scoped("ws-status", status_policy(), "fingraph-web-stream-status")
+
+    def inventory(self):
+        return self.sessions.scoped("ws-inventory", inventory_policy(), "fingraph-web-inventory")
 
     def console_credentials(self, who: str) -> Dict[str, str]:
         return self.sessions.credentials(console_policy(), session_name(who), source=session_name(who))
@@ -445,6 +455,7 @@ def job_detail(session, job_id: str, bucket: Optional[str] = None) -> Dict[str, 
             "schedule": item.get("schedule_expression") or None, "schedule_on": bool(item.get("schedule_enabled")),
             "paused": bool(item.get("paused")), "paused_by": item.get("paused_by"), "paused_at": item.get("paused_at"),
             "paused_reason": item.get("paused_reason"), "target": item.get("target_table") or None, "config_sha": item.get("config_sha"),
+            "config_path": item.get("config_path") or None,
             "config": conf, "yaml": to_yaml(conf), "runs": runs[:30], "quality_trend": quality_trend(runs[:30], append=str((conf.get("writer") or {}).get("mode") or "") in ("append", "delta"))
             if layer == "slv" else None}
 

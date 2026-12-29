@@ -12,7 +12,7 @@ import os
 import re
 import threading
 import time
-from typing import Any, AsyncIterator, Callable, Dict, List, Optional
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Tuple
 
 from agent.grounding import CITE
 from agent.tools import TOOL_SPECS, AthenaBackend, ToolError, Tools
@@ -119,6 +119,67 @@ class Cancelled(Exception):
     pass
 
 
+# ------------------------------------------------------------------ link trong câu trả lời: chỉ giữ link có trong kết quả tool
+_URL = re.compile(r"https?://[^\s)\]\"'<>`]+")
+_MD_LINK = re.compile(r"\[([^\]\n]{1,200})\]\(([^)\s]{1,1200})\)")
+_APP_PATH = re.compile(r"^/(?!/)[\w./%?=&#-]{0,300}$")
+
+
+def urls_in(o: Any, into: set) -> None:
+    """Gom mọi URL (http) và đường dẫn trong app (chuỗi bắt đầu bằng /) có trong kết quả tool."""
+    if isinstance(o, dict):
+        for v in o.values():
+            urls_in(v, into)
+    elif isinstance(o, (list, tuple)):
+        for v in o:
+            urls_in(v, into)
+    elif isinstance(o, str):
+        into.update(u.rstrip(".,;:") for u in _URL.findall(o))
+        if _APP_PATH.match(o):
+            into.add(o)
+
+
+def verify_links(text: str, seen: set, app_paths: frozenset = frozenset()) -> Tuple[str, int]:
+    """Link markdown / URL trần không có trong kết quả tool (model tự dựng, chép sai) -> bỏ link, giữ chữ.
+    Trong khối code (lệnh CLI) không sửa: lệnh đã lấy nguyên văn từ tool, người dùng tự đọc trước khi chạy."""
+    dropped = 0
+    parts = re.split(r"(```.*?```|`[^`\n]*`)", text, flags=re.DOTALL)
+
+    roots = {"/" + x.split("/")[1] for x in app_paths if x.startswith("/")}
+
+    def ok(u: str) -> bool:
+        if u.startswith("/"):        # trong app: đúng một trang của app (danh sách help.PAGES), kể cả trang con có trong kết quả tool
+            base = u.split("?")[0].split("#")[0]
+            return "/" + base.split("/")[1] in roots and (base in app_paths or u in seen)
+        return u in seen
+
+    def md(m: "re.Match[str]") -> str:
+        nonlocal dropped
+        if ok(m.group(2)):
+            return m.group(0)
+        dropped += 1
+        return m.group(1)
+
+    def bare(m: "re.Match[str]") -> str:
+        nonlocal dropped
+        u = m.group(0).rstrip(".,;:")
+        if ok(u):
+            return m.group(0)
+        dropped += 1
+        return "(link không xác minh được, đã bỏ)" + m.group(0)[len(u):]
+
+    for i in range(0, len(parts), 2):
+        keep: List[str] = []
+
+        def stash(m: "re.Match[str]") -> str:
+            keep.append(md(m))
+            return f"\x00{len(keep) - 1}\x00"
+        s = _MD_LINK.sub(stash, parts[i])
+        s = _URL.sub(bare, s)
+        parts[i] = re.sub(r"\x00(\d+)\x00", lambda m: keep[int(m.group(1))], s)
+    return "".join(parts), dropped
+
+
 def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
     from agent import loop as L
 
@@ -137,9 +198,21 @@ def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) 
         system, specs = L.system_blocks(tools.cat) + [{"type": "text", "text": OT.RULES}], TOOL_SPECS + OT.SPECS
     else:
         system, specs = None, None
+    seen_urls: set = set()
+    call = tools.call
+
+    def recording(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        out = call(name, args)
+        if not out.get("_is_error"):
+            urls_in(out, seen_urls)
+        return out
+    tools.call = recording                          # type: ignore[method-assign]
     ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system, tool_specs=specs)
+    text, dropped = verify_links(ans.text, seen_urls, frozenset(p[0] for p in HP.PAGES))
+    if dropped:
+        print(f"[assistant] bo {dropped} link khong co trong ket qua tool", flush=True)
     ids: List[str] = list(dict.fromkeys(m.group(2) for m in CITE.finditer(ans.text)))
-    return {"type": "done", "text": ans.text, "grounded": ans.grounded, "turns": ans.turns, "model": model, "usage": ans.usage,
+    return {"type": "done", "text": text, "grounded": ans.grounded, "links_dropped": dropped, "turns": ans.turns, "model": model, "usage": ans.usage,
             "tools": [[r.get("tool"), r.get("ms")] for r in ans.tool_log],
             "sources": [{"id": i, **tools.sources.get(i, {"text": "Bản ghi trong kho dữ liệu", "tool": "", "source": ""})} for i in ids]}
 
@@ -163,6 +236,7 @@ class Assistant:
         return HP.HelpTools(None, "platform" if user.mode == "platform" else "staff",
                             catalog=lambda: h["catalog"](user) if "catalog" in h else [],
                             explain=lambda engine, sql: h["explain"](user, engine, sql) if "explain" in h else {"ok": False, "error": "chua bat"},
+                            aws=(lambda a: OT.aws_resources(a, self.ops)) if user.mode == "platform" and "aws" in self.ops else None,
                             asker=user.id, persona="help")
 
     async def stream(self, user: A.User, question: str, kind: str = "data") -> AsyncIterator[str]:
