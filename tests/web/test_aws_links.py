@@ -3,12 +3,15 @@ và bước app bỏ mọi link trong câu trả lời không có trong kết qu
 
 import pytest
 
-from agent.tools import ToolError
-from apps.web import assistant as AS
-from apps.web import aws_links as AL
-from apps.web import help as HP
-from apps.web import monitor as MN
-from apps.web import ops_tools as OT
+pytest.importorskip("fastapi")
+pytest.importorskip("authlib")
+
+from agent.tools import ToolError                # noqa: E402
+from apps.web import assistant as AS             # noqa: E402
+from apps.web import aws_links as AL             # noqa: E402
+from apps.web import help as HP                  # noqa: E402
+from apps.web import monitor as MN               # noqa: E402
+from apps.web import ops_tools as OT             # noqa: E402
 
 R, P, ACCT = "ap-southeast-1", "fingraph-dev", "123456789012"
 
