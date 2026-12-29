@@ -21,6 +21,10 @@ from apps.web import ops_tools as OT
 from apps.portal import auth as A
 from recsys.v2.online import in_holdout
 
+# Model của app (chỉ khi gọi qua bedrock-runtime; agent/eval vẫn dùng Opus 4.6 mặc định của agent/loop.py để số liệu lặp lại được).
+# Kiểm 12-29 trên tài khoản: Sonnet 4.6, Haiku 4.5, Opus 4.6 gọi được; Sonnet 5.5, Haiku 5.5 bị 403 (chưa được cấp).
+DATA_MODEL = os.environ.get("FINGRAPH_AI_MODEL", "global.anthropic.claude-sonnet-4-6")
+HELP_MODEL = os.environ.get("FINGRAPH_HELP_MODEL", "global.anthropic.claude-haiku-4-5-20251001-v1:0")
 HEARTBEAT_S = 10                       # CloudFront cắt kết nối sau 60 giây im lặng
 MODEL_SILENCE_S = 60
 MAX_PARALLEL = 4
@@ -120,6 +124,8 @@ def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) 
 
     provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
     client, model = L.make_client(provider)
+    if provider == "bedrock-runtime":
+        model = HELP_MODEL if isinstance(tools, HP.HelpTools) else DATA_MODEL
     if hasattr(client, "with_options"):             # im lặng quá lâu thì gọi lại, không để người dùng chờ vài phút
         client = client.with_options(timeout=MODEL_SILENCE_S, max_retries=3)
 

@@ -53,6 +53,14 @@ Quy tac:
    hien tai va nguong). "Ngan hang chao nhung san pham nao / dieu kien la gi": dung tool product_catalog.
 """
 
+def model_params(model: str, effort: str = "medium") -> Dict[str, Any]:
+    """Tham số suy nghĩ theo model. Claude 4.6 trở lên: adaptive thinking + effort. Haiku 4.5 không nhận cả hai (400):
+    gửi không có thinking (câu hỏi tra cứu ngắn, không cần suy nghĩ dài)."""
+    if "haiku-4-5" in model:
+        return {}
+    return {"thinking": {"type": "adaptive"}, "output_config": {"effort": effort}}
+
+
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
@@ -111,7 +119,7 @@ def _stream(client, provider: str, emit: Callable[[Dict[str, Any]], None], **kw)
 def ask(question: str, tools: Tools, client, model: str, provider: str = "anthropic",
         max_turns: int = MAX_TURNS, system: Optional[List[Dict[str, Any]]] = None,
         tool_specs: Optional[List[Dict[str, Any]]] = None, check_grounding: bool = True,
-        on_event: Optional[Callable[[Dict[str, Any]], None]] = None) -> Answer:
+        on_event: Optional[Callable[[Dict[str, Any]], None]] = None, effort: str = "medium") -> Answer:
     """Một câu hỏi, một phiên. system / tool_specs / check_grounding cho phép chạy agent đối chứng
     (agent/baseline.py) trên CÙNG vòng lặp: chỉ khác bộ tool và system prompt.
     on_event: nhận {"type": "text"|"tool"|"reset"} khi đang chạy. Chữ phát ra là BẢN NHÁP chưa kiểm trích dẫn;
@@ -132,8 +140,8 @@ def ask(question: str, tools: Tools, client, model: str, provider: str = "anthro
     for turn in range(1, max_turns + 1):
         call = (lambda **kw: _stream(client, provider, on_event, **kw)) if on_event else (
             lambda **kw: _create(client, provider, **kw))
-        resp = call(model=model, max_tokens=16000, system=system, tools=specs, messages=messages, thinking={"type": "adaptive"},
-                    output_config={"effort": "medium"}, cache_control={"type": "ephemeral"})
+        resp = call(model=model, max_tokens=16000, system=system, tools=specs, messages=messages,
+                    cache_control={"type": "ephemeral"}, **model_params(model, effort))
         u = getattr(resp, "usage", None)
         for k in USAGE_KEYS:
             usage[k] += int(getattr(u, k, 0) or 0)

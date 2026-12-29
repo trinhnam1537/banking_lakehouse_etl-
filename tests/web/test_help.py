@@ -122,3 +122,24 @@ def test_api_help_dung_bo_tool_rieng_cho_ca_nhan_vien_va_data_platform(env, docs
     c = client(env, claims={**env.user, "cognito:groups": ["data-platform"], "auth_time": time.time()})
     _events(c.post("/api/help", headers=H, json={"question": "Lùi checkpoint thế nào?"}))
     assert seen["mode"] == "platform"
+
+
+def test_model_re_theo_tro_ly_va_haiku_khong_gui_thinking(env, docs):
+    from agent import loop as L
+    from apps.web import assistant as AS
+
+    assert L.model_params("global.anthropic.claude-haiku-4-5-20251001-v1:0") == {}
+    assert L.model_params("global.anthropic.claude-sonnet-4-6")["thinking"] == {"type": "adaptive"}
+    seen = []
+
+    def ask(q, tools, client, model, provider, on_event, system=None, tool_specs=None):
+        seen.append(model)
+        return L.Answer("Không có trong tài liệu.", True, turns=1)
+    env.mp.delenv("FINGRAPH_PROVIDER", raising=False)
+    env.mp.setattr(L, "make_client", lambda p: (None, "global.anthropic.claude-opus-4-6-v1"))
+    env.mp.setattr(L, "ask", ask)
+    env.mp.setattr(HP, "_INDEX", {"i": HP.Index(HP.load_corpus(docs, root=docs))})
+    c = client(env)
+    _events(c.post("/api/help", headers=H, json={"question": "Tải CSV ở đâu?"}))
+    _events(c.post("/api/assistant", headers=H, json={"question": "Khách 3?"}))
+    assert seen == [AS.HELP_MODEL, AS.DATA_MODEL] and "haiku" in AS.HELP_MODEL and "sonnet" in AS.DATA_MODEL
