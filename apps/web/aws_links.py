@@ -23,7 +23,7 @@ KIND_VI = {
 }
 KINDS = tuple(KIND_VI)
 # Mẫu link đã dùng trên các trang của app (bấm thử được); các loại còn lại dựng theo đường dẫn Console hiện hành.
-TESTED = frozenset({"state_machine", "lambda", "glue_job", "dynamodb_table", "log_group", "ec2_instance"})
+TESTED = frozenset({"glue_job", "dynamodb_table", "log_group"})
 
 SPEC = {"name": "aws_resources", "strict": True,
         "description": "Tai nguyen AWS THAT cua du an (doc truc tiep tu AWS): ten, ARN, link AWS Console dung trang, lenh AWS CLI "
