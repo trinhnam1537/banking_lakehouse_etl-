@@ -317,6 +317,17 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
             raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
         return StreamingResponse(ai.stream(user, body.question), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
+    @app.post("/api/help")
+    async def help_assistant(user: User, body: QuestionIn):
+        """Trợ lý sử dụng hệ thống (apps/web/help.py): tài liệu, trang app, danh mục bảng, kiểm SQL bằng EXPLAIN. Không đọc dữ liệu.
+        Dùng chung hàng đợi và hạn mức câu hỏi với trợ lý dữ liệu."""
+        if not ai.slots.acquire(blocking=False):
+            raise HTTPException(429, "Trợ lý đang trả lời nhiều người. Hãy thử lại sau một phút.")
+        if A.required() and not ai.quota.take(user.id):
+            ai.slots.release()
+            raise HTTPException(429, f"Bạn đã dùng hết {ai.quota.limit} câu hỏi hôm nay. Hạn mức mở lại vào ngày mai.")
+        return StreamingResponse(ai.stream(user, body.question, kind="help"), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
     # ------------------------------------------------------------ vòng đời mô hình
     @app.get("/api/mlops")
     def mlops_overview(user: User):
@@ -1228,6 +1239,34 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
               "streaming": lambda: {"monitor": monitor_streaming(None), "jobs": ws_stm_list(None),
                                     "state": _safe("stream-state", lambda: ws_stream_state(None))},
               "lake_sql": _lake_sql, "clickhouse_sql": lambda sql, who: CH.query(_grafana(), who, sql)}
+
+    def _explain(user: A.User, engine: str, sql: str):
+        """Kiểm câu SQL cho trợ lý sử dụng mà không chạy nó: chỉ câu đọc, EXPLAIN không quét dữ liệu, không trả dòng dữ liệu."""
+        if engine == "clickhouse":
+            try:
+                CH.check_sql(sql)
+                out = CH.query(_grafana(), user.name, "EXPLAIN SYNTAX " + sql.strip().rstrip(";"))
+            except (CH.Rejected, WS.Refused) as e:
+                return {"ok": False, "engine": engine, "error": str(e)}
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "engine": engine, "error": f"{type(e).__name__}: {str(e)[:300]}"}
+            if out["state"] != "SUCCEEDED":
+                return {"ok": False, "engine": engine, "error": str(out.get("error"))[:600]}
+            return {"ok": True, "engine": engine, "normalized": "\n".join(str(r[0]) for r in (out.get("rows") or [])[:30])}
+        try:
+            safe = D.readonly_sql(sql, PF.CSV_MAX)
+        except ValueError as e:
+            return {"ok": False, "engine": "athena", "error": str(e)}
+        p = PF.data_persona(user.mode)
+        from agent.tools import AthenaBackend, ToolError
+        try:
+            plan = AthenaBackend(p.workgroup, session=sessions.get(p), timeout_s=30).run_sql("EXPLAIN " + safe)
+        except ToolError as e:
+            return {"ok": False, "engine": "athena", "error": str(e)}
+        lines = [str(next(iter(r.values()), "")) for r in plan][:12]
+        return {"ok": True, "engine": "athena", "sql": safe, "plan_head": lines, "role": p.label}
+
+    ai.help = {"catalog": lambda user: data_catalog(user)["databases"], "explain": _explain}
 
     @app.api_route("/api/{rest:path}", methods=["GET", "POST"])
     def unknown(rest: str):

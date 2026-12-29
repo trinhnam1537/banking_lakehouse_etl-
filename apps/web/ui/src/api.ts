@@ -238,8 +238,8 @@ export function parseSse(buffer: string): { events: AiEvent[]; rest: string } {
   return { events: parts.filter((p) => p.startsWith("data: ")).map((p) => JSON.parse(p.slice(6))), rest };
 }
 
-export async function ask(question: string, on: (e: AiEvent) => void, signal: AbortSignal): Promise<void> {
-  const r = await send("/api/assistant", {
+export async function ask(question: string, on: (e: AiEvent) => void, signal: AbortSignal, path = "/api/assistant"): Promise<void> {
+  const r = await send(path, {
     method: "POST", headers: { "content-type": "application/json", "x-fingraph": "1" }, body: JSON.stringify({ question }), signal,
   });
   const reader = r.body!.getReader(), dec = new TextDecoder();

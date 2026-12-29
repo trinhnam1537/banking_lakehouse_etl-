@@ -47,6 +47,7 @@ Kafka mở qua SSM khi cần xem topic hoặc lag.
 - **Trang demo chỉ mở khách mẫu.** `FINGRAPH_DEMO_CLIENTS` (ví dụ `2,19,25`); không đặt thì lấy 6 khách đầu không thuộc nhóm đối chứng.
 - **SQL chỉ đọc hai lớp**: `readonly_sql` chặn câu ghi / DDL trước khi tới Athena; role bên dưới (analyst, hoặc data engineer bị session policy cắt) cũng không ghi được.
 - **Duyệt mô hình cần biết đích danh ai bấm.** Từ chối khi lượt đó không chờ duyệt, khi bản đang phục vụ đã đổi, hoặc khi có vòng khác đang chạy.
+- **Hai trợ lý, hai việc.** Trợ lý dữ liệu (`/tro-ly`) trả lời từ dữ liệu. Trợ lý sử dụng (`/huong-dan`) chỉ hướng dẫn cách dùng hệ thống và viết / kiểm câu SQL (EXPLAIN, không quét dữ liệu); người dùng tự chạy câu ở trang Dữ liệu. Tài liệu hạ tầng (`ha-tang/`, runbook) chỉ hiện cho nhóm data-platform. Hai trợ lý dùng chung hạn mức câu hỏi.
 - **Trợ lý không thao tác.** Với data-platform nó đọc job, log, checkpoint, streaming và chạy SQL chỉ đọc (câu SQL của agent ghi audit `assistant_sql`); chạy, dừng, sửa checkpoint hay config vẫn chỉ qua nút trên app, có xác thực lại MFA.
 - **Bản nháp của trợ lý chưa được kiểm chứng.** Chữ hiện dần là nháp; câu cuối mới qua bước kiểm trích dẫn và thay nháp.
 - Yêu cầu ghi phải có header `x-fingraph: 1`. Phiên đăng nhập sống 12 giờ. Mỗi hành động đáng kể (kể cả mỗi câu SQL) là một dòng `[audit]`.
@@ -60,6 +61,7 @@ Kafka mở qua SSM khi cần xem topic hoặc lag.
 | `service.py` | Dữ liệu khách, gợi ý, chiến dịch, rủi ro, ưu đãi của khách |
 | `platform.py` | Danh mục + SQL theo vai trò, bảng xếp hạng job, streaming, chi phí, bảng; phiên chỉ đọc; dữ liệu của khách |
 | `assistant.py` | Trả lời hiện dần, ẩn khách đối chứng, gắn nguồn; chọn bộ tool theo chế độ (nhân viên / data-platform) |
+| `help.py` | Trợ lý sử dụng (`/huong-dan`): tìm trong tài liệu fingraph-docs (kéo vào image lúc build, `FINGRAPH_HELP_DOCS`), trang app theo chế độ, danh mục bảng, kiểm SQL bằng EXPLAIN; không đọc dữ liệu, trích `[ref:<id>]` |
 | `ops_tools.py` | Tool vận hành CHỈ ĐỌC của trợ lý cho data-platform (gọi lại loader của trang Workspace / Giám sát), trích `[ops:<id>]` |
 | `mlops.py` | Đọc báo cáo, duyệt, quay về bản cũ |
 | `ui/` | React + TypeScript (Vite) |

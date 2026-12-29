@@ -16,6 +16,7 @@ from typing import Any, AsyncIterator, Callable, Dict, List, Optional
 
 from agent.grounding import CITE
 from agent.tools import TOOL_SPECS, AthenaBackend, ToolError, Tools
+from apps.web import help as HP
 from apps.web import ops_tools as OT
 from apps.portal import auth as A
 from recsys.v2.online import in_holdout
@@ -27,7 +28,7 @@ TOOL_VI = {"describe": "Tra định nghĩa trong ontology", "find_entity": "Tìm
            "neighborhood": "Xem các quan hệ liền kề", "count_holders": "Đếm khách giữ sản phẩm", "query": "Truy vấn bảng dữ liệu",
            "explain_link": "Tìm đường liên hệ", "aml_subgraph": "Đọc vùng điều tra AML", "sanctions_review": "Đọc hàng đợi cấm vận",
            "recommend": "Đọc gợi ý và lý do", "why_not": "Kiểm điều kiện chào", "product_catalog": "Đọc danh mục sản phẩm",
-           "metric": "Tính chỉ số", **OT.TOOL_VI}
+           "metric": "Tính chỉ số", **OT.TOOL_VI, **HP.TOOL_VI}
 HOLDOUT_NOTE = ("Khach thuoc nhom doi chung (10% khach, de do hieu qua that cua goi y): KHONG duoc chao san pham nao. Noi ro dieu "
                 "nay va khong neu san pham hay xac suat. Khach tu hoi thi phuc vu binh thuong.")
 _RECO_SQL = re.compile(r"reco_(topk|reason|score)|recommendation|hasreason", re.IGNORECASE)
@@ -114,7 +115,7 @@ class Cancelled(Exception):
     pass
 
 
-def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
+def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
     from agent import loop as L
 
     provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
@@ -124,10 +125,13 @@ def answer(question: str, tools: StaffTools, emit: Callable[[Dict[str, Any]], No
 
     def on_event(ev: Dict[str, Any]) -> None:
         emit({**ev, "label": TOOL_VI.get(ev["name"], ev["name"])} if ev["type"] == "tool" else ev)
-    platform = isinstance(tools, PlatformTools)
-    system = L.system_blocks(tools.cat) + [{"type": "text", "text": OT.RULES}] if platform else None
-    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system,
-                tool_specs=TOOL_SPECS + OT.SPECS if platform else None)
+    if isinstance(tools, HP.HelpTools):              # trợ lý sử dụng: bộ tool và quy tắc riêng, không có tool đọc dữ liệu
+        system, specs = [{"type": "text", "text": HP.RULES}], HP.SPECS
+    elif isinstance(tools, PlatformTools):
+        system, specs = L.system_blocks(tools.cat) + [{"type": "text", "text": OT.RULES}], TOOL_SPECS + OT.SPECS
+    else:
+        system, specs = None, None
+    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system, tool_specs=specs)
     ids: List[str] = list(dict.fromkeys(m.group(2) for m in CITE.finditer(ans.text)))
     return {"type": "done", "text": ans.text, "grounded": ans.grounded, "turns": ans.turns, "model": model, "usage": ans.usage,
             "tools": [[r.get("tool"), r.get("ms")] for r in ans.tool_log],
@@ -140,6 +144,7 @@ class Assistant:
         self.quota = A.make_quota(int(os.environ.get("FINGRAPH_AI_DAILY_LIMIT", "30")))
         self.slots = threading.BoundedSemaphore(MAX_PARALLEL)
         self.ops: Dict[str, Callable[..., Any]] = {}     # main.py gắn loader vận hành; rỗng = chỉ tool nghiệp vụ
+        self.help: Dict[str, Callable[..., Any]] = {}    # main.py gắn catalog(user), explain(user, engine, sql) cho trợ lý sử dụng
 
     def tools(self, user: A.User) -> StaffTools:
         backend = AthenaBackend(self.svc.p.workgroup, session=self.svc.session())
@@ -147,7 +152,14 @@ class Assistant:
             return PlatformTools(backend, asker=user.id, ops=self.ops, user=user)
         return StaffTools(backend, asker=user.id)
 
-    async def stream(self, user: A.User, question: str) -> AsyncIterator[str]:
+    def help_tools(self, user: A.User) -> HP.HelpTools:
+        h = self.help
+        return HP.HelpTools(None, "platform" if user.mode == "platform" else "staff",
+                            catalog=lambda: h["catalog"](user) if "catalog" in h else [],
+                            explain=lambda engine, sql: h["explain"](user, engine, sql) if "explain" in h else {"ok": False, "error": "chua bat"},
+                            asker=user.id, persona="help")
+
+    async def stream(self, user: A.User, question: str, kind: str = "data") -> AsyncIterator[str]:
         """SSE. Người dùng đóng trang thì lần phát kế tiếp dừng agent, không trả tiền cho câu không ai đọc."""
         loop, q, gone = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
 
@@ -159,8 +171,8 @@ class Assistant:
         def work() -> None:
             t0 = time.monotonic()
             try:
-                out = answer(question, self.tools(user), emit)
-                A.audit(user, "assistant", grounded=out["grounded"], turns=out["turns"], model=out.pop("model"), usage=out.pop("usage"),
+                out = answer(question, self.help_tools(user) if kind == "help" else self.tools(user), emit)
+                A.audit(user, "assistant_help" if kind == "help" else "assistant", grounded=out["grounded"], turns=out["turns"], model=out.pop("model"), usage=out.pop("usage"),
                         tools=out.pop("tools"), seconds=round(time.monotonic() - t0, 1), app="web")
                 emit(out)
             except Cancelled:

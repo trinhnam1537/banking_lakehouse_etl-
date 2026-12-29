@@ -445,3 +445,4 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .stepup-totp input { font: 600 1.8rem/1.2 ui-monospace, monospace; letter-spacing: .4em; text-align: center; padding: 10px 8px; }
 .stepup-totp .err { color: var(--bad); margin: 0; }
 .stepup-totp button { padding: 10px; font-size: 1rem; }
+.md .open-sql { display: inline-block; margin: 4px 0 8px; font-size: .85rem; }
