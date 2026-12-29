@@ -50,8 +50,11 @@ _S = {"type": "string"}
 _NS = {"type": ["string", "null"]}
 
 
+# KHÔNG strict: cùng TOOL_SPECS (13 tool strict) trong một request, Claude <= 5.5 giới hạn 20 tool strict và 16 tham số kiểu
+# union (["string", "null"]) mỗi request, vượt thì Bedrock trả 400 "Schema is too complex" (sự cố 12-29). run() đọc tham số
+# bằng .get và tự kiểm, không cần schema cưỡng chế. tests/web/test_assistant_ops.py giữ giới hạn này.
 def _spec(name: str, desc: str, props: Dict[str, Any], required: List[str]) -> Dict[str, Any]:
-    return {"name": name, "strict": True, "description": desc,
+    return {"name": name, "description": desc,
             "input_schema": {"type": "object", "properties": props, "required": required, "additionalProperties": False}}
 
 
@@ -83,7 +86,7 @@ SPECS: List[Dict[str, Any]] = [
           "track_a_*). Toi da 200 dong.", {"sql": _S}, ["sql"]),
     _spec("clickhouse_sql", "SQL CHI DOC tren ClickHouse realtime (database rt: card_events, alerts, ...). SELECT / WITH / SHOW / "
           "DESCRIBE / EXPLAIN, mot cau. Toi da 30 giay, 256 MB.", {"sql": _S}, ["sql"]),
-    AL.SPEC,
+    {k: v for k, v in AL.SPEC.items() if k != "strict"},
 ]
 NAMES = frozenset(s["name"] for s in SPECS)
 
