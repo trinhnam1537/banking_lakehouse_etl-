@@ -26,6 +26,8 @@ KINDS = tuple(KIND_VI)
 # Mẫu link đã dùng trên các trang của app (bấm thử được); các loại còn lại dựng theo đường dẫn Console hiện hành.
 TESTED = frozenset({"glue_job", "dynamodb_table", "log_group"})
 
+# enum + null viết bằng anyOf: Bedrock / Haiku 4.5 từ chối {"type": ["string","null"], "enum": [...]} (400 "Enum value ... does not
+# match declared type", sự cố 12-29); tests/web/test_assistant_ops.py kiểm mọi schema tool.
 SPEC = {"name": "aws_resources", "strict": True,
         "description": "Tai nguyen AWS THAT cua du an (doc truc tiep tu AWS): ten, ARN, link AWS Console dung trang, lenh AWS CLI "
                        "(doc / kiem tra; voi job: ca lenh chay). Dung khi nguoi hoi xin link / ARN / lenh CLI cua Step Functions, "
@@ -36,7 +38,7 @@ SPEC = {"name": "aws_resources", "strict": True,
                        "log, bang cau hinh, YAML) va link lan chay gan nhat. query: tu khoa ten (vd 'job-runner', 'trigger', "
                        "'corebank') hoac null; kind: loai hoac null.",
         "input_schema": {"type": "object", "additionalProperties": False, "required": ["query", "kind", "job_id"], "properties": {
-            "query": {"type": ["string", "null"]}, "kind": {"type": ["string", "null"], "enum": [*KINDS, None]},
+            "query": {"type": ["string", "null"]}, "kind": {"anyOf": [{"type": "string", "enum": list(KINDS)}, {"type": "null"}]},
             "job_id": {"type": ["string", "null"]}}}}
 
 RULES = """

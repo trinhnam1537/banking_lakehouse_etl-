@@ -215,7 +215,7 @@ export function DataPage() {
             Mẫu: {CH_SAMPLES.map(([label, sql]) => <button key={label} type="button" className="link" onClick={() => setSql(sql)}>{label}</button>)}
             · <a href={chExplore(tab.sql)} target="_blank" rel="noopener">Mở trong Grafana Explore</a></p>}
           {mode === "write" && !isCh && <Notice tone="warn" title="Chế độ ghi: thay đổi dữ liệu thật trong lake">
-            Cần vừa xác thực lại (mật khẩu + mã TOTP) trong 60 phút gần nhất. Không xoá được database, không xoá bảng ngoài <code>sandbox</code>, không cấp quyền. Mỗi câu ghi vào nhật ký truy cập và CloudTrail kèm tên bạn.
+            Cần vừa xác thực lại (mật khẩu + mã TOTP) trong 4 giờ gần nhất. Không xoá được database, không xoá bảng ngoài <code>sandbox</code>, không cấp quyền. Mỗi câu ghi vào nhật ký truy cập và CloudTrail kèm tên bạn.
             Thử nghiệm thì tạo bảng trong <code>sandbox</code>.</Notice>}
           {classify.error && <Notice tone="bad" title={classify.error.message} />}
           {isCh ? <ChOutput q={ch} /> : stepup ? <StepUp /> : <SqlOutput q={q} />}

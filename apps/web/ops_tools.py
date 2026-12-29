@@ -63,7 +63,7 @@ SPECS: List[Dict[str, Any]] = [
           "may (Kafka, Neptune), chi phi thang. Goi dau tien khi hoi 'he thong co on khong'.", {}, []),
     _spec("list_jobs", "Danh sach job va lan chay gan nhat. layer: src | slv | xfm | null; status: loc theo trang thai lan cuoi "
           "(FAILED, RUNNING, SUCCEEDED...) hoac null; text: loc theo ten / mo ta hoac null.",
-          {"layer": {"type": ["string", "null"], "enum": ["src", "slv", "xfm", None]}, "status": _NS, "text": _NS},
+          {"layer": {"anyOf": [{"type": "string", "enum": ["src", "slv", "xfm"]}, {"type": "null"}]}, "status": _NS, "text": _NS},
           ["layer", "status", "text"]),
     _spec("job_detail", "Chi tiet mot job: config dang chay (DynamoDB), lich, tam dung, 10 lan chay gan nhat (loi, so dong), duong "
           "dan landing / bang dich, va flow (nguon -> landing -> silver -> transform -> app). job_id vd src.corebank_trans, "
