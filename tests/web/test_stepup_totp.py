@@ -41,7 +41,7 @@ def client(env, claims=None, token=None):
 
     @app.get("/_test/login")
     def put(request: W.Request):
-        request.session["claims"] = claims or {**PLATFORM, "auth_time": time.time() - 7200}
+        request.session["claims"] = claims or {**PLATFORM, "auth_time": time.time() - 5 * 3600}
         if token:
             LG.keep_tokens(request, token)
         return {}

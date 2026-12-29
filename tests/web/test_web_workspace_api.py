@@ -34,7 +34,7 @@ def test_nhan_vien_khong_vao_duoc_workspace(env):
 
 def test_xem_duoc_ngay_nhung_ghi_phai_dang_nhap_lai(env):
     calls = _fake(env)
-    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 3600})       # đăng nhập 1 giờ trước
+    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 5 * 3600})   # đăng nhập 5 giờ trước (quá hạn xác thực lại 4 giờ)
     assert c.get("/api/ws/jobs").status_code == 200
     r = c.post("/api/ws/jobs/src.a/run", headers=H, json={})
     assert r.status_code == 403 and r.json()["detail"] == "stepup" and calls == []
@@ -130,7 +130,7 @@ def test_job_streaming_dieu_khien_can_mfa_va_chi_lenh_co_dinh(env, capsys):
     env.mp.setattr(WS, "stream_state", lambda s, iid: {"units": [], "groups": [], "clickhouse": {}})
     sent = []
     env.mp.setattr(WS, "run_script", lambda s, iid, script, comment, wait_s=25: sent.append((s, iid, script)) or "active\n")
-    old = client(env, claims={**PLATFORM, "auth_time": time.time() - 3600})
+    old = client(env, claims={**PLATFORM, "auth_time": time.time() - 5 * 3600})
     assert old.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "restart"}).json()["detail"] == "stepup"
     c = client(env, claims={**PLATFORM, "auth_time": time.time() - 60})
     assert c.post("/api/ws/stream-jobs/card_events_iceberg/control", headers=H, json={"action": "reboot"}).status_code == 422

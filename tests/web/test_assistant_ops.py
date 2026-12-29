@@ -132,3 +132,21 @@ def test_moi_tro_ly_trong_gioi_han_tool_strict_cua_model():
     for specs in (TOOL_SPECS, TOOL_SPECS + OT.SPECS, HP.SPECS):
         n, u = _strict_budget(specs)
         assert n <= 20 and u <= 16, (n, u)
+
+
+def test_enum_khong_di_cung_type_dang_mang():
+    """Sự cố 12-29: Haiku 4.5 trên Bedrock trả 400 cho {"type": ["string", "null"], "enum": [...]}; viết bằng anyOf."""
+    from agent.tools import TOOL_SPECS
+    from apps.web import help as HP
+
+    def bad(sch, path):
+        if isinstance(sch, dict):
+            if "enum" in sch and isinstance(sch.get("type"), list):
+                yield path
+            for k, v in sch.items():
+                yield from bad(v, f"{path}.{k}")
+        elif isinstance(sch, list):
+            for i, v in enumerate(sch):
+                yield from bad(v, f"{path}[{i}]")
+    found = [p for s in TOOL_SPECS + OT.SPECS + HP.SPECS for p in bad(s["input_schema"], s["name"])]
+    assert not found, found

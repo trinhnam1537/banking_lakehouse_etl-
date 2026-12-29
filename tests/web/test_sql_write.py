@@ -67,7 +67,7 @@ from tests.web.test_web_api import H, client, env   # noqa: E402,F401
 
 
 def platform_claims(fresh=True):
-    return {"sub": "p1", "email": "p@y.vn", "cognito:groups": ["data-platform"], "auth_time": time.time() - (0 if fresh else 3600)}
+    return {"sub": "p1", "email": "p@y.vn", "cognito:groups": ["data-platform"], "auth_time": time.time() - (0 if fresh else 5 * 3600)}
 
 
 def test_api_ghi_can_xac_thuc_lai_va_dung_phien_nguoi_bam(env, monkeypatch):

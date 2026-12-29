@@ -181,7 +181,7 @@ def test_api_xem_duoc_nhung_sua_phai_dang_nhap_lai_va_tam_dung(env, capsys):
     t = Table(_ckpt_items("corebank_trans", {"default": "4680946"}))
     _wire(env, t, {**JDBC, "paused": False})
     assert client(env).get("/api/ws/jobs/src.corebank_trans/checkpoint").status_code == 403          # nhân viên
-    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 3600})
+    c = client(env, claims={**PLATFORM, "auth_time": time.time() - 5 * 3600})
     v = c.get("/api/ws/jobs/src.corebank_trans/checkpoint").json()
     assert v["latest"]["watermarks"] == {"default": "4680946"} and v["blocked"].startswith("Tạm dừng lịch")
     body = {"action": "set", "watermarks": {"default": "4600000"}, "expect_updated_at": v["latest"]["updated_at"]}
