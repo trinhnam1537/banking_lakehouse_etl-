@@ -63,7 +63,7 @@ Kafka mở qua SSM khi cần xem topic hoặc lag.
 | `assistant.py` | Trả lời hiện dần, ẩn khách đối chứng, kiểm link (chỉ giữ link có trong kết quả tool); chọn bộ tool theo chế độ (nhân viên / data-platform) |
 | `help.py` | Trợ lý sử dụng (`/huong-dan`): tìm trong tài liệu fingraph-docs (kéo vào image lúc build, `FINGRAPH_HELP_DOCS`), trang app theo chế độ, danh mục bảng, kiểm SQL bằng EXPLAIN; không đọc dữ liệu, trích `[ref:<id>]` |
 | `ops_tools.py` | Tool vận hành CHỈ ĐỌC của trợ lý cho data-platform (gọi lại loader của trang Workspace / Giám sát), trích `[ops:<id>]` |
-| `aws_links.py` | Tool `aws_resources` của hai trợ lý (data-platform): danh mục tài nguyên AWS đọc thật (phiên chỉ liệt kê `WS.inventory_policy`, nhớ 10 phút), link Console đúng trang, lệnh AWS CLI, chuỗi trigger → Step Functions → Glue của từng job. `assistant.verify_links` bỏ mọi link trong câu trả lời không có trong kết quả tool |
+| `aws_links.py` | Tool `aws_resources` của hai trợ lý (data-platform): danh mục tài nguyên AWS đọc thật (phiên chỉ liệt kê `WS.inventory_policy`, nhớ 10 phút), link Console đúng trang, lệnh AWS CLI, lịch EventBridge Scheduler (`<prefix>-jobs/src-<job>`) và rule EventBridge, chuỗi lịch → trigger → Step Functions → Glue của từng job. `assistant.verify_links` bỏ mọi link trong câu trả lời không có trong kết quả tool |
 | `mlops.py` | Đọc báo cáo, duyệt, quay về bản cũ |
 | `ui/` | React + TypeScript (Vite) |
 

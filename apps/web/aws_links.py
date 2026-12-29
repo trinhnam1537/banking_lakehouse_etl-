@@ -20,6 +20,7 @@ KIND_VI = {
     "glue_trigger": "Glue trigger", "glue_crawler": "Glue crawler", "glue_workflow": "Glue workflow",
     "dynamodb_table": "DynamoDB table", "s3_bucket": "S3 bucket", "athena_workgroup": "Athena workgroup",
     "ec2_instance": "EC2 instance", "log_group": "CloudWatch log group",
+    "schedule": "EventBridge Scheduler schedule", "event_rule": "EventBridge rule",
 }
 KINDS = tuple(KIND_VI)
 # Mẫu link đã dùng trên các trang của app (bấm thử được); các loại còn lại dựng theo đường dẫn Console hiện hành.
@@ -28,7 +29,9 @@ TESTED = frozenset({"glue_job", "dynamodb_table", "log_group"})
 SPEC = {"name": "aws_resources", "strict": True,
         "description": "Tai nguyen AWS THAT cua du an (doc truc tiep tu AWS): ten, ARN, link AWS Console dung trang, lenh AWS CLI "
                        "(doc / kiem tra; voi job: ca lenh chay). Dung khi nguoi hoi xin link / ARN / lenh CLI cua Step Functions, "
-                       "Lambda, Glue job / trigger / crawler, bang DynamoDB, bucket S3, workgroup Athena, may EC2, log group. "
+                       "Lambda, Glue job / trigger / crawler, bang DynamoDB, bucket S3, workgroup Athena, may EC2, log group, lich chay "
+                       "(EventBridge Scheduler: kind schedule, ten '<group>/<lich>', lich sourcing = <prefix>-jobs/src-<job>) va rule "
+                       "EventBridge (kind event_rule, vd job-succeeded: job xong kich job sau). "
                        "job_id (src.x, slv.x, xfm.gold.x) tra them chuoi tai nguyen cua job do (trigger -> Step Functions -> Glue, "
                        "log, bang cau hinh, YAML) va link lan chay gan nhat. query: tu khoa ten (vd 'job-runner', 'trigger', "
                        "'corebank') hoac null; kind: loai hoac null.",
@@ -52,9 +55,16 @@ def _log_path(name: str) -> str:
     return quote(name, safe="").replace("%", "$25")
 
 
+def _sched(name: str) -> Tuple[str, str]:
+    """Tên schedule trong danh mục là '<group>/<tên>' (tên chỉ duy nhất trong group)."""
+    g, _, n = name.partition("/")
+    return (g, n) if n else ("default", g)
+
+
 def console(kind: str, name: str, arn: str, region: str) -> Optional[str]:
     c = f"https://{region}.console.aws.amazon.com"
     n = quote(name, safe="")
+    sg, sn = _sched(name)
     return {
         "state_machine": f"{c}/states/home?region={region}#/statemachines/view/{arn}",
         "lambda": f"{c}/lambda/home?region={region}#/functions/{n}",
@@ -67,12 +77,15 @@ def console(kind: str, name: str, arn: str, region: str) -> Optional[str]:
         "athena_workgroup": f"{c}/athena/home?region={region}#/workgroups/details/{n}",
         "ec2_instance": f"{c}/ec2/home?region={region}#InstanceDetails:instanceId={n}",
         "log_group": f"{c}/cloudwatch/home?region={region}#logsV2:log-groups/log-group/{_log_path(name)}",
+        "schedule": f"{c}/scheduler/home?region={region}#schedules/{quote(sg, safe='')}/{quote(sn, safe='')}",
+        "event_rule": f"{c}/events/home?region={region}#/eventbus/default/rules/{n}",
     }.get(kind)
 
 
 def cli(kind: str, name: str, arn: str, region: str, profile: str = PROFILE) -> List[str]:
     """Lệnh đọc / kiểm tra (không đổi gì). Tên log group bắt đầu bằng / : trong Git Bash đặt MSYS_NO_PATHCONV=1."""
     s = f" --region {region} --profile {profile}"
+    sg, sn = _sched(name)
     return {
         "state_machine": [f"aws stepfunctions describe-state-machine --state-machine-arn {arn}{s}",
                           f"aws stepfunctions list-executions --state-machine-arn {arn} --max-results 10{s}"],
@@ -86,6 +99,9 @@ def cli(kind: str, name: str, arn: str, region: str, profile: str = PROFILE) -> 
         "athena_workgroup": [f"aws athena get-work-group --work-group {name}{s}"],
         "ec2_instance": [f"aws ec2 describe-instances --instance-ids {name}{s}"],
         "log_group": [f"aws logs tail {name} --since 1h{s}"],
+        "schedule": [f"aws scheduler get-schedule --group-name {sg} --name {sn}{s}",
+                     f"aws scheduler list-schedules --group-name {sg}{s}"],
+        "event_rule": [f"aws events describe-rule --name {name}{s}", f"aws events list-targets-by-rule --rule {name}{s}"],
     }.get(kind, [])
 
 
@@ -170,10 +186,35 @@ def collect(session, prefix: str, region: str) -> Dict[str, Any]:
                     for g in _pages(c("logs"), "describe_log_groups", "logGroups", logGroupNamePrefix=pre)]
         return out
 
+    def schedules():
+        """List không trả biểu thức lịch: GetSchedule từng lịch của dự án (vài chục lịch; danh mục nhớ 10 phút)."""
+        sc = c("scheduler")
+        out = []
+        for x in _pages(sc, "list_schedules", "Schedules")[:80]:
+            g = x.get("GroupName") or "default"
+            if not (g.startswith(prefix) or x["Name"].startswith(prefix)):
+                continue
+            target = (x.get("Target") or {}).get("Arn", "").rsplit(":", 1)[-1]
+            try:
+                d = sc.get_schedule(GroupName=g, Name=x["Name"])
+                expr = f"{d.get('ScheduleExpression', '')} ({d.get('ScheduleExpressionTimezone') or 'UTC'})"
+            except Exception:  # noqa: BLE001
+                expr = ""
+            out.append(("schedule", f"{g}/{x['Name']}", x["Arn"],
+                        " · ".join(v for v in (expr, x.get("State"), target and f"goi {target}") if v)))
+        return out
+
+    def rules():
+        out = []
+        for r in _pages(c("events"), "list_rules", "Rules", NamePrefix=prefix):
+            what = r.get("ScheduleExpression") or ("theo su kien" if r.get("EventPattern") else "")
+            out.append(("event_rule", r["Name"], r["Arn"], " · ".join(v for v in (what, r.get("State"), r.get("Description") or "") if v)))
+        return out
+
     readers: Dict[str, Callable[[], List[Tuple[str, str, str, str]]]] = {
         "state_machine": sfn, "lambda": lam, "glue_job": glue_jobs, "glue_trigger": glue_triggers, "glue_crawler": glue_crawlers,
         "glue_workflow": glue_workflows, "dynamodb_table": ddb, "s3_bucket": s3, "athena_workgroup": athena, "ec2_instance": ec2,
-        "log_group": logs}
+        "log_group": logs, "schedule": schedules, "event_rule": rules}
     items: List[Dict[str, str]] = []
     errors: Dict[str, str] = {}
     with ThreadPoolExecutor(6) as ex:
@@ -225,6 +266,7 @@ def job_resources(job_id: str, detail: Dict[str, Any], links: Dict[str, str], pr
     s = f" --region {region} --profile {profile}"
     res: List[Dict[str, Any]] = []
     cmds: List[Dict[str, str]] = []
+    sched_note = None
     runs = detail.get("runs") or []
     glue = detail.get("glue_job") or next((r.get("glue_job") for r in runs if r.get("glue_job")), None)
     if head in ("src", "slv"):
@@ -234,6 +276,18 @@ def job_resources(job_id: str, detail: Dict[str, Any], links: Dict[str, str], pr
         cfg_t, log_t = tables[head]
         res += [row("dynamodb_table", cfg_t, a("dynamodb", f"table/{cfg_t}"), region, f"cau hinh job (khoa job_name = {name})", profile),
                 row("dynamodb_table", log_t, a("dynamodb", f"table/{log_t}"), region, "nhat ky chay RUN# / ORCH# / checkpoint CKPT#", profile)]
+        chain = f"{prefix}-job-succeeded"
+        res.append(row("event_rule", chain, a("events", f"rule/{chain}"), region,
+                       "job xong (chain=true) -> trigger kich job sau, vd src -> slv", profile))
+        if head == "src":
+            # Tên do orchestrator/schedule_sync.py đặt: group <prefix>-jobs, lịch src-<job> (chỉ có khi entry bật lịch, không tạm dừng)
+            sched = f"{prefix}-jobs/" + f"src-{name}"[:64]
+            on = detail.get("schedule_on") and detail.get("schedule") and not detail.get("paused")
+            if on:
+                res.append(row("schedule", sched, a("scheduler", f"schedule/{sched}"), region,
+                               f"lich {detail['schedule']} (UTC) -> goi {trig}", profile))
+            else:
+                sched_note = ("entry dang tam dung lich" if detail.get("paused") else "entry khong bat lich") + f": khong co schedule {sched}"
         payload = lambda extra: json.dumps({"job_id": job_id, **extra, "trigger": {"type": "manual", "user": "<ten-ban>"}})  # noqa: E731
         cmds += [{"label": "Chay thu (khong ghi du lieu)", "cmd": f"aws lambda invoke --function-name {trig} --cli-binary-format raw-in-base64-out "
                                                                f"--payload '{payload({'dry_run': True})}' out.json{s}"},
@@ -254,6 +308,8 @@ def job_resources(job_id: str, detail: Dict[str, Any], links: Dict[str, str], pr
     out = {"job_id": job_id, "resources": [{**r, "id": rid(r["kind"], f"{job_id}|{r['name']}")} for r in res], "commands": cmds,
            "last_run": {"run_id": last.get("run_id"), "status": last.get("status"), "started_at": last.get("started_at")} if last else None,
            "links": {k: v for k, v in links.items() if v}}
+    if sched_note:
+        out["schedule_note"] = sched_note
     if last.get("glue_run_id") and glue:
         out["commands"].append({"label": "Log loi lan chay gan nhat", "cmd": f"aws logs tail /aws-glue/jobs/error --log-stream-names "
                                                                              f"{last['glue_run_id']} --since 7d{s}"})
