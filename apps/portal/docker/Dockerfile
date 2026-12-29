@@ -8,10 +8,18 @@ RUN npm ci --no-audit --no-fund
 COPY apps/web/ui ./
 RUN npm run build
 
+# Tài liệu cho trợ lý sử dụng (apps/web/help.py): repo fingraph-docs (public), bản main lúc build. ADD một URL tải lại mỗi
+# lần build và chỉ dùng cache khi nội dung không đổi, nên image luôn mang tài liệu mới nhất. Bỏ bao-cao (kết quả đánh giá).
+FROM --platform=$BUILDPLATFORM node:22-slim AS docs
+ADD https://github.com/trinhnam1537/fingraph-docs/archive/refs/heads/main.tar.gz /tmp/docs.tgz
+RUN mkdir /docs && tar -xzf /tmp/docs.tgz -C /docs --strip-components=1 && rm -rf /docs/bao-cao \
+    && find /docs -type f ! -name "*.md" -delete && test -f /docs/etl/WORKSPACE-APP.md
+
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    FINGRAPH_PERSONAS=analyst FINGRAPH_PROVIDER=bedrock-runtime AWS_DEFAULT_REGION=ap-southeast-1
+    FINGRAPH_PERSONAS=analyst FINGRAPH_PROVIDER=bedrock-runtime AWS_DEFAULT_REGION=ap-southeast-1 \
+    FINGRAPH_HELP_DOCS=/app/help_docs
 
 WORKDIR /app
 COPY apps/portal/requirements.txt /tmp/req.txt
@@ -22,6 +30,7 @@ RUN pip install -r /tmp/req.txt -r /tmp/req-web.txt && useradd -m -u 10001 porta
 COPY --chown=portal apps ./apps
 COPY --chown=portal --from=ui /ui/dist ./apps/web/ui/dist
 COPY --chown=portal agent ./agent
+COPY --chown=portal --from=docs /docs ./help_docs
 COPY --chown=portal recsys ./recsys
 COPY --chown=portal transforms/__init__.py transforms/main.py ./transforms/
 COPY --chown=portal transforms/onto ./transforms/onto

@@ -18,5 +18,6 @@ wait_ok "http://127.0.0.1:8501/healthz"
 same "healthcheck" "$(docker exec portal-smoke python apps/portal/docker/healthcheck.py && echo 0)" 0
 same "trang React" "$(curl -s "http://127.0.0.1:8501/" | grep -c '<div id="root">')" 1
 same "chua cau hinh dang nhap thi khong mo du lieu" "$(code http://127.0.0.1:8501/api/me)" 503
+same "tai lieu cho tro ly su dung" "$(docker exec portal-smoke python -c 'from apps.web import help as H; i = H.index(); print(len(i.docs) > 300 and any(d["path"] == "etl/WORKSPACE-APP.md" for d in i.docs))')" True
 same "khong con Streamlit" "$(docker exec portal-smoke python -c 'import importlib.util as u; print(u.find_spec("streamlit") is None)')" True
 same "profile role khach" "$(docker exec portal-smoke sh -c 'grep -c fg-customer-2 $HOME/.aws/config')" 1
