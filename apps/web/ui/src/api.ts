@@ -87,7 +87,7 @@ export type Online = {
 
 // ---------------------------------------------------------------- Dữ liệu (danh mục + SQL)
 export type Column = { name: string; type: string; partition?: boolean };
-export type Catalog = { role: string; databases: { database: string; description: string; tables: { name: string; columns: Column[]; updated: string; format: string | null }[] }[] };
+export type Catalog = { role: string; databases: { database: string; description: string; layer?: string; layer_label?: string; tables: { name: string; columns: Column[]; updated: string; format: string | null }[] }[] };
 export type Cell = string | number | boolean | null;
 export type ChResult = { state: "SUCCEEDED" | "FAILED"; error?: string; columns?: { name: string; type: string }[]; rows?: Cell[][]; truncated?: boolean; total_ms: number; limit_added?: boolean; sql: string };
 export type ChSchema = { engine: "clickhouse"; databases: { database: string; tables: { name: string; engine: string; rows: number | null; bytes: number | null; sorting_key: string | null; comment: string | null; columns: { name: string; type: string; partition: boolean; key: boolean }[] }[] }[] };

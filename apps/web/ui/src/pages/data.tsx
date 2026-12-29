@@ -47,11 +47,16 @@ function Tree({ cat, onPick, onInsert, ch = false }: { cat: Catalog; onPick: (db
     ...d, tables: d.tables.filter((t) => !f || `${d.database}.${t.name}`.includes(f) || t.columns.some((c) => c.name.toLowerCase().includes(f))),
   })).filter((d) => d.tables.length || (!f && !d.tables.length) || d.database.includes(f)), [cat, f]);
   const total = cat.databases.reduce((n, d) => n + d.tables.length, 0);
-  return (
-    <aside className="panel catalog" aria-label="Danh mục dữ liệu">
-      <div><b>{ch ? "ClickHouse" : "Danh mục"}</b> <small>{cat.databases.length} database · {int(total)} bảng</small></div>
-      <input type="search" placeholder="Tìm bảng hoặc cột" value={find} onChange={(e) => setFind(e.target.value)} />
-      <div className="tree">{dbs.map((d) => (
+  // Tầng (bronze, silver, gold, pre-train, ontology...) là cấp trên cùng, backend đã xếp theo dòng chảy dữ liệu
+  const layers = useMemo(() => {
+    const out: { key: string; label: string; dbs: typeof dbs }[] = [];
+    for (const d of dbs) {
+      const key = d.layer ?? "", last = out[out.length - 1];
+      if (last && last.key === key) last.dbs.push(d); else out.push({ key, label: d.layer_label ?? key, dbs: [d] });
+    }
+    return out;
+  }, [dbs]);
+  const db = (d: (typeof dbs)[number]) => (
         <details key={d.database} open={!!f}>
           <summary><span>{d.database}</span><small>{d.tables.length}</small></summary>
           {!d.tables.length && <small className="note">Không được xem bảng nào trong database này.</small>}
@@ -68,7 +73,18 @@ function Tree({ cat, onPick, onInsert, ch = false }: { cat: Catalog; onPick: (db
             </details>
           ))}
         </details>
-      ))}</div>
+  );
+  return (
+    <aside className="panel catalog" aria-label="Danh mục dữ liệu">
+      <div><b>{ch ? "ClickHouse" : "Danh mục"}</b> <small>{layers.length > 1 ? `${layers.length} tầng · ` : ""}{cat.databases.length} database · {int(total)} bảng</small></div>
+      <input type="search" placeholder="Tìm bảng hoặc cột" value={find} onChange={(e) => setFind(e.target.value)} />
+      <div className="tree">{layers.length > 1 || layers[0]?.key
+        ? layers.map((l) => (
+          <details key={l.key} className="layer" open>
+            <summary><span>{l.label}</span><small>{l.dbs.length} db · {int(l.dbs.reduce((n, d) => n + d.tables.length, 0))} bảng</small></summary>
+            <div className="layer-dbs">{l.dbs.map(db)}</div>
+          </details>))
+        : dbs.map(db)}</div>
     </aside>
   );
 }
