@@ -48,7 +48,7 @@ function Answer({ t, sql = false }: { t: Turn; sql?: boolean }) {
   );
   return (
     <>
-      {t.grounded === false && <Notice tone="warn" title="Câu trả lời có số liệu không khớp dữ liệu đã tra">Đừng dùng làm căn cứ.</Notice>}
+      {t.grounded === false && <Notice tone="warn" title="Câu trả lời có trích dẫn không khớp dữ liệu đã tra">Đừng dùng làm căn cứ.</Notice>}
       <Md text={stripCites(t.text)} sql={sql} links onConsole={ops ? aws.open : undefined} />
     </>
   );
