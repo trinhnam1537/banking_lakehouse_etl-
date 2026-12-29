@@ -111,3 +111,24 @@ def test_data_platform_co_tool_van_hanh_nhan_vien_thi_khong(env):
     c = client(env)
     _events(c.post("/api/assistant", headers=H, json={"question": "Khách 3?"}))
     assert seen["tools"] == "StaffTools" and seen["specs"] == [] and seen["system"] is None
+
+
+def _strict_budget(specs):
+    """(số tool strict, số tham số union) như API đếm cho Claude <= 5.5: tối đa 20 và 16 mỗi request."""
+    def unions(sch):
+        n = 0
+        for v in (sch.get("properties") or {}).values():
+            n += isinstance(v.get("type"), list) or "anyOf" in v
+            if v.get("type") == "object":
+                n += unions(v)
+        return n
+    strict = [s for s in specs if s.get("strict")]
+    return len(strict), sum(unions(s["input_schema"]) for s in strict)
+
+
+def test_moi_tro_ly_trong_gioi_han_tool_strict_cua_model():
+    from agent.tools import TOOL_SPECS
+    from apps.web import help as HP
+    for specs in (TOOL_SPECS, TOOL_SPECS + OT.SPECS, HP.SPECS):
+        n, u = _strict_budget(specs)
+        assert n <= 20 and u <= 16, (n, u)
