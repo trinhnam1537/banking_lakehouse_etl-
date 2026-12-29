@@ -1,10 +1,10 @@
 """Lọc cảnh báo AML: đặc trưng luật, đặc trưng đồ thị, chỉ số xếp hạng, luật cùng chủ (dữ liệu giả, không chạm AWS)."""
 
-import numpy as np
-import pandas as pd
 import pytest
 
-pytest.importorskip("sklearn")
+pytest.importorskip("sklearn")  # job Python 3.9 (Glue) không có numpy / sklearn
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 from risk import aml_triage as A  # noqa: E402
 
 

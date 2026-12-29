@@ -1,10 +1,10 @@
 """Rủi ro tín dụng Berka: cắt thời gian và liên đới của đặc trưng đồ thị (dữ liệu giả, không chạm AWS)."""
 
-import numpy as np
-import pandas as pd
 import pytest
 
-pytest.importorskip("sklearn")
+pytest.importorskip("sklearn")  # job Python 3.9 (Glue) không có numpy / sklearn
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 from risk import credit_berka as C  # noqa: E402
 from risk.stats import corrected_ttest  # noqa: E402
 
