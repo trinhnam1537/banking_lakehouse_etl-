@@ -28,7 +28,7 @@ bị từ chối đăng nhập (`no_client`).
 | Trang | Làm được gì |
 |---|---|
 | Tư vấn khách | Tìm khách, lời chào và lý do, vì sao không chào sản phẩm khác, ghi phản hồi; hồ sơ 360 và đồ thị quan hệ |
-| Trợ lý AI | Câu trả lời hiện dần, trích dẫn bấm được về nguồn. Nhóm data-platform có thêm tool vận hành chỉ đọc: job, lần chạy lỗi, log, checkpoint, độ tươi, streaming, SQL lake / ClickHouse |
+| Trợ lý AI | Câu trả lời hiện dần. Không hiện trích dẫn, nhưng server vẫn kiểm mọi con số với kết quả tool (`agent/grounding.py`) và cảnh báo nếu lệch. Nhóm data-platform có thêm tool vận hành chỉ đọc: job, lần chạy lỗi, log, checkpoint, độ tươi, streaming, SQL lake / ClickHouse |
 | Chiến dịch | Chọn khách cho một sản phẩm, ước tính kết quả, tải CSV |
 | Trùng tên cấm vận, Gian lận thẻ | Hàng đợi AML; chất lượng luật cảnh báo |
 | Vòng đời mô hình | Báo cáo từng lượt huấn luyện, đánh giá và độ lệch; duyệt / quay về bản cũ (chỉ `data-platform`) |
@@ -49,7 +49,7 @@ Kafka mở qua SSM khi cần xem topic hoặc lag.
 - **Duyệt mô hình cần biết đích danh ai bấm.** Từ chối khi lượt đó không chờ duyệt, khi bản đang phục vụ đã đổi, hoặc khi có vòng khác đang chạy.
 - **Hai trợ lý, hai việc.** Trợ lý dữ liệu (`/tro-ly`) trả lời từ dữ liệu. Trợ lý sử dụng (`/huong-dan`) chỉ hướng dẫn cách dùng hệ thống và viết / kiểm câu SQL (EXPLAIN, không quét dữ liệu); người dùng tự chạy câu ở trang Dữ liệu. Tài liệu hạ tầng (`ha-tang/`, runbook) chỉ hiện cho nhóm data-platform. Hai trợ lý dùng chung hạn mức câu hỏi.
 - **Trợ lý không thao tác.** Với data-platform nó đọc job, log, checkpoint, streaming và chạy SQL chỉ đọc (câu SQL của agent ghi audit `assistant_sql`); chạy, dừng, sửa checkpoint hay config vẫn chỉ qua nút trên app, có xác thực lại MFA.
-- **Bản nháp của trợ lý chưa được kiểm chứng.** Chữ hiện dần là nháp; câu cuối mới qua bước kiểm trích dẫn và thay nháp.
+- **Bản nháp của trợ lý chưa được kiểm chứng.** Chữ hiện dần là nháp; câu cuối mới qua bước kiểm số liệu và thay nháp.
 - Yêu cầu ghi phải có header `x-fingraph: 1`. Phiên đăng nhập sống 12 giờ. Mỗi hành động đáng kể (kể cả mỗi câu SQL) là một dòng `[audit]`.
 
 ## Mã nguồn

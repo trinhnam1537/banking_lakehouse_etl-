@@ -180,10 +180,6 @@ td button { min-height: 32px; padding: 0 12px; white-space: nowrap; }
 .steps .now { color: var(--ink); animation: wait 1s ease-in-out infinite alternate; }
 .steps .now::before { content: "•"; color: var(--brand); }
 .draft { margin-top: 12px; color: var(--ink-2); }
-.sources { padding-top: 10px; border-top: 1px solid var(--line); font-size: .9rem; }
-.sources summary { cursor: pointer; font-weight: 500; }
-.sources ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; }
-.sources small { display: block; }
 .ask { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 0 14px; background: var(--bg); }
 .ask textarea { resize: none; }
 .ask small { grid-column: 1 / -1; }

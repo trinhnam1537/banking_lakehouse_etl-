@@ -43,7 +43,7 @@ TOOL_VI = {"search_docs": "Tìm trong tài liệu", "read_doc": "Đọc tài li�
 PAGES: List[Tuple[str, str, str, str]] = [
     ("/", "Trang chủ", "staff", "Tóm tắt tháng chấm gợi ý, số khách, phiên bản mô hình đang phục vụ."),
     ("/khach", "Tư vấn khách", "staff", "Tìm khách theo mã; tab Gợi ý (sản phẩm nên chào, lý do), tab Hồ sơ 360 (tài khoản, sản phẩm, quan hệ trên đồ thị)."),
-    ("/tro-ly", "Trợ lý dữ liệu", "staff", "Hỏi đáp trên dữ liệu (đồ thị, gold, gợi ý); với data-platform thêm job, log, checkpoint, streaming. Có trích nguồn."),
+    ("/tro-ly", "Trợ lý dữ liệu", "staff", "Hỏi đáp trên dữ liệu (đồ thị, gold, gợi ý); với data-platform thêm job, log, checkpoint, streaming. Số liệu được kiểm tự động với dữ liệu đã tra."),
     ("/huong-dan", "Trợ lý sử dụng", "staff", "Trang này: hỏi cách dùng hệ thống, bảng nào ở đâu, nhờ viết / kiểm câu SQL."),
     ("/chien-dich", "Chiến dịch", "staff", "Danh sách khách nên chào theo sản phẩm, tải danh sách."),
     ("/mo-hinh", "Vòng đời mô hình", "staff", "Phiên bản mô hình, báo cáo đánh giá, vòng huấn luyện tuần; data-platform duyệt / quay lui."),
