@@ -21,6 +21,8 @@ export const MON_KEYS = [["mon"], ["ws", "jobs"]];
 // ---------------------------------------------------------------- mở AWS Console đúng trang (liên kết đăng nhập 1 giờ, chỉ xem)
 type ConsoleApi = { open: (destination: string) => void; busy: boolean };
 const ConsoleCtx = createContext<ConsoleApi>({ open: () => undefined, busy: false });
+/** Mở AWS Console đúng trang qua app (trong ConsoleProvider). */
+export const useConsole = () => useContext(ConsoleCtx);
 
 /** Bọc trang: link AWS trong bảng đi qua /api/ws/console (cần xác thực lại), lỗi hiện một chỗ trên đầu trang. */
 export function ConsoleProvider({ children }: { children: ReactNode }) {

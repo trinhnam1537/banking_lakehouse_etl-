@@ -10,6 +10,8 @@ import json
 import re
 from typing import Any, Callable, Dict, List, Optional
 
+from apps.web import aws_links as AL
+
 LIST_MAX = 40
 STR_MAX = 800
 OUT_MAX = 60_000                       # ký tự JSON trả cho model mỗi lần gọi tool
@@ -24,7 +26,8 @@ _ERRLINE = re.compile(r"error|exception|traceback|failed|lỗi", re.IGNORECASE)
 TOOL_VI = {"platform_overview": "Đọc tình trạng nền tảng", "list_jobs": "Đọc danh sách job", "job_detail": "Đọc chi tiết job",
            "run_logs": "Đọc log lần chạy", "failed_runs": "Đọc các lần chạy lỗi", "freshness": "Đọc độ tươi bảng",
            "checkpoint": "Đọc checkpoint", "streaming_status": "Đọc tình trạng streaming", "lake_sql": "Truy vấn lake (Athena)",
-           "clickhouse_sql": "Truy vấn ClickHouse", "lineage": "Đọc dòng dữ liệu"}
+           "clickhouse_sql": "Truy vấn ClickHouse", "lineage": "Đọc dòng dữ liệu",
+           "aws_resources": "Tra tài nguyên AWS (link, lệnh CLI)"}
 
 RULES = """
 Nguoi hoi thuoc NHOM DATA-PLATFORM. Ngoai cau hoi nghiep vu, ban tra loi ca cau hoi van hanh: job sourcing (src.*), silver
@@ -41,7 +44,7 @@ Nguoi hoi thuoc NHOM DATA-PLATFORM. Ngoai cau hoi nghiep vu, ban tra loi ca cau 
 18. lake_sql: Athena (Trino) duoi persona data engineer chi doc, toi da 200 dong; loc theo partition / thoi gian truoc.
    Bang Iceberg co bang meta "<bang>$snapshots", "$history", "$partitions", "$files". clickhouse_sql: ClickHouse realtime
    (database rt), chi doc, toi da 30 giay / 256 MB: luon loc theo thoi gian va co LIMIT; xem bang bang SHOW TABLES FROM rt.
-"""
+""" + AL.RULES
 
 _S = {"type": "string"}
 _NS = {"type": ["string", "null"]}
@@ -61,7 +64,8 @@ SPECS: List[Dict[str, Any]] = [
           ["layer", "status", "text"]),
     _spec("job_detail", "Chi tiet mot job: config dang chay (DynamoDB), lich, tam dung, 10 lan chay gan nhat (loi, so dong), duong "
           "dan landing / bang dich, va flow (nguon -> landing -> silver -> transform -> app). job_id vd src.corebank_trans, "
-          "slv.corebank_trans, xfm.gold.reco_topk.", {"job_id": _S}, ["job_id"]),
+          "slv.corebank_trans, xfm.gold.reco_topk. Link Console / lenh CLI cua job: dung aws_resources(job_id).",
+          {"job_id": _S}, ["job_id"]),
     _spec("run_logs", "Log CloudWatch cua mot lan chay (run_id lay tu job_detail). stream: error (stderr, loi) | output. Tra cac "
           "dong cuoi va dong co chu error/exception.",
           {"job_id": _S, "run_id": _S, "stream": {"type": "string", "enum": ["error", "output"]}}, ["job_id", "run_id", "stream"]),
@@ -79,6 +83,7 @@ SPECS: List[Dict[str, Any]] = [
           "track_a_*). Toi da 200 dong.", {"sql": _S}, ["sql"]),
     _spec("clickhouse_sql", "SQL CHI DOC tren ClickHouse realtime (database rt: card_events, alerts, ...). SELECT / WITH / SHOW / "
           "DESCRIBE / EXPLAIN, mot cau. Toi da 30 giay, 256 MB.", {"sql": _S}, ["sql"]),
+    AL.SPEC,
 ]
 NAMES = frozenset(s["name"] for s in SPECS)
 
@@ -87,12 +92,12 @@ class Refused(ValueError):
     """Tham số sai hoặc hệ thống từ chối: trả cho model như lỗi tool để nó tự sửa."""
 
 
-def trim(o: Any, cap: int = LIST_MAX) -> Any:
-    """Gọn cho model: bỏ trường rỗng và link Console, cắt danh sách dài và chuỗi dài."""
+def trim(o: Any, cap: int = LIST_MAX, links: bool = False) -> Any:
+    """Gọn cho model: bỏ trường rỗng và link Console (trừ aws_resources: links=True), cắt danh sách dài và chuỗi dài."""
     if isinstance(o, dict):
-        return {k: trim(v, cap) for k, v in o.items() if v not in (None, "", [], {}) and k != "links"}
+        return {k: trim(v, cap, links) for k, v in o.items() if v not in (None, "", [], {}) and (links or k != "links")}
     if isinstance(o, (list, tuple)):
-        out = [trim(x, cap) for x in list(o)[:cap]]
+        out = [trim(x, cap, links) for x in list(o)[:cap]]
         if len(o) > cap:
             out.append(f"... con {len(o) - cap} muc nua")
         return out
@@ -133,13 +138,14 @@ def label(name: str, a: Dict[str, Any]) -> str:
             "failed_runs": f"Lần chạy lỗi {a.get('days')} ngày", "freshness": "Độ tươi bảng và backlog",
             "checkpoint": f"Checkpoint {a.get('job_id')}", "streaming_status": "Tình trạng luồng streaming thẻ",
             "lineage": f"Dòng dữ liệu qua {a.get('node')}", "lake_sql": f"Athena: {str(a.get('sql') or '')[:160]}",
-            "clickhouse_sql": f"ClickHouse: {str(a.get('sql') or '')[:160]}"}.get(name, name)
+            "clickhouse_sql": f"ClickHouse: {str(a.get('sql') or '')[:160]}",
+            "aws_resources": f"Tài nguyên AWS {a.get('job_id') or a.get('query') or a.get('kind') or ''}".strip()}.get(name, name)
 
 
 SOURCE = {"platform_overview": "giám sát", "list_jobs": "DynamoDB job-config / job-log", "job_detail": "DynamoDB job-config / job-log",
           "run_logs": "CloudWatch Logs", "failed_runs": "DynamoDB job-log", "freshness": "giám sát", "checkpoint": "DynamoDB src-job-log",
           "streaming_status": "máy Kafka (SSM, chỉ đọc)", "lineage": "entry cấu hình", "lake_sql": "Athena (data engineer, chỉ đọc)",
-          "clickhouse_sql": "ClickHouse (chỉ đọc)"}
+          "clickhouse_sql": "ClickHouse (chỉ đọc)", "aws_resources": "AWS (liệt kê tài nguyên, chỉ đọc)"}
 
 
 def run(name: str, a: Dict[str, Any], ops: Dict[str, Callable[..., Any]], who: str) -> Dict[str, Any]:
@@ -202,12 +208,29 @@ def run(name: str, a: Dict[str, Any], ops: Dict[str, Callable[..., Any]], who: s
         out = ops["lake_sql"](str(a.get("sql") or ""))
     elif name == "clickhouse_sql":
         out = ops["clickhouse_sql"](str(a.get("sql") or ""), who)
+    elif name == "aws_resources":
+        out = aws_resources(a, ops)
     else:
         raise Refused(f"khong co tool {name}")
-    out = trim(out if isinstance(out, dict) else {"rows": out}, SQL_ROWS if name in ("lake_sql", "clickhouse_sql") else LIST_MAX)
+    out = trim(out if isinstance(out, dict) else {"rows": out}, SQL_ROWS if name in ("lake_sql", "clickhouse_sql") else LIST_MAX,
+               links=name == "aws_resources")
     text = json.dumps(out, ensure_ascii=False, default=str)
     if len(text) > OUT_MAX:
         out = {"truncated": True, "note": "ket qua qua dai, da cat; hay hoi hep hon (loc job, it cot hon)", "head": text[:OUT_MAX]}
     out["cite_id"] = cite_id(name, a)
     out["as_of_utc"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     return out
+
+
+def aws_resources(a: Dict[str, Any], ops: Dict[str, Callable[..., Any]]) -> Dict[str, Any]:
+    """Dùng chung cho trợ lý dữ liệu và trợ lý sử dụng (nhóm data-platform). ops["aws"]() -> danh mục (aws_links.collect, có cache),
+    ops["job_aws"](job_id) -> chuỗi tài nguyên của job (aws_links.job_resources). Kết quả giữ nguyên link: không qua trim."""
+    jid = str(a.get("job_id") or "").strip()
+    if jid:
+        out = ops["job_aws"](_job(jid))
+        if a.get("query") or a.get("kind"):
+            out["search"] = AL.search(ops["aws"](), a.get("query"), a.get("kind"))
+        return out
+    if not a.get("query") and not a.get("kind"):
+        raise Refused("can query, kind hoac job_id")
+    return AL.search(ops["aws"](), a.get("query"), a.get("kind"))

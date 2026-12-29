@@ -6,6 +6,7 @@ import { stripCites } from "../cite";
 import { Md } from "../md";
 import { Notice, Page } from "../ui";
 import { recentCustomers } from "./customer";
+import { ConsoleProvider, useConsole } from "./monitor/common";
 
 type Turn = { q: string; steps: string[]; draft: string; text?: string; grounded?: boolean; error?: string };
 type Kind = "data" | "help";
@@ -36,6 +37,7 @@ class Store {
 const stores: Record<Kind, Store> = { data: new Store("data"), help: new Store("help") };
 
 function Answer({ t, sql = false }: { t: Turn; sql?: boolean }) {
+  const aws = useConsole(), ops = useMe().mode === "platform";
   if (t.error) return <Notice tone="bad" title={t.error} />;
   if (t.text === undefined) return (
     <div aria-live="polite">
@@ -47,7 +49,7 @@ function Answer({ t, sql = false }: { t: Turn; sql?: boolean }) {
   return (
     <>
       {t.grounded === false && <Notice tone="warn" title="Câu trả lời có số liệu không khớp dữ liệu đã tra">Đừng dùng làm căn cứ.</Notice>}
-      <Md text={stripCites(t.text)} sql={sql} />
+      <Md text={stripCites(t.text)} sql={sql} links onConsole={ops ? aws.open : undefined} />
     </>
   );
 }
@@ -65,11 +67,11 @@ function Chat({ store, title, lead, samples, placeholder }: { store: Store; titl
   return (
     <Page title={title} lead={lead}
       actions={list.length > 0 && !busy && <button type="button" onClick={() => store.set([])}>Xoá hội thoại</button>}>
-      <div className="chat">
+      <ConsoleProvider><div className="chat">
         {!list.length && <div className="jobs">{samples.map((s) => <button key={s} type="button" onClick={() => send(s)}>{s}</button>)}</div>}
         {list.map((t, i) => <article key={i}><h2>{t.q}</h2><Answer t={t} sql={store.kind === "help"} /></article>)}
         <div ref={end} />
-      </div>
+      </div></ConsoleProvider>
       <form className="ask" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <textarea value={text} rows={2} maxLength={1000} aria-label="Câu hỏi" placeholder={placeholder} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
