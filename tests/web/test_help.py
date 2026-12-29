@@ -142,4 +142,4 @@ def test_model_re_theo_tro_ly_va_haiku_khong_gui_thinking(env, docs):
     c = client(env)
     _events(c.post("/api/help", headers=H, json={"question": "Tải CSV ở đâu?"}))
     _events(c.post("/api/assistant", headers=H, json={"question": "Khách 3?"}))
-    assert seen == [AS.HELP_MODEL, AS.DATA_MODEL] and "haiku" in AS.HELP_MODEL and "sonnet" in AS.DATA_MODEL
+    assert seen == [AS.HELP_MODEL, AS.DATA_MODEL] and "haiku" in AS.HELP_MODEL and "opus-4-6" in AS.DATA_MODEL

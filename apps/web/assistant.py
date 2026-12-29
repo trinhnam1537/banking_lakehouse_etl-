@@ -23,7 +23,8 @@ from recsys.v2.online import in_holdout
 
 # Model của app (chỉ khi gọi qua bedrock-runtime; agent/eval vẫn dùng Opus 4.6 mặc định của agent/loop.py để số liệu lặp lại được).
 # Kiểm 12-29 trên tài khoản: Sonnet 4.6, Haiku 4.5, Opus 4.6 gọi được; Sonnet 5.5, Haiku 5.5 bị 403 (chưa được cấp).
-DATA_MODEL = os.environ.get("FINGRAPH_AI_MODEL", "global.anthropic.claude-sonnet-4-6")
+# Trợ lý dữ liệu giữ Opus 4.6 (cùng model đánh giá 90%): trên app, Sonnet 4.6 trượt kiểm trích dẫn ở câu demo "Nên chào gì cho Khách 2" (12-29, chưa so lại hai model trên cùng dữ liệu).
+DATA_MODEL = os.environ.get("FINGRAPH_AI_MODEL", "global.anthropic.claude-opus-4-6-v1")
 HELP_MODEL = os.environ.get("FINGRAPH_HELP_MODEL", "global.anthropic.claude-haiku-4-5-20251001-v1:0")
 HEARTBEAT_S = 10                       # CloudFront cắt kết nối sau 60 giây im lặng
 MODEL_SILENCE_S = 60
