@@ -67,6 +67,15 @@ def _session(lambda_boom=None):
         "logs": _Client({"describe_log_groups": lambda kw: [{"logGroups": [
             {"logGroupName": "/aws-glue/jobs/error", "arn": f"arn:aws:logs:{R}:{ACCT}:log-group:/aws-glue/jobs/error:*"}]}]
             if kw["logGroupNamePrefix"] == "/aws-glue/jobs" else [{"logGroups": []}]}),
+        "scheduler": _Client({"list_schedules": [{"Schedules": [
+            {"Name": "src-corebank_trans", "GroupName": f"{P}-jobs", "State": "ENABLED",
+             "Arn": f"arn:aws:scheduler:{R}:{ACCT}:schedule/{P}-jobs/src-corebank_trans", "Target": {"Arn": f"arn:aws:lambda:{R}:{ACCT}:function:{P}-trigger"}},
+            {"Name": f"{P}-recsys-weekly", "GroupName": "default", "State": "DISABLED", "Arn": "arn:sch:recsys"},
+            {"Name": "cua-nguoi-khac", "GroupName": "default", "State": "ENABLED", "Arn": "arn:sch:x"}]}]},
+            calls={"get_schedule": {"ScheduleExpression": "rate(15 minutes)", "ScheduleExpressionTimezone": "UTC"}}),
+        "events": _Client({"list_rules": lambda kw: [{"Rules": [
+            {"Name": f"{P}-job-succeeded", "Arn": f"arn:aws:events:{R}:{ACCT}:rule/{P}-job-succeeded", "State": "ENABLED",
+             "EventPattern": "{}", "Description": "chain"}] if kw.get("NamePrefix") == P else []}]}),
     })
 
 
@@ -91,6 +100,19 @@ def test_link_console_dung_vung_va_mo_duoc_qua_app():
     assert AL.cli("glue_job", "j", "", R)[0] == f"aws glue get-job --job-name j --region {R} --profile fg-de-mcp"
 
 
+def test_lich_scheduler_va_rule_eventbridge():
+    inv = AL.collect(_session(), P, R)
+    sch = {i["name"]: i for i in inv["items"] if i["kind"] == "schedule"}
+    assert set(sch) == {f"{P}-jobs/src-corebank_trans", f"default/{P}-recsys-weekly"}
+    assert "rate(15 minutes) (UTC)" in sch[f"{P}-jobs/src-corebank_trans"]["detail"] and f"goi {P}-trigger" in sch[f"{P}-jobs/src-corebank_trans"]["detail"]
+    r = AL.search(inv, "corebank", "schedule")["rows"][0]
+    assert r["console"].endswith(f"#schedules/{P}-jobs/src-corebank_trans") and MN.console_destination_ok(r["console"])
+    assert r["cli"][0] == f"aws scheduler get-schedule --group-name {P}-jobs --name src-corebank_trans --region {R} --profile fg-de-mcp"
+    rule = AL.search(inv, "succeeded", "event_rule")["rows"][0]
+    assert rule["console"].endswith(f"#/eventbus/default/rules/{P}-job-succeeded") and "theo su kien" in rule["detail"]
+    assert AL.cli("event_rule", "r", "", R)[1].startswith("aws events list-targets-by-rule --rule r ")
+
+
 def test_tim_theo_tu_khoa_va_loai():
     inv = AL.collect(_session(), P, R)
     out = AL.search(inv, "runner", None)
@@ -113,6 +135,14 @@ def test_chuoi_tai_nguyen_cua_job_sourcing_va_transform():
     assert out["links"]["sfn"].endswith(run["execution_arn"]) and "yaml" in out["links"]
     cmds = " ".join(c["cmd"] for c in out["commands"])
     assert '"job_id": "src.corebank_trans"' in cmds and '"dry_run": true' in cmds and "--log-stream-names jr_1" in cmds
+    assert ("event_rule", f"{P}-job-succeeded") in kinds and out["schedule_note"].startswith("entry khong bat lich")
+    on = AL.job_resources("src.corebank_trans", {"runs": [run], "schedule": "rate(15 minutes)", "schedule_on": True}, links, P, R, ACCT,
+                          tables, lambda n: f"{P}-gold-spark")
+    s = next(r for r in on["resources"] if r["kind"] == "schedule")
+    assert s["name"] == f"{P}-jobs/src-corebank_trans" and "schedule_note" not in on
+    paused = AL.job_resources("src.corebank_trans", {"runs": [], "schedule": "rate(15 minutes)", "schedule_on": True, "paused": True},
+                              {}, P, R, ACCT, tables, lambda n: f"{P}-gold-spark")
+    assert "tam dung" in paused["schedule_note"] and not any(r["kind"] == "schedule" for r in paused["resources"])
     x = AL.job_resources("xfm.gold.aml_detect", {"runs": []}, {}, P, R, ACCT, tables, lambda n: f"{P}-gold-spark")
     assert [r["name"] for r in x["resources"]][0] == f"{P}-gold-spark"
     assert "--TRANSFORM" in x["commands"][0]["cmd"] and "gold.aml_detect" in x["commands"][0]["cmd"]

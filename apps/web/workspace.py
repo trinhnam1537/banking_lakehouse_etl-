@@ -125,7 +125,9 @@ def inventory_policy() -> Dict[str, Any]:
     """Danh mục tài nguyên cho trợ lý AI (apps/web/aws_links.py): chỉ các lệnh liệt kê, không đọc nội dung, không ghi."""
     return {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Resource": "*", "Action": [
         "states:ListStateMachines", "lambda:ListFunctions", "glue:GetJobs", "glue:GetTriggers", "glue:GetCrawlers", "glue:ListWorkflows",
-        "dynamodb:ListTables", "s3:ListAllMyBuckets", "athena:ListWorkGroups", "ec2:DescribeInstances", "logs:DescribeLogGroups"]}]}
+        "dynamodb:ListTables", "s3:ListAllMyBuckets", "athena:ListWorkGroups", "ec2:DescribeInstances", "logs:DescribeLogGroups",
+        # GetSchedule: List của Scheduler không trả biểu thức lịch (role DE chỉ đọc được lịch / rule mang tiền tố dự án)
+        "scheduler:ListSchedules", "scheduler:GetSchedule", "events:ListRules"]}]}
 
 
 def status_policy(prefix: str = D.PREFIX) -> Dict[str, Any]:
