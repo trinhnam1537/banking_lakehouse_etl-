@@ -8,7 +8,7 @@ import remarkGfm from "remark-gfm";
 const textOf = (n: ReactNode): string => typeof n === "string" ? n : Array.isArray(n) ? n.map(textOf).join("") : "";
 
 /** sql: khối ```sql / ```clickhouse có nút mở sang SQL editor (trợ lý sử dụng: người dùng tự chạy câu). */
-export const Md = ({ text, cite, sql = false }: { text: string; cite?: (id: string, label: ReactNode) => ReactNode; sql?: boolean }) => (
+export const Md = ({ text, sql = false }: { text: string; sql?: boolean }) => (
   <div className="md">
     <Markdown remarkPlugins={[remarkGfm]} components={{
       code: ({ className, children }) => {
@@ -18,7 +18,7 @@ export const Md = ({ text, cite, sql = false }: { text: string; cite?: (id: stri
         const to = `/du-lieu?sql=${encodeURIComponent(q)}${lang === "clickhouse" ? "&engine=ch" : ""}`;
         return <><code className={className}>{children}</code><Link className="open-sql" to={to}>Mở trong SQL editor{lang === "clickhouse" ? " (ClickHouse)" : ""}</Link></>;
       },
-      a: ({ href, children }) => (cite && href?.startsWith("#nguon-") ? <>{cite(href.slice(7), children)}</> : <>{children}</>),
+      a: ({ children }) => <>{children}</>,
       img: () => null,
       table: ({ children }) => <div className="scroll"><table>{children}</table></div>,
     }}>{text}</Markdown>

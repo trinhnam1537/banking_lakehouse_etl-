@@ -8,7 +8,7 @@ import { recentCustomers } from "./customer";
 
 const JOBS = [
   ["/chien-dich", "Lập danh sách chiến dịch", "Chọn khách cho một sản phẩm, ước tính kết quả, tải danh sách."],
-  ["/tro-ly", "Hỏi trợ lý AI", "Trả lời từ dữ liệu bạn được xem, kèm nguồn."],
+  ["/tro-ly", "Hỏi trợ lý AI", "Trả lời từ dữ liệu bạn được xem."],
   ["/aml", "Rà soát trùng tên cấm vận", "Đối chiếu khách trùng tên với danh sách cấm vận."],
 ] as const;
 

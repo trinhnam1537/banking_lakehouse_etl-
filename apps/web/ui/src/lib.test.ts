@@ -1,19 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError, parseSse } from "./api";
 import { ticks } from "./charts";
-import { numberCites, stripCites } from "./cite";
+import { stripCites } from "./cite";
 import * as P from "./pending";
 
 const A = "a".repeat(32), B = "b".repeat(32);
 
-describe("trích dẫn", () => {
-  it("đánh số theo thứ tự, trùng id dùng chung số", () => {
-    const r = numberCites(`x [uid:${B}] y [triple:${A}] z [uid:${B}]`);
-    expect(r.ids).toEqual([B, A]);
-    expect(r.text).toBe(`x [1](#nguon-${B}) y [2](#nguon-${A}) z [1](#nguon-${B})`);
+describe("trích dẫn không hiện ra giao diện", () => {
+  it("bỏ mã ở câu trả lời, không để lại khoảng trắng trước dấu câu", () => {
+    expect(stripCites(`Có 1.404 khách [uid:${B}][metric:${A}]. Lag 0 [ops:${A}]\n| a [ref:${B}] |`)).toBe("Có 1.404 khách. Lag 0\n| a |");
   });
-  it("bản nháp không lộ mã, kể cả mã đang viết dở", () => {
-    expect(stripCites(`Có vay [uid:${A}] và [triple:abc1`)).toBe("Có vay  và ");
+  it("bản nháp không lộ mã, kể cả mã đang viết dở; câu cuối giữ nguyên ngoặc thường", () => {
+    expect(stripCites(`Có vay [uid:${A}] và [triple:abc1`, true)).toBe("Có vay và");
+    expect(stripCites("Xem [mục 2] và [t", false)).toBe("Xem [mục 2] và [t");
   });
 });
 

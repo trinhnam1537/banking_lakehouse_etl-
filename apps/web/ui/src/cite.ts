@@ -1,16 +1,10 @@
-import type { Source } from "./api";
+// Trợ lý vẫn phải trích mã nguồn trong câu trả lời: server dựa vào đó kiểm từng con số có lấy từ kết quả tool không
+// (agent/grounding.py). Giao diện không hiện các mã này cho người dùng.
+const CITE = /[ \t]*\[(?:uid|triple|metric|ops|ref):[0-9a-f]{32}\]/g;
+const PARTIAL = /[ \t]*\[(?:u|t|m|o|r)[a-z]*(?::[0-9a-f]*)?$/;
 
-const CITE = /\[(?:uid|triple|metric|ops|ref):([0-9a-f]{32})\]/g;
-
-/** "[uid:…]" thành số nhỏ bấm được, đánh số theo thứ tự xuất hiện. */
-export function numberCites(text: string): { text: string; ids: string[] } {
-  const ids: string[] = [];
-  const out = text.replace(CITE, (_, id: string) => {
-    if (!ids.includes(id)) ids.push(id);
-    return `[${ids.indexOf(id) + 1}](#nguon-${id})`;
-  });
-  return { text: out, ids };
-}
-/** Bản nháp đang viết: bỏ trích dẫn (chưa kiểm) và phần trích dẫn còn dở ở cuối. */
-export const stripCites = (text: string) => text.replace(CITE, "").replace(/\[(?:u|t|m|o|r)[a-z]*(?::[0-9a-f]*)?$/, "");
-export const order = (ids: string[], sources: Source[]) => ids.map((id) => sources.find((s) => s.id === id)).filter((s): s is Source => !!s);
+/** Bỏ mã trích dẫn khỏi câu trả lời. draft: bản nháp đang viết, bỏ cả mã còn dở ở cuối. */
+export const stripCites = (text: string, draft = false) => {
+  const out = text.replace(CITE, "");
+  return draft ? out.replace(PARTIAL, "") : out;
+};

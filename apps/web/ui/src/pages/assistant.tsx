@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMe } from "../app";
-import { ask, type AiEvent, type Source } from "../api";
-import { numberCites, order, stripCites } from "../cite";
+import { ask, type AiEvent } from "../api";
+import { stripCites } from "../cite";
 import { Md } from "../md";
 import { Notice, Page } from "../ui";
 import { recentCustomers } from "./customer";
 
-type Turn = { q: string; steps: string[]; draft: string; text?: string; sources: Source[]; grounded?: boolean; error?: string };
+type Turn = { q: string; steps: string[]; draft: string; text?: string; grounded?: boolean; error?: string };
 type Kind = "data" | "help";
 
 // Hội thoại nằm ngoài trang: đổi trang rồi quay lại vẫn còn, câu đang trả lời vẫn chạy tiếp. Mỗi trợ lý một hội thoại.
@@ -21,12 +21,12 @@ class Store {
   async run(q: string) {
     const ctl = new AbortController();
     this.stop = ctl;
-    this.set([...this.turns, { q, steps: [], draft: "", sources: [] }]);
+    this.set([...this.turns, { q, steps: [], draft: "" }]);
     const on = (e: AiEvent) => {
       if (this.stop !== ctl) return;
       this.last((t) => e.type === "text" ? { ...t, draft: t.draft + e.text } : e.type === "reset" ? { ...t, draft: "" }
         : e.type === "tool" ? { ...t, steps: t.steps.at(-1) === e.label ? t.steps : [...t.steps, e.label] }
-        : e.type === "done" ? { ...t, text: e.text, sources: e.sources, grounded: e.grounded } : { ...t, error: e.text });
+        : e.type === "done" ? { ...t, text: e.text, grounded: e.grounded } : { ...t, error: e.text });
     };
     try { await ask(q, on, ctl.signal, this.kind === "help" ? "/api/help" : "/api/assistant"); }
     catch (e) { if (this.stop === ctl) this.last((t) => ({ ...t, error: ctl.signal.aborted ? "Đã dừng." : (e as Error).message })); }
@@ -40,25 +40,14 @@ function Answer({ t, sql = false }: { t: Turn; sql?: boolean }) {
   if (t.text === undefined) return (
     <div aria-live="polite">
       <ol className="steps">{t.steps.map((s, i) => <li key={i}>{s}</li>)}
-        <li className="now">{t.draft ? "Đang viết, chưa kiểm trích dẫn" : t.steps.length ? "Đang xem kết quả" : "Đang tìm dữ liệu cần dùng"}</li></ol>
-      {t.draft && <div className="draft"><Md text={stripCites(t.draft)} /></div>}
+        <li className="now">{t.draft ? "Đang viết, chưa kiểm số liệu" : t.steps.length ? "Đang xem kết quả" : "Đang tìm dữ liệu cần dùng"}</li></ol>
+      {t.draft && <div className="draft"><Md text={stripCites(t.draft, true)} /></div>}
     </div>
   );
-  const { text, ids } = numberCites(t.text), src = order(ids, t.sources);
-  const jump = (id: string) => {
-    const li = document.getElementById(`nguon-${id}`);
-    li?.closest("details")?.setAttribute("open", "");
-    li?.scrollIntoView({ block: "center", behavior: "smooth" });
-  };
   return (
     <>
-      {t.grounded === false && <Notice tone="warn" title="Câu trả lời không qua được kiểm tra trích dẫn">Đừng dùng làm căn cứ.</Notice>}
-      <Md text={text} sql={sql} cite={(id, label) => {
-        const s = src.find((x) => x.id === id);
-        return <sup><a href={`#nguon-${id}`} title={s ? `${s.text} (${s.source})` : undefined} onClick={(e) => { e.preventDefault(); jump(id); }}>{label}</a></sup>;
-      }} />
-      {src.length > 0 && <details className="sources" open={src.length <= 4}><summary>{src.length} nguồn trong kho dữ liệu</summary>
-        <ol>{src.map((s) => <li key={s.id} id={`nguon-${s.id}`}>{s.text}<small>{[s.source, s.tool].filter(Boolean).join(" · ")} · mã {s.id.slice(0, 8)}</small></li>)}</ol></details>}
+      {t.grounded === false && <Notice tone="warn" title="Câu trả lời có số liệu không khớp dữ liệu đã tra">Đừng dùng làm căn cứ.</Notice>}
+      <Md text={stripCites(t.text)} sql={sql} />
     </>
   );
 }
@@ -102,7 +91,7 @@ export function Assistant() {
   return <Chat store={stores.data} title="Trợ lý dữ liệu" samples={samples}
     lead={ops
       ? "Hỏi về khách hàng lẫn vận hành: job, lần chạy lỗi, log, checkpoint, độ tươi bảng, streaming, SQL trên lake và ClickHouse. Trợ lý chỉ đọc; chạy, dừng, sửa checkpoint vẫn bấm trên trang Job. Mỗi câu hỏi là độc lập."
-      : "Trả lời từ dữ liệu bạn được phép xem, kèm nguồn. Mỗi câu hỏi là độc lập: hãy nêu đủ mã khách trong từng câu."}
+      : "Trả lời từ dữ liệu bạn được phép xem. Mỗi câu hỏi là độc lập: hãy nêu đủ mã khách trong từng câu."}
     placeholder={ops ? "Ví dụ: Vì sao src.corebank_trans lỗi lần chạy cuối?" : `Ví dụ: Khách ${who} đang giữ sản phẩm nào?`} />;
 }
 
