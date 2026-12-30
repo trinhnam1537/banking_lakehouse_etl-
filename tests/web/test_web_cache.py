@@ -43,16 +43,16 @@ def test_qua_stale_thi_cho_tai_lai(monkeypatch):
     assert c.get(("k",), 10, lambda: next(n), stale=5) == 2
 
 
-def test_compliance_gui_5_cau_cung_luc():
-    started, gate = [], threading.Barrier(5, timeout=3)
+def test_alerts_gui_2_cau_cung_luc():
+    started, gate = [], threading.Barrier(2, timeout=3)
 
     def q(sql, **kw):
         started.append(sql)
-        gate.wait()                                 # chỉ qua được khi cả 5 câu cùng đang chạy
+        gate.wait()                                 # chỉ qua được khi cả 2 câu cùng đang chạy
         return []
 
-    r = Risk(q, run=S.parallel).compliance()
-    assert len(started) == 5 and r["aml"] == [] and r["card"] is None
+    r = Risk(q, run=S.parallel).alerts(None, None)
+    assert len(started) == 2 and r["rows"] == []
 
 
 def test_alerts_chua_dung_bang_thi_ready_false():

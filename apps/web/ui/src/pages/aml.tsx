@@ -1,9 +1,9 @@
-// Rửa tiền: danh sách cảnh báo theo kiểu hình, hồ sơ điều tra một cảnh báo, tổng quan tuân thủ.
+// Rửa tiền: danh sách cảnh báo theo kiểu hình, hồ sơ điều tra một cảnh báo.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
-import { get, type AmlAccount, type AmlAlerts, type AmlCase, type AmlTxn, type Compliance as C } from "../api";
-import { day, dec, int, pct, when } from "../format";
+import { get, type AmlAccount, type AmlAlerts, type AmlCase, type AmlTxn } from "../api";
+import { day, dec, int, when } from "../format";
 import { Load, Notice, Page, Stat, Tag } from "../ui";
 
 const SEV: Record<string, [string, "bad" | "warn"]> = { high: ["Cao", "bad"], medium: ["Trung bình", "warn"] };
@@ -113,58 +113,6 @@ export function AlertCase() {
             {total >= 500 && <p className="note">Chỉ hiện 500 giao dịch đầu tiên.</p>}
           </section>
           <p className="note">Nhãn rửa tiền chỉ có ở bộ dữ liệu mô phỏng IBM AML, dùng để đo chất lượng luật. Ở ngân hàng thật, kết luận do người điều tra đưa ra.</p>
-        </>;
-      }}</Load>
-    </Page>
-  );
-}
-
-export function Compliance() {
-  const q = useQuery({ queryKey: ["compliance"], queryFn: () => get<C>("/api/compliance") });
-  return (
-    <Page title="Tổng quan tuân thủ" lead="Rửa tiền, cấm vận và gian lận thẻ trên một trang: hệ thống phát hiện được bao nhiêu và đúng tới đâu.">
-      <Load q={q} lines={8}>{(d) => {
-        const any = d.aml.filter((r) => r.severity === "any"), head = any.find((r) => r.rule === "ANY_RULE");
-        const rules = ["FAN_OUT", "FAN_IN", "CYCLE", "SCATTER_GATHER", "ANY_RULE"].filter((r) => d.typology.some((t) => t.rule === r));
-        const typs = [...new Map(d.typology.map((t) => [t.typology, t.typology_label]))].sort();
-        const cell = (r: string, t: string) => d.typology.find((x) => x.rule === r && x.typology === t);
-        return <>
-          <dl className="stats">
-            <Stat label="Vụ rửa tiền đã biết" value={int(d.kpi.cases)} sub={`${int(d.kpi.accounts)} tài khoản liên quan, trên đồ thị tri thức`} />
-            <Stat label="Luật bắt được" value={head ? pct(head.recall) : "–"} sub={head ? `giao dịch rửa tiền; báo đúng ${pct(head.precision)}` : "chưa chạy đánh giá"} />
-            <Stat label="Đối tượng cấm vận / PEP" value={int(d.kpi.sanctioned)} />
-            <Stat label="Cặp trùng tên chờ duyệt" value={int(d.kpi.review_queue)} sub={<NavLink to="/aml">Xem danh sách</NavLink>} />
-          </dl>
-          <section className="panel"><h2>Luật phát hiện rửa tiền: đúng tới đâu</h2>
-            {!any.length ? NOT_READY : <>
-              <div className="scroll"><table><thead><tr><th>Luật</th><th className="num">Bắt được</th><th className="num">Báo đúng</th><th className="num">Bắt đúng</th>
-                <th className="num">Bỏ sót</th><th className="num">Báo nhầm</th><th className="num">Số cảnh báo</th></tr></thead>
-                <tbody>{any.map((r) => <tr key={r.rule}><td>{r.label}</td><td className="num">{pct(r.recall)}</td><td className="num">{pct(r.precision)}</td>
-                  <td className="num">{int(r.tp)}</td><td className="num">{int(r.fn)}</td><td className="num">{int(r.fp)}</td><td className="num">{int(r.n_alerts)}</td></tr>)}</tbody></table></div>
-              <p className="note">Đo trên {int(any[0].n)} giao dịch có nhãn ({int(any[0].n_laundering)} rửa tiền), {day(any[0].eval_from)} – {day(any[0].eval_to)}. Cửa sổ {any[0].window_days} ngày,
-                tối thiểu {any[0].fan_min} đối tác cho luật chuyển / nhận nhiều nơi, {any[0].sg_min} trung gian cho luật tán rồi gom. Luật chỉ dùng dữ liệu tới ngày cảnh báo.</p>
-            </>}
-          </section>
-          {typs.length > 0 && <section className="panel"><h2>Tỉ lệ vụ được phát hiện, theo kiểu hình</h2>
-            <div className="scroll"><table><thead><tr><th>Kiểu hình (nhãn IBM)</th><th className="num">Số vụ</th>{rules.map((r) => <th key={r} className="num">{d.typology.find((t) => t.rule === r)?.label}</th>)}</tr></thead>
-              <tbody>{typs.map(([t, label]) => <tr key={t}><td>{label}</td><td className="num">{int(cell(rules[0], t)?.attempts)}</td>
-                {rules.map((r) => <td key={r} className="num">{pct(cell(r, t)?.recall)}</td>)}</tr>)}</tbody></table></div>
-            <p className="note">Một vụ được tính là phát hiện khi có ít nhất một giao dịch của vụ nằm trong cảnh báo. Kiểu hình không có luật riêng (chồng lớp, hai phía, ngẫu nhiên) cho thấy giới hạn của cách tiếp cận theo luật.</p>
-          </section>}
-          <div className="two">
-            <section className="panel"><h2>Sàng lọc cấm vận</h2>
-              {!d.review_bands.length ? <p className="note">Không có cặp nào chờ duyệt.</p> :
-                <table><thead><tr><th>Độ giống</th><th className="num">Cặp chờ duyệt</th></tr></thead>
-                  <tbody>{d.review_bands.map((b) => <tr key={b.band}><td>{b.band}</td><td className="num">{int(b.pairs)}</td></tr>)}</tbody></table>}
-              <p className="note">Khớp tự động khi độ giống từ 0,9; 0,6 – 0,9 vào hàng đợi cho người duyệt.</p>
-            </section>
-            <section className="panel"><h2>Gian lận thẻ</h2>
-              {!d.card ? <p className="note">Chưa có bảng đánh giá.</p> : <>
-                <dl className="stats"><Stat label="Bắt được" value={pct(d.card.recall)} sub={`${int(d.card.tp)} / ${int(d.card.n_fraud)} giao dịch gian lận`} />
-                  <Stat label="Báo đúng" value={pct(d.card.precision)} sub={`${int(d.card.fp)} báo nhầm`} /></dl>
-                <p className="note">Bất kỳ luật nào, từng giao dịch, {day(d.card.eval_from)} – {day(d.card.eval_to)}. <NavLink to="/gian-lan">Chi tiết từng luật</NavLink></p></>}
-            </section>
-          </div>
         </>;
       }}</Load>
     </Page>

@@ -67,8 +67,6 @@ def test_chua_dung_bang_thi_noi_ro_khong_loi(env):
     assert c.get("/api/aml/alerts").json() == {"ready": False, "rows": [], "counts": [], "rules": R.RULE_HELP,
                                                 "labels": {r: R.RULES[r] for r in R.RULE_HELP}}
     assert c.get(f"/api/aml/alerts/{AID}").status_code == 404
-    d = c.get("/api/compliance").json()
-    assert d["aml"] == [] and d["typology"] == [] and d["kpi"]["cases"] == 300
 
 
 def test_man_dieu_tra_mot_canh_bao(env):
@@ -93,12 +91,13 @@ def test_ma_canh_bao_sai_dang_bi_chan(env):
         assert c.get(f"/api/aml/alerts/{bad}").status_code == 422
 
 
-def test_tong_quan_tuan_thu(env):
+def test_trang_tong_quan_tuan_thu_da_bo(env):
+    # 12-30: trang /tuan-thu bị bỏ (số liệu quá ít); API, mục hướng dẫn và lineage đi cùng
+    from apps.web import help as HP, lineage as LN
     env.mp.setattr(D, "run_sql", lake([]))
-    d = client(env).get("/api/compliance").json()
-    assert d["kpi"] == {"cases": 300, "accounts": 900, "sanctioned": 50, "review_queue": 7}
-    assert d["aml"][0]["label"] == "Chuyển đi nhiều nơi" and d["aml"][0]["recall"] == 0.6 and d["aml"][0]["eval_to"] == "2022-09-18"
-    assert d["typology"][0]["typology_label"] == "Vòng tròn" and d["review_bands"][0]["pairs"] == 7.0
+    assert client(env).get("/api/compliance").status_code == 404
+    assert not hasattr(R.Risk, "compliance")
+    assert "tuan-thu" not in LN.APP_PAGES and all(p[0] != "/tuan-thu" for p in HP.PAGES)
 
 
 def test_sql_chi_nhan_gia_tri_an_toan():

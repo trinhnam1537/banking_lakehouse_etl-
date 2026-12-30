@@ -298,10 +298,6 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
         A.audit(user, "aml_alert_view", alert_id=alert_id, rule=a["rule"], app="web")       # ai đã mở hồ sơ điều tra nào
         return a
 
-    @app.get("/api/compliance")
-    def compliance(user: User):
-        return svc.risk.compliance()
-
     @app.get("/api/santander")
     def santander(user: User):
         from apps.web import santander as ST
