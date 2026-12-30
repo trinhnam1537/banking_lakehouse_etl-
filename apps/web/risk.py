@@ -1,4 +1,4 @@
-"""Rủi ro cho app nhân viên: cảnh báo rửa tiền (gold.aml_detect), màn điều tra một cảnh báo, tổng quan tuân thủ.
+"""Rủi ro cho app nhân viên: cảnh báo rửa tiền (gold.aml_detect), màn điều tra một cảnh báo.
 
 Mọi truy vấn chạy dưới persona analyst (Lake Formation quyết quyền). Tham số đi vào SQL chỉ qua danh sách trắng / regex.
 Bảng gold chưa dựng (job chưa chạy) thì trả ready=False thay vì lỗi: trang nói rõ "chưa có số liệu"."""
@@ -29,19 +29,7 @@ ALERT_COLS = ("alert_id, rule, severity, alert_from, alert_date, bank, account, 
 TXN_COLS = ("txn_id, event_ts, from_bank, from_account, to_bank, to_account, amount_paid, payment_currency, payment_format, "
             "is_laundering")
 
-SQL_KPI = (f"SELECT (SELECT count(*) FROM {O}.entity WHERE class_iri = 'fin:LaunderingAttempt') AS cases, "
-           f"(SELECT count(DISTINCT subject_uid) FROM {O}.triple WHERE predicate_iri = 'fin:involvedIn') AS accounts, "
-           f"(SELECT count(*) FROM {O}.entity WHERE source_system = 'opensanctions' "
-           f"AND contains(also_types, 'fin:SanctionedEntity')) AS sanctioned, "
-           f"(SELECT count(*) FROM {O}.same_as_review) AS review_queue")
-SQL_REVIEW_BANDS = (f"SELECT CASE WHEN confidence >= 0.8 THEN '0,8 – 0,9' WHEN confidence >= 0.7 THEN '0,7 – 0,8' "
-                    f"ELSE '0,6 – 0,7' END AS band, count(*) AS pairs FROM {O}.same_as_review GROUP BY 1 ORDER BY 1 DESC")
-SQL_AML_EVAL = ("SELECT rule, severity, n, n_laundering, tp, fp, fn, precision, recall, f1, alert_rate, n_alerts, eval_from, eval_to, "
-                f"window_days, fan_min, sg_min, hub_max FROM {G}.aml_rule_eval_summary")
-SQL_AML_TYPOLOGY = f"SELECT rule, typology, attempts, detected, recall FROM {G}.aml_rule_eval_typology"
 SQL_ALERT_COUNTS = f"SELECT rule, severity, count(*) AS n, max(alert_date) AS last FROM {G}.aml_alert GROUP BY 1, 2"
-SQL_CARD_HEADLINE = ("SELECT rule, n, n_fraud, tp, fp, fn, precision, recall, eval_from, eval_to FROM "
-                     f"{G}.card_rule_eval_summary WHERE level = 'txn' AND severity = 'any' AND rule = 'ANY_RULE'")
 
 
 def fnum(v: Any) -> Optional[float]:
@@ -166,24 +154,3 @@ class Risk:
                  sorted({x for t in txn for x in (t["from"], t["to"])})]
         return {**head, "score_text": score_text(head["rule"], head["score"]), "rule_help": RULE_HELP.get(head["rule"], ""),
                 "transactions": txn, "accounts": nodes}
-
-    def compliance(self) -> Dict[str, Any]:
-        def num(rows, *cols):
-            return [{**r, **{c: fnum(r.get(c)) for c in cols}} for r in rows or []]
-
-        kpi, aml, typ, card, bands = self.run(*[(lambda s=s: self._opt(s)) for s in
-                                                (SQL_KPI, SQL_AML_EVAL, SQL_AML_TYPOLOGY, SQL_CARD_HEADLINE, SQL_REVIEW_BANDS)])
-        kpi = kpi or []
-        aml = num(aml, "n", "n_laundering", "tp", "fp", "fn", "precision", "recall", "f1", "alert_rate", "n_alerts",
-                  "window_days", "fan_min", "sg_min", "hub_max")
-        typ = num(typ, "attempts", "detected", "recall")
-        card = num(card, "n", "n_fraud", "tp", "fp", "fn", "precision", "recall")
-        bands = num(bands, "pairs")
-        for r in aml:
-            r["label"] = RULES.get(r["rule"], r["rule"])
-            r["eval_from"], r["eval_to"] = str(r.get("eval_from") or "")[:10], str(r.get("eval_to") or "")[:10]
-        for r in typ:
-            r["label"] = RULES.get(r["rule"], r["rule"])
-            r["typology_label"] = TYPOLOGY_VI.get(r["typology"], r["typology"])
-        return {"kpi": {k: inum(v) for k, v in (kpi[0].items() if kpi else [])},
-                "aml": aml, "typology": typ, "card": card[0] if card else None, "review_bands": bands}

@@ -50,12 +50,6 @@ export type AmlEval = {
   recall: number | null; f1: number | null; alert_rate: number; n_alerts: number; eval_from: string; eval_to: string;
   window_days: number; fan_min: number; sg_min: number; hub_max: number;
 };
-export type Compliance = {
-  kpi: { cases?: number; accounts?: number; sanctioned?: number; review_queue?: number };
-  aml: AmlEval[]; typology: { rule: string; label: string; typology: string; typology_label: string; attempts: number; detected: number; recall: number }[];
-  card: { n: number; n_fraud: number; tp: number; fp: number; fn: number; precision: number | null; recall: number | null; eval_from: string; eval_to: string } | null;
-  review_bands: { band: string; pairs: number }[];
-};
 export type SantanderEval = {
   model_version: string; test_months: string[]; n_test: number; buyers: number; mean_eligible: number | null; mean_positive: number | null;
   random_hit1: number | null; baseline: string; vs_baseline: Record<string, { diff: number | null; lo: number | null; hi: number | null }>;

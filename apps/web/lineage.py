@@ -55,8 +55,6 @@ APP_PAGES: Dict[str, Dict[str, Any]] = {
     "tu-van": {"label": "Tư vấn khách", "path": "/khach",
                "reads": [f"{G}.reco_topk", f"{G}.reco_score", f"{G}.reco_reason", f"{G}.corebank_customer_card", f"{G}.corebank_client_month"]},
     "chien-dich": {"label": "Chiến dịch", "path": "/chien-dich", "reads": [f"{G}.reco_score", f"{G}.corebank_customer_card"]},
-    "tuan-thu": {"label": "Tổng quan tuân thủ", "path": "/tuan-thu", "reads": [f"{G}.aml_alert", f"{G}.aml_rule_eval_summary",
-                                                                               f"{G}.card_rule_eval_summary", f"{O}.same_as_review"]},
     "canh-bao": {"label": "Cảnh báo rửa tiền", "path": "/canh-bao",
                  "reads": [f"{G}.aml_alert", f"{G}.aml_alert_txn", f"{G}.aml_rule_eval_typology", "silver_aml.account"]},
     "cam-van": {"label": "Trùng tên cấm vận", "path": "/aml", "reads": [f"{O}.same_as_review", f"{O}.entity", f"{O}.triple"]},

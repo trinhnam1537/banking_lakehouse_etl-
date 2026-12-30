@@ -49,7 +49,6 @@ PAGES: List[Tuple[str, str, str, str]] = [
     ("/chien-dich", "Chiến dịch", "staff", "Danh sách khách nên chào theo sản phẩm, tải danh sách."),
     ("/mo-hinh", "Vòng đời mô hình", "staff", "Phiên bản mô hình, báo cáo đánh giá, vòng huấn luyện tuần; data-platform duyệt / quay lui."),
     ("/santander", "Gợi ý trên Santander", "staff", "Kết quả gợi ý trên bộ Santander."),
-    ("/tuan-thu", "Tổng quan tuân thủ", "staff", "Chất lượng 4 luật AML (precision, recall), tỉ lệ vụ phát hiện theo kiểu hình, cấm vận chờ duyệt, gian lận thẻ."),
     ("/canh-bao", "Cảnh báo rửa tiền", "staff", "Danh sách cảnh báo AML, lọc theo kiểu hình và mức; mở hồ sơ cảnh báo."),
     ("/aml", "Trùng tên cấm vận", "staff", "Hàng đợi ứng viên trùng tên với danh sách cấm vận, độ tin cậy."),
     ("/gian-lan", "Gian lận thẻ", "staff", "Gian lận thẻ: kết quả đánh giá và cảnh báo realtime."),

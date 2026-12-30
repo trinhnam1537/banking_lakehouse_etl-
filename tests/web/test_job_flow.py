@@ -46,4 +46,4 @@ def test_flow_kafka_va_silver_va_transform():
     assert s["steps"][3]["links"][0] == {"label": "silver_berka.card", "table": "/du-lieu/bang/silver_berka/card",
                                          "sql": "SELECT * FROM silver_berka.card LIMIT 100"}
     x = LN.job_flow("xfm", "gold.aml_detect", {}, [])
-    assert {lk["label"] for lk in x["steps"][-1]["links"]} >= {"Cảnh báo rửa tiền", "Tổng quan tuân thủ"}
+    assert {lk["label"] for lk in x["steps"][-1]["links"]} >= {"Cảnh báo rửa tiền"} and "Tổng quan tuân thủ" not in {lk["label"] for lk in x["steps"][-1]["links"]}

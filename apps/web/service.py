@@ -129,7 +129,7 @@ class Service:
 
     def warm(self) -> None:
         """Chạy nền lúc khởi động: lần mở trang đầu không phải chờ Athena."""
-        for f in (self.cards, self.past_events, self.health, self.risk.compliance, lambda: self.risk.alerts(None, None),
+        for f in (self.cards, self.past_events, self.health, lambda: self.risk.alerts(None, None),
                   lambda: self.sanctions(0.7), self.fraud):
             try:
                 f()
