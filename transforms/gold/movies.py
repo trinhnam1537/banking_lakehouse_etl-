@@ -90,11 +90,12 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
         fb = table(spark, src, "app_feedback")
         fb = current(fb.withColumn("_k", F.concat_ws("|", "user_id", "movie_id", "kind")), "_k").drop("_k")
         app = app_interactions(F, current(table(spark, src, "app_event"), "event_id"), fb)
-        if args.get("INCLUDE_SIMULATED", "0") != "1":
-            app = drop_simulated(F, app, current(table(spark, src, "app_user"), "user_id"))
     except Exception as e:  # bang app chua co (app chua chay lan nao) -> chi MovieLens
         print(f"  chua co su kien app ({type(e).__name__}): chi dung MovieLens")
         app = None
+    if app is not None and args.get("INCLUDE_SIMULATED", "0") != "1":
+        # NGOAI try: thieu app_user / doi schema thi job LOI, khong am tham bo het du lieu app that
+        app = drop_simulated(F, app, current(table(spark, src, "app_user"), "user_id"))
     inter = ml if app is None else ml.unionByName(app)
     inter = inter.withColumn("is_positive", F.col("rating") >= F.lit(POSITIVE))
     n_inter = write_table(inter, gold, "movie_interaction", partition_by=["user_source"],
