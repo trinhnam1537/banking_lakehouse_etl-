@@ -1,0 +1,46 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+# Su kien hanh vi -> append, partition theo NGAY xay ra (created_at o nguon).
+
+name: cinema_event
+description: CineGraph - su kien hanh vi (impression, click, open_detail, like, play_click, rate, search...)
+owner: namth
+enabled: true
+
+source:
+  dataset: cinema/events
+
+target:
+  database: silver_movies
+  table: app_event
+
+columns:
+  - {name: event_id, type: bigint, nullable: false}
+  - {name: user_id, type: bigint}
+  - {name: session_id}
+  - {name: event_type, nullable: false}
+  - {name: movie_id, type: int, comment: "movieId MovieLens"}
+  - {name: surface, comment: "Hang / trang: home.for_you, home.because, detail.similar, search..."}
+  - {name: position, type: int}
+  - {name: rec_id, comment: "Lan goi y: noi impression voi click"}
+  - {name: model_version}
+  - {name: query}
+  - {name: value, type: double}
+  - {name: client_ts, type: timestamp}
+  - {name: occurred_at, path: created_at, type: timestamp, nullable: false}
+
+technical:
+  keys: [event_id]
+  cdc_index: event_id
+  partition_date: {source: column, column: occurred_at}
+
+writer:
+  type: simple
+  mode: append
+
+quality:
+  not_null: [event_id, event_type, occurred_at]
+  duplicate_keys: warn
+
+runtime:
+  size: S
+  timeout_minutes: 20

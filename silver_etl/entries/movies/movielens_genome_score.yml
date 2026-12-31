@@ -1,0 +1,36 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+# Vector 1.128 chieu moi phim (13.816 phim): dac trung noi dung cho content-based (L4) va ranker.
+
+name: movielens_genome_score
+description: MovieLens Tag Genome - do lien quan phim x tag (0..1)
+owner: namth
+enabled: true
+
+source:
+  dataset: movielens/genome_scores
+
+target:
+  database: silver_movies
+  table: ml_genome_score
+
+columns:
+  - {name: movie_id, path: movieId, type: int, nullable: false}
+  - {name: tag_id, path: tagId, type: int, nullable: false}
+  - {name: relevance, type: double, nullable: false}
+
+technical:
+  keys: [movie_id, tag_id]
+  partition_date: ingest_date
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [movie_id, tag_id, relevance]
+  duplicate_keys: fail
+  min_rows: 15000000
+
+runtime:
+  size: M
+  timeout_minutes: 45

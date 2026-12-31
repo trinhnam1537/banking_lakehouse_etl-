@@ -1,0 +1,43 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+# Nguoi dung app + ho so (khong PII: email / ten khong co trong raw). SCD2: lich su doi ho so (the loai thich...).
+
+name: cinema_user
+description: CineGraph - nguoi dung va ho so sau dang ky, lich su SCD2
+owner: namth
+enabled: true
+
+source:
+  dataset: cinema/users
+
+target:
+  database: silver_movies
+  table: app_user
+
+columns:
+  - {name: user_id, type: bigint, nullable: false}
+  - {name: is_simulated, type: boolean, comment: "Nguoi dung gia lap (cinerec.simulate) - loai khi do online"}
+  - {name: signed_up_at, path: created_at, type: timestamp}
+  - {name: birth_year, type: int}
+  - {name: gender}
+  - {name: favorite_genres, comment: "The loai chon luc onboarding, ngan cach |"}
+  - {name: decades, comment: "Thap nien thich, ngan cach |"}
+  - {name: onboarded_at, type: timestamp}
+  - {name: ab_group, comment: "treatment | control (bam user_id)"}
+  - {name: source_updated_at, path: updated_at, type: timestamp, hash: false}
+
+technical:
+  keys: [user_id]
+  cdc_index: source_updated_at
+  partition_date: ingest_date
+
+writer:
+  type: scd2
+  snapshot: false
+
+quality:
+  not_null: [user_id]
+  duplicate_keys: warn
+
+runtime:
+  size: S
+  timeout_minutes: 20

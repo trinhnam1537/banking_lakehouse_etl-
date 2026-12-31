@@ -1,0 +1,42 @@
+# App CineGraph (mon He goi y, TACH RIENG app FinGraph): nguoi dung + ho so sau dang ky, DB cinema tren Postgres may nguon.
+# KHONG keo email / password_hash / display_name: PII khong bao gio xuong raw (cung cach corebank_card che so the trong SQL).
+# Chay may: python -m local.run_entry cinema_users. Tai lieu: fingraph-docs/etl/CINEGRAPH.md
+
+name: cinema_users
+source_type: jdbc
+description: CineGraph - nguoi dung va ho so (khong PII), CDC1 theo updated_at
+owner: namth
+enabled: true
+
+jdbc:
+  # {host, port, username, password, dbname=cinema} - etl_reader CHI DOC (cinema-init.sh o repo ha tang)
+  secret_name: fingraph/src/cine_pg
+  driver: postgresql
+  query: |
+    SELECT u.user_id, u.is_simulated, u.created_at,
+           p.birth_year, p.gender, p.favorite_genres, p.decades, p.onboarded_at, p.ab_group,
+           GREATEST(u.updated_at, COALESCE(p.updated_at, u.updated_at)) AS updated_at
+    FROM app.users u
+    LEFT JOIN app.profiles p ON p.user_id = u.user_id
+    WHERE GREATEST(u.updated_at, COALESCE(p.updated_at, u.updated_at)) > :watermark
+    ORDER BY updated_at
+
+cdc:
+  mode: cdc1
+  watermark_column: updated_at
+  watermark_type: timestamp
+  # Transaction mo truoc nhung COMMIT sau -> updated_at nho hon moc; keo chong 5 phut
+  lookback_seconds: 300
+  initial_watermark: "1970-01-01T00:00:00+00:00"
+
+target:
+  dataset: cinema/users
+
+schedule:
+  # Truoc vong MLOps (cinerec weekly); bat khi app chay that
+  enabled: false
+  expression: "cron(0 17 * * ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 15

@@ -1,0 +1,40 @@
+# App CineGraph: su kien hanh vi (impression, click, open_detail, like, watchlist, play_click, rate, search...).
+# CHI INSERT -> event_id tang dan la moc chat; chia khuc 50.000 dong.
+
+name: cinema_events
+source_type: jdbc
+description: CineGraph - su kien hanh vi nguoi dung, CDC1 chia khuc theo event_id
+owner: namth
+enabled: true
+
+jdbc:
+  secret_name: fingraph/src/cine_pg
+  driver: postgresql
+  chunk_size: 50000
+  query: |
+    SELECT event_id, user_id, session_id, event_type, movie_id, surface, position, rec_id,
+           model_version, query, value, client_ts, created_at
+    FROM app.events
+    WHERE event_id > :watermark
+    ORDER BY event_id
+    LIMIT :chunk_size
+
+cdc:
+  mode: cdc1
+  watermark_column: event_id
+  watermark_type: int
+  initial_watermark: "0"
+
+target:
+  dataset: cinema/events
+
+alert:
+  max_age_hours: 26
+
+schedule:
+  enabled: false
+  expression: "cron(0 17 * * ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 30

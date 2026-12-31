@@ -1,0 +1,37 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+
+name: movielens_movie
+description: MovieLens-25M - danh muc phim, tach nam khoi tieu de
+owner: namth
+enabled: true
+
+source:
+  dataset: movielens/movies
+
+target:
+  database: silver_movies
+  table: ml_movie
+
+columns:
+  - {name: movie_id, path: movieId, type: int, nullable: false}
+  - {name: title_raw, path: title, transform: "trim({col})", keep: false}
+  - {name: title, expr: "trim(regexp_replace(title_raw, '[ ]*[(][0-9]{4}(-[0-9]{0,4})?[)][ ]*$', ''))", comment: "Tieu de, bo '(YYYY)' o cuoi"}
+  - {name: year, type: int, expr: "CAST(nullif(regexp_extract(title_raw, '[(]([0-9]{4})(-[0-9]{0,4})?[)][ ]*$', 1), '') AS INT)", comment: "Nam phat hanh lay tu tieu de"}
+  - {name: genres, transform: "CASE WHEN trim({col}) = '(no genres listed)' THEN '' ELSE trim({col}) END", comment: "The loai ngan cach | (20 the loai MovieLens)"}
+
+technical:
+  keys: [movie_id]
+  partition_date: ingest_date
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [movie_id, title]
+  duplicate_keys: fail
+  min_rows: 60000
+
+runtime:
+  size: S
+  timeout_minutes: 20

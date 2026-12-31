@@ -1,0 +1,35 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+
+name: movielens_link
+description: MovieLens-25M - anh xa movieId sang IMDb / TMDB
+owner: namth
+enabled: true
+
+source:
+  dataset: movielens/links
+
+target:
+  database: silver_movies
+  table: ml_link
+
+columns:
+  - {name: movie_id, path: movieId, type: int, nullable: false}
+  - {name: imdb_id, path: imdbId, transform: "concat('tt', lpad(trim({col}), 7, '0'))", comment: "Dang tt0114709 (khop imdb_id cua TMDB)"}
+  - {name: tmdb_id, path: tmdbId, type: int, null_values: [""], transform: 'regexp_replace(trim({col}), "[.]0+$", "")', comment: "Thieu voi 107 phim"}
+
+technical:
+  keys: [movie_id]
+  partition_date: ingest_date
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [movie_id]
+  duplicate_keys: fail
+  min_rows: 60000
+
+runtime:
+  size: S
+  timeout_minutes: 20

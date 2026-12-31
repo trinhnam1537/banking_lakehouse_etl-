@@ -1,0 +1,30 @@
+# MovieLens-25M (GroupLens, 2019) cho app CineGraph (mon He goi y; TACH RIENG app FinGraph). fingraph-docs/etl/CINEGRAPH.md
+# Zip 262 MB > gioi han httpfile -> local/movielens_inbox.py tai tu GroupLens, chuyen parquet (cot chuoi), chep vao _inbox.
+
+name: movielens_links
+source_type: s3file
+description: "MovieLens-25M links: Anh xa movieId -> imdbId, tmdbId"
+owner: namth
+enabled: true
+
+s3file:
+  bucket: "${RAW_BUCKET}"
+  prefix: landing/_inbox/movielens/links/
+  file_format: parquet
+
+cdc:
+  # Ban phat hanh co dinh (khong doi tu 2019): nap lai ca prefix moi lan
+  mode: cdc5
+
+target:
+  dataset: movielens/links
+  max_records_per_file: 2000000
+
+schedule:
+  enabled: false
+  expression: "cron(0 3 1 1 ? *)"
+
+runtime:
+  engine: spark
+  profile: src-spark
+  timeout_minutes: 45

@@ -1,0 +1,34 @@
+# App CineGraph: trang thai phan hoi hien tai (like/dislike, watchlist, rating) - sua tai cho -> CDC1 theo updated_at.
+
+name: cinema_feedback
+source_type: jdbc
+description: CineGraph - like / watchlist / rating hien tai cua nguoi dung voi phim
+owner: namth
+enabled: true
+
+jdbc:
+  secret_name: fingraph/src/cine_pg
+  driver: postgresql
+  query: |
+    SELECT user_id, movie_id, kind, value, updated_at
+    FROM app.feedback
+    WHERE updated_at > :watermark
+    ORDER BY updated_at
+
+cdc:
+  mode: cdc1
+  watermark_column: updated_at
+  watermark_type: timestamp
+  lookback_seconds: 300
+  initial_watermark: "1970-01-01T00:00:00+00:00"
+
+target:
+  dataset: cinema/feedback
+
+schedule:
+  enabled: false
+  expression: "cron(0 17 * * ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 15

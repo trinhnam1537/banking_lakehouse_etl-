@@ -1,0 +1,34 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+
+name: movielens_genome_tag
+description: MovieLens Tag Genome - 1.128 tag
+owner: namth
+enabled: true
+
+source:
+  dataset: movielens/genome_tags
+
+target:
+  database: silver_movies
+  table: ml_genome_tag
+
+columns:
+  - {name: tag_id, path: tagId, type: int, nullable: false}
+  - {name: tag, transform: "trim({col})"}
+
+technical:
+  keys: [tag_id]
+  partition_date: ingest_date
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [tag_id, tag]
+  duplicate_keys: fail
+  min_rows: 1128
+
+runtime:
+  size: S
+  timeout_minutes: 15

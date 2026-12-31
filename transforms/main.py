@@ -24,6 +24,9 @@ REGISTRY = {
     "pretrain.uc2_next_product_corebank": "transforms.pretrain.uc2_next_product_corebank",
     # Santander (Kaggle): nhan = san pham them moi thang sau, lich su nam giu nen bitmask
     "pretrain.uc2_next_product_santander": "transforms.pretrain.uc2_next_product_santander",
+    # CineGraph (app phim mon He goi y, TACH RIENG app FinGraph): danh muc + tuong tac hop nhat MovieLens/app, chia thoi gian
+    "gold.movies": "transforms.gold.movies",
+    "pretrain.movies": "transforms.pretrain.movies",
     # Tang ontology (fingraph-docs/etl/ONTOLOGY-BUILD.md): job onto-spark, --LAYER onto
     "onto.load_schema": "transforms.onto.load_schema",
     "onto.build_graph": "transforms.onto.build_graph",
