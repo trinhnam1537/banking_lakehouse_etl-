@@ -64,6 +64,15 @@ def app_interactions(F, events, feedback):
                     F.col("last_ts").alias("ts")))
 
 
+def drop_simulated(F, app, users):
+    """Bỏ tương tác của người dùng giả (cinerec.simulate): khẩu vị của họ mượn từ người dùng MovieLens, đưa vào train sẽ
+    nhân đôi khẩu vị đó dưới khoá app:<id> và mô hình tự củng cố theo luồng mô phỏng. Người dùng chưa có trong
+    app_user (CDC trễ) cũng bị bỏ ở vòng này: không biết có phải người dùng giả hay không."""
+    real = (users.where(~F.coalesce(F.col("is_simulated"), F.lit(False)))
+            .select(F.concat(F.lit("app:"), F.col("user_id").cast("string")).alias("user_key")).distinct())
+    return app.join(real, "user_key", "left_semi")
+
+
 def run(spark, args: Dict[str, str]) -> Dict[str, int]:
     from pyspark.sql import Window
     from pyspark.sql import functions as F
@@ -81,6 +90,8 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
         fb = table(spark, src, "app_feedback")
         fb = current(fb.withColumn("_k", F.concat_ws("|", "user_id", "movie_id", "kind")), "_k").drop("_k")
         app = app_interactions(F, current(table(spark, src, "app_event"), "event_id"), fb)
+        if args.get("INCLUDE_SIMULATED", "0") != "1":
+            app = drop_simulated(F, app, current(table(spark, src, "app_user"), "user_id"))
     except Exception as e:  # bang app chua co (app chua chay lan nao) -> chi MovieLens
         print(f"  chua co su kien app ({type(e).__name__}): chi dung MovieLens")
         app = None
