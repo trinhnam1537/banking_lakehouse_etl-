@@ -14,7 +14,7 @@ target:
 
 columns:
   - {name: movie_id, path: movieId, type: int, nullable: false}
-  - {name: imdb_id, path: imdbId, transform: "concat('tt', lpad(trim({col}), 7, '0'))", comment: "Dang tt0114709 (khop imdb_id cua TMDB)"}
+  - {name: imdb_id, path: imdbId, transform: "concat('tt', CASE WHEN length(trim({col})) < 7 THEN lpad(trim({col}), 7, '0') ELSE trim({col}) END)", comment: "Dang tt0114709; 131 phim co 8 chu so giu nguyen (lpad cua Spark CAT chuoi dai hon)"}
   - {name: tmdb_id, path: tmdbId, type: int, null_values: [""], transform: 'regexp_replace(trim({col}), "[.]0+$", "")', comment: "Thieu voi 107 phim"}
 
 technical:
