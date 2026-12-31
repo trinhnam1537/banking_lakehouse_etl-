@@ -1,0 +1,29 @@
+# Metadata TMDB (Kaggle "The Movies Dataset", 45 nghin phim, ban 2017): mo ta, poster_path, ngay phat hanh, ngon ngu.
+# Noi voi MovieLens qua links.tmdbId. Poster lay tu CDN image.tmdb.org theo poster_path (khong can API key).
+# Cot overview co xuong dong trong o -> doc bang reader Python (module csv) thay vi Spark. File do local/movielens_inbox.py chep.
+
+name: tmdb_movies
+source_type: s3file
+description: "TMDB movies_metadata.csv (Kaggle, 45.466 phim) cho app CineGraph"
+owner: namth
+enabled: true
+
+s3file:
+  bucket: "${RAW_BUCKET}"
+  prefix: landing/_inbox/tmdb/movies_metadata/
+  file_format: csv
+  compression: gzip
+
+cdc:
+  mode: cdc5
+
+target:
+  dataset: tmdb/movies
+
+schedule:
+  enabled: false
+  expression: "cron(0 3 1 1 ? *)"
+
+runtime:
+  profile: src-shell
+  timeout_minutes: 20

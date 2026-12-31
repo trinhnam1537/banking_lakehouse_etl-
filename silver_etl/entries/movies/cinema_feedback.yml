@@ -1,0 +1,37 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+
+name: cinema_feedback
+description: CineGraph - like / watchlist / rating hien tai, lich su SCD2
+owner: namth
+enabled: true
+
+source:
+  dataset: cinema/feedback
+
+target:
+  database: silver_movies
+  table: app_feedback
+
+columns:
+  - {name: user_id, type: bigint, nullable: false}
+  - {name: movie_id, type: int, nullable: false}
+  - {name: kind, nullable: false, comment: "like (1/-1/0) | watchlist (1/0) | rating (0.5..5)"}
+  - {name: value, type: double}
+  - {name: source_updated_at, path: updated_at, type: timestamp, hash: false}
+
+technical:
+  keys: [user_id, movie_id, kind]
+  cdc_index: source_updated_at
+  partition_date: ingest_date
+
+writer:
+  type: scd2
+  snapshot: false
+
+quality:
+  not_null: [user_id, movie_id, kind]
+  duplicate_keys: warn
+
+runtime:
+  size: S
+  timeout_minutes: 20

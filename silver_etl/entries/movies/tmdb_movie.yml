@@ -1,0 +1,59 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+# Kaggle movies_metadata.csv: cot genres / collection la repr Python ("[{'id': 16, 'name': 'Animation'}]"), khong phai JSON
+# -> rut ten bang regexp. Co 3 dong lech cot (id dang ngay) -> transform bo, khong tinh loi ep kieu.
+
+name: tmdb_movie
+description: TMDB - metadata phim (mo ta, poster, ngay phat hanh, ngon ngu, diem TMDB)
+owner: namth
+enabled: true
+
+source:
+  dataset: tmdb/movies
+  filter: "id RLIKE '^[0-9]+$'"
+
+target:
+  database: silver_movies
+  table: tmdb_movie
+
+columns:
+  - {name: tmdb_id, path: id, type: int, nullable: false}
+  - {name: imdb_id, transform: "nullif(trim({col}), '')"}
+  - {name: title, transform: "trim({col})"}
+  - {name: original_title, transform: "trim({col})"}
+  - {name: original_language, transform: "nullif(trim({col}), '')"}
+  - {name: overview, transform: "nullif(trim({col}), '')", hash: false}
+  - {name: tagline, transform: "nullif(trim({col}), '')"}
+  - {name: poster_path, transform: "nullif(trim({col}), '')", comment: "https://image.tmdb.org/t/p/w342<poster_path>"}
+  - {name: release_date, type: date, transform: "nullif(trim({col}), '')"}
+  - {name: runtime_min, path: runtime, type: int, transform: 'nullif(regexp_replace(trim({col}), "[.]0+$", ""), "")'}
+  - {name: budget_usd, path: budget, type: bigint, transform: "nullif(trim({col}), '')"}
+  - {name: revenue_usd, path: revenue, type: bigint, transform: 'nullif(regexp_replace(trim({col}), "[.]0+$", ""), "")'}
+  - {name: popularity, type: double, transform: "nullif(trim({col}), '')"}
+  - {name: vote_average, type: double, transform: "nullif(trim({col}), '')"}
+  - {name: vote_count, type: int, transform: 'nullif(regexp_replace(trim({col}), "[.]0+$", ""), "")'}
+  - {name: is_adult, path: adult, type: boolean, transform: "CASE lower(trim({col})) WHEN 'true' THEN '1' WHEN 'false' THEN '0' END"}
+  - {name: genres_raw, path: genres, keep: false}
+  - {name: collection_raw, path: belongs_to_collection, keep: false}
+  - {name: companies_raw, path: production_companies, keep: false}
+  - {name: genres, expr: 'concat_ws("|", regexp_extract_all(genres_raw, "''name'': ''([^'']+)''", 1))', comment: "The loai TMDB ngan cach |"}
+  - {name: collection, expr: 'nullif(regexp_extract(collection_raw, "''name'': ''([^'']*)''", 1), "")', comment: "Bo phim (franchise)"}
+  - {name: companies, expr: 'concat_ws("|", slice(regexp_extract_all(companies_raw, "''name'': ''([^'']+)''", 1), 1, 3))', comment: "Toi da 3 hang san xuat"}
+
+technical:
+  keys: [tmdb_id]
+  partition_date: ingest_date
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [tmdb_id]
+  # File Kaggle co ~30 tmdb_id lap lai: giu mot ban
+  duplicate_keys: warn
+  max_cast_error_ratio: 0.001
+  min_rows: 45000
+
+runtime:
+  size: S
+  timeout_minutes: 20

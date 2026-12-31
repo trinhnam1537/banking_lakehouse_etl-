@@ -1,0 +1,39 @@
+# CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
+# Ban phat hanh co dinh (CDC5) -> overwrite_table; partition theo NAM danh gia (25 partition, khong theo ngay).
+
+name: movielens_rating
+description: MovieLens-25M - diem danh gia nguoi dung x phim
+owner: namth
+enabled: true
+
+source:
+  dataset: movielens/ratings
+
+target:
+  database: silver_movies
+  table: ml_rating
+
+columns:
+  - {name: user_id, path: userId, type: int, nullable: false, comment: "Nguoi dung MovieLens (an danh tai nguon)"}
+  - {name: movie_id, path: movieId, type: int, nullable: false}
+  - {name: rating, type: double, nullable: false, comment: "0.5..5, buoc 0.5"}
+  - {name: rated_at, path: timestamp, type: timestamp, format: epoch_s, nullable: false, comment: "Thoi diem danh gia (UTC)"}
+
+technical:
+  keys: [user_id, movie_id]
+  partition_date: {source: expr, expr: "trunc(rated_at, 'YEAR')"}
+
+writer:
+  type: simple
+  mode: overwrite_table
+
+quality:
+  not_null: [user_id, movie_id, rating, rated_at]
+  max_cast_error_ratio: 0.0
+  duplicate_keys: fail
+  # Ban day du 25.000.095 dong: chan nap nham file cat bot
+  min_rows: 25000000
+
+runtime:
+  size: M
+  timeout_minutes: 60
