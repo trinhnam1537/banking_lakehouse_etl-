@@ -64,6 +64,15 @@ def app_interactions(F, events, feedback):
                     F.col("last_ts").alias("ts")))
 
 
+def drop_simulated(F, app, users):
+    """Bỏ tương tác của người dùng giả (cinerec.simulate): khẩu vị của họ mượn từ người dùng MovieLens, đưa vào train sẽ
+    nhân đôi khẩu vị đó dưới khoá app:<id> và mô hình tự củng cố theo luồng mô phỏng. Người dùng chưa có trong
+    app_user (CDC trễ) cũng bị bỏ ở vòng này: không biết có phải người dùng giả hay không."""
+    real = (users.where(~F.coalesce(F.col("is_simulated"), F.lit(False)))
+            .select(F.concat(F.lit("app:"), F.col("user_id").cast("string")).alias("user_key")).distinct())
+    return app.join(real, "user_key", "left_semi")
+
+
 def run(spark, args: Dict[str, str]) -> Dict[str, int]:
     from pyspark.sql import Window
     from pyspark.sql import functions as F
@@ -84,6 +93,9 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
     except Exception as e:  # bang app chua co (app chua chay lan nao) -> chi MovieLens
         print(f"  chua co su kien app ({type(e).__name__}): chi dung MovieLens")
         app = None
+    if app is not None and args.get("INCLUDE_SIMULATED", "0") != "1":
+        # NGOAI try: thieu app_user / doi schema thi job LOI, khong am tham bo het du lieu app that
+        app = drop_simulated(F, app, current(table(spark, src, "app_user"), "user_id"))
     inter = ml if app is None else ml.unionByName(app)
     inter = inter.withColumn("is_positive", F.col("rating") >= F.lit(POSITIVE))
     n_inter = write_table(inter, gold, "movie_interaction", partition_by=["user_source"],

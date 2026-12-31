@@ -59,3 +59,13 @@ def test_lui_thang_kep_ngay_cuoi():
     assert P.months_before(dt.datetime(2019, 11, 21), 12) == "2018-11-21"
     assert P.months_before(dt.datetime(2020, 12, 31), 6) == "2020-06-30"
     assert P.months_before(dt.datetime(2020, 3, 31), 1) == "2020-02-29"
+
+
+@requires_spark
+def test_bo_nguoi_dung_gia(spark):
+    from pyspark.sql import functions as F
+
+    app = spark.createDataFrame([("app:1", 10), ("app:2", 10), ("app:3", 10)], "user_key string, movie_id int")
+    users = spark.createDataFrame([(1, False), (2, True)], "user_id long, is_simulated boolean")
+    # app:2 la nguoi dung gia, app:3 chua co trong app_user -> ca hai bi bo
+    assert [r.user_key for r in G.drop_simulated(F, app, users).collect()] == ["app:1"]
