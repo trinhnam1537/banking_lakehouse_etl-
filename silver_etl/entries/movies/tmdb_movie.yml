@@ -1,6 +1,6 @@
 # CineGraph (app xem phim mon He goi y, TACH RIENG app FinGraph) - fingraph-docs/etl/CINEGRAPH.md
 # Kaggle movies_metadata.csv: cot genres / collection la repr Python ("[{'id': 16, 'name': 'Animation'}]"), khong phai JSON
-# -> rut ten bang regexp. Co 3 dong lech cot (id dang ngay) -> transform bo, khong tinh loi ep kieu.
+# -> rut ten bang regexp. Co 3 dong lech cot (id dang ngay): ep kieu ra NULL (3/45.466 < nguong 0,1%) roi filter bo.
 
 name: tmdb_movie
 description: TMDB - metadata phim (mo ta, poster, ngay phat hanh, ngon ngu, diem TMDB)
@@ -9,7 +9,8 @@ enabled: true
 
 source:
   dataset: tmdb/movies
-  filter: "id RLIKE '^[0-9]+$'"
+  # filter chay SAU khi doi ten + ep kieu (silver/transform.py): 3 dong lech cot co id dang ngay -> tmdb_id NULL
+  filter: "tmdb_id IS NOT NULL"
 
 target:
   database: silver_movies
