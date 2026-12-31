@@ -1,6 +1,8 @@
 """GOLD cho app CineGraph (môn Hệ gợi ý, TÁCH RIÊNG app FinGraph): danh mục phim, tương tác hợp nhất, người dùng.
 
     movie_catalog      MovieLens + TMDB (poster, mô tả) + thống kê rating + top tag genome + đếm tương tác app
+                       Thống kê ở đây tính trên TOÀN BỘ dữ liệu (cả valid/test) -> CHỈ để hiển thị trên app; mô hình
+                       phải tự tính thống kê phim trong cửa sổ học (cinerec), nếu không đánh giá offline bị rò nhãn.
     movie_interaction  phản hồi (user_key, movie_id): MovieLens rating + tín hiệu app quy về thang rating
     movie_user         người dùng MovieLens (thống kê) + người dùng app (hồ sơ onboarding, không PII)
 

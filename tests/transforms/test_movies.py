@@ -52,3 +52,10 @@ def test_chia_theo_thoi_gian(spark):
     df = spark.createDataFrame(rows, "user_key string, user_source string, ts timestamp")
     got = [r.split for r in P.build(F, df, "2018-11-21", "2019-05-21").orderBy("ts").collect()]
     assert got == ["train", "valid", "test", "train"]
+
+
+def test_lui_thang_kep_ngay_cuoi():
+    assert P.months_before(dt.datetime(2019, 11, 21), 6) == "2019-05-21"
+    assert P.months_before(dt.datetime(2019, 11, 21), 12) == "2018-11-21"
+    assert P.months_before(dt.datetime(2020, 12, 31), 6) == "2020-06-30"
+    assert P.months_before(dt.datetime(2020, 3, 31), 1) == "2020-02-29"

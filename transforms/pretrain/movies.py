@@ -15,6 +15,14 @@ from ..common import CATALOG, table, write_table
 from ..gold.movies import export_base
 
 
+def months_before(ts, months: int) -> str:
+    """Lùi `months` tháng, kẹp về ngày cuối tháng (31/12 lùi 6 tháng -> 30/06, không ném lỗi như datetime.replace)."""
+    import calendar
+
+    y, m = divmod(ts.year * 12 + ts.month - 1 - months, 12)
+    return f"{y:04d}-{m + 1:02d}-{min(ts.day, calendar.monthrange(y, m + 1)[1]):02d}"
+
+
 def build(F, inter, valid_start, test_start):
     ml = F.col("user_source") == "movielens"
     split = (F.when(~ml, "train").when(F.col("ts") < F.lit(valid_start).cast("timestamp"), "train")
@@ -29,10 +37,8 @@ def run(spark, args: Dict[str, str]) -> Dict[str, int]:
     out_db = args.get("PRETRAIN_DB", "track_a_pretrain")
     inter = table(spark, gold, "movie_interaction")
     end = inter.where("user_source = 'movielens'").agg(F.max("ts")).first()[0]
-    valid_start = args.get("MOVIES_VALID_START") or (end.replace(year=end.year - 1)).strftime("%Y-%m-%d")
-    test_start = args.get("MOVIES_TEST_START") or (
-        end.replace(month=end.month - 6) if end.month > 6 else end.replace(year=end.year - 1, month=end.month + 6)
-    ).strftime("%Y-%m-%d")
+    valid_start = args.get("MOVIES_VALID_START") or months_before(end, 12)
+    test_start = args.get("MOVIES_TEST_START") or months_before(end, 6)
     print(f"  moc cuoi MovieLens {end}: valid tu {valid_start}, test tu {test_start}")
     ds = build(F, inter, valid_start, test_start)
     n = write_table(ds, out_db, "movie_interaction_split", partition_by=["split"],
