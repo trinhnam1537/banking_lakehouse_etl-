@@ -492,7 +492,9 @@ def entries_view(cfgs: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
                  "owner": it.get("owner") or "", "description": it.get("description") or "", "dataset": ds,
                  "target": it.get("target_table") or (f"landing/{ds}" if layer == "src" and ds else None),
                  "schedule": it.get("schedule_expression") if it.get("schedule_enabled") else None, "paused": bool(it.get("paused")),
-                 "domain": (ds or it["job_name"]).split("/")[0].split("_")[0], "upstream": [], "downstream": []}
+                 "domain": (ds or it["job_name"]).split("/")[0].split("_")[0], "upstream": [], "downstream": [],
+                 "profile": (conf.get("runtime") or {}).get("profile") if layer == "src" else None,
+                 "config_path": it.get("config_path") or None}
             rows.append(r)
             if layer == "src" and ds:
                 by_ds.setdefault(ds, []).append(r)

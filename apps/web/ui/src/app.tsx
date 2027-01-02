@@ -11,6 +11,7 @@ const page = <M,>(load: () => Promise<M>, name: keyof M) =>
 const AlertCase = page(() => import("./pages/aml"), "AlertCase");
 const Alerts = page(() => import("./pages/aml"), "Alerts");
 const Assistant = page(() => import("./pages/assistant"), "Assistant");
+const LineagePage = page(() => import("./pages/lineage-page"), "LineagePage");
 const HelpAssistant = page(() => import("./pages/assistant"), "HelpAssistant");
 const Campaign = page(() => import("./pages/campaign"), "Campaign");
 const CustomerPage = page(() => import("./pages/customer"), "CustomerPage");
@@ -46,7 +47,7 @@ const STAFF: Group[] = [
   { group: "Hỗ trợ", items: [["/huong-dan", "Trợ lý sử dụng"]] },
 ];
 const PLATFORM: Group[] = [{ group: "Workspace", items: [["/tro-ly", "Trợ lý dữ liệu"], ["/jobs", "Job & luồng chạy"], ["/entries", "Entry cấu hình"], ["/streaming", "Streaming"], ["/aws", "Truy cập AWS"]] },
-  { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/mo-hinh", "Vòng đời mô hình"], ["/bao-cao", "Báo cáo"]] },
+  { group: "Nền tảng dữ liệu", items: [["/giam-sat", "Giám sát"], ["/du-lieu", "Dữ liệu (danh mục, SQL)"], ["/du-lieu/dong-du-lieu", "Dòng dữ liệu"], ["/mo-hinh", "Vòng đời mô hình"], ["/bao-cao", "Báo cáo"]] },
   ...STAFF.map((g) => ({ ...g, items: g.items.filter(([to]) => !["/du-lieu", "/mo-hinh", "/tro-ly"].includes(to)) })).filter((g) => g.items.length)];
 const CUSTOMER: Group[] = [{ group: "Ngân hàng của tôi", items: [["/", "Tài khoản của tôi"], ["/uu-dai", "Ưu đãi cho bạn"]] }];
 export const navFor = (m: Mode): Group[] => (m === "platform" ? PLATFORM : m === "customer" ? CUSTOMER : STAFF);
@@ -120,6 +121,7 @@ export function App() {
               <Route path="/du-lieu" element={<DataPage />} />
               <Route path="/bao-cao" element={<ReportsPage />} />
               <Route path="/du-lieu/bang/:db/:table" element={<TablePage />} />
+              {u.mode === "platform" && <Route path="/du-lieu/dong-du-lieu" element={<LineagePage />} />}
               {u.mode === "platform" && <Route path="/giam-sat" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/giam-sat/:tab" element={<Monitor />} />}
               {u.mode === "platform" && <Route path="/jobs" element={<Jobs />} />}

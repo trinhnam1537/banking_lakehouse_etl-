@@ -285,7 +285,15 @@ export type WsJobDetail = Omit<WsJob, "last" | "recent" | "running"> & {
 export type QualityPoint = { started_at: string | null; run_id: string; rows_in: number; rows_out: number; dup_permille: number; cast_permille: number; null_permille: number; issues: number };
 export type QualityTrend = { points: QualityPoint[]; flags: string[] };
 export type LineageNode = { id: string; kind: "src" | "slv" | "table" | "transform" | "app"; label: string; level?: number; layer?: string; entry?: string; job?: string | null; path?: string; enabled?: boolean };
-export type Lineage = { center?: string; nodes: LineageNode[]; edges: { from: string; to: string }[] };
+export type LineageLink = { label: string; href: string; kind: "app" | "aws" | "git" };
+export type LineageEdge = {
+  from: string; to: string; step: "s2r" | "r2s" | "s2g" | "g2p" | "s2o" | "reco" | "app"; step_label: string;
+  job: { id: string | null; label: string; runner: string; glue_job: string | null; detail: string | null } | null;
+  config: { table?: string; key?: string; path?: string | null; schedule?: string | null; enabled?: boolean; paused?: boolean; args?: string | null; mapping?: string } | null;
+  code: string | null; links: LineageLink[];
+  last_run?: { run_id: string | null; status: string | null; started_at: string | null; glue_job: string | null; glue_run_id: string | null };
+};
+export type Lineage = { center?: string; nodes: LineageNode[]; edges: LineageEdge[] };
 export type BackfillPlan = {
   entry: string; dataset: string; target: string; writer: string; from: string; to: string; mode: string; manifests_total: number; todo: number; runs: number;
   records: number; missing: number; scd2: boolean; items: { created_at: string; records: number; silver: string | null; manifest: string; missing: boolean }[];

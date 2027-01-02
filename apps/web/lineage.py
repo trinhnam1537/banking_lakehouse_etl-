@@ -12,10 +12,12 @@ Mã nút: src:<job>, slv:<job>, tbl:<db>.<bảng>, xfm:<transform>, app:<trang>.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 from collections import deque
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional
+from urllib.parse import quote
 
 G, P, O = "track_a_gold", "track_a_pretrain", "track_a_onto"
 
@@ -82,11 +84,100 @@ def transforms(extra_onto_reads: Optional[Iterable[str]] = None) -> Dict[str, Di
     return out
 
 
-def graph(entries: List[Dict[str, Any]], xfms: Optional[Dict[str, Dict[str, List[str]]]] = None) -> Dict[str, Any]:
-    """Thuần. entries = WS.entries_view(...)["entries"]. Trả nút + cạnh (from -> to) của cả hệ."""
+STEP_LABEL = {"s2r": "Nguồn → landing (raw)", "r2s": "Landing → silver", "s2g": "Silver → gold", "g2p": "Gold → pre-train",
+              "s2o": "→ ontology", "reco": "Pre-train → gợi ý", "app": "Bảng → trang app"}
+XFM_STEP = {"gold": "s2g", "pretrain": "g2p", "onto": "s2o", "recsys": "reco"}
+RUNNER_LABEL = {"src": "Lambda trigger → Step Functions job-runner → Glue job", "slv": "Lambda trigger → Step Functions job-runner → Glue job",
+                "xfm": "Glue job dùng chung của tầng, chọn logic bằng --TRANSFORM", "recsys": "ECS Fargate (vòng gợi ý hằng tuần, recsys/v2)"}
+GITHUB_REPO = os.environ.get("FINGRAPH_GITHUB_REPO", "trinhnam1537/banking_lakehouse_etl-")
+
+
+def _cfg_tables(prefix: str) -> Dict[str, str]:
+    e = os.environ.get
+    return {"src": e("FINGRAPH_SRC_CONFIG_TABLE", f"{prefix}-src-job-config"), "slv": e("FINGRAPH_SLV_CONFIG_TABLE", f"{prefix}-slv-job-config")}
+
+
+def entry_job(e: Dict[str, Any], prefix: str) -> Optional[str]:
+    """Glue job chạy entry: src theo runtime.profile (Python shell src-shell / src-vpc, Spark src-spark; `edge` chạy trên máy
+    Kafka, không qua Glue), slv luôn là slv-spark dùng chung (repo hạ tầng modules/sourcing, modules/silver)."""
+    if e["layer"] == "slv":
+        return f"{prefix}-slv-spark"
+    prof = e.get("profile") or "src-shell"
+    return None if prof == "edge" else f"{prefix}-{prof}"
+
+
+def xfm_job(name: str, prefix: str) -> Optional[str]:
+    """Như workspace.transform_job (không import để module này giữ thuần); recsys.* không chạy trên Glue."""
+    layer = name.partition(".")[0]
+    return None if layer == "recsys" else f"{prefix}-{layer}-spark"
+
+
+def xfm_code(name: str) -> str:
+    layer, _, rest = name.partition(".")
+    return "recsys/v2/" if layer == "recsys" else f"transforms/{layer}/{rest}.py"
+
+
+def _edge_meta(kind: str, key: str, info: Dict[str, Any], prefix: str, region: str, repo: str) -> Dict[str, Any]:
+    """Bước, job, cấu hình, file code và link của một cạnh. kind: src | slv | xfm | app. key: id entry / tên transform / id trang."""
+    from apps.web import aws_links as AL
+
+    gh = lambda path: f"https://github.com/{repo}/blob/main/{quote(path)}"  # noqa: E731
+    links: List[Dict[str, str]] = []
+    if kind in ("src", "slv"):
+        glue = entry_job(info, prefix)
+        cfg_t = _cfg_tables(prefix)[kind]
+        name = info["name"]
+        links += [{"label": "Trang job", "href": f"/jobs/{key}", "kind": "app"},
+                  {"label": "Config & YAML", "href": f"/jobs/{key}?tab=config", "kind": "app"},
+                  {"label": "Lần chạy", "href": f"/jobs/{key}?tab=runs", "kind": "app"}]
+        if info.get("config_path"):
+            links.append({"label": f"YAML {info['config_path']}", "href": gh(info["config_path"]), "kind": "git"})
+        links.append({"label": f"DynamoDB {cfg_t}", "href": AL.console("dynamodb_table", cfg_t, "", region), "kind": "aws"})
+        if glue:
+            links.append({"label": f"Glue job {glue}", "href": AL.console("glue_job", glue, "", region), "kind": "aws"})
+        runner = f"{prefix}-job-runner"
+        if glue:   # ARN cần số tài khoản: dẫn tới danh sách state machine, tên runner ghi ở nhãn
+            links.append({"label": f"Step Functions {runner}", "kind": "aws",
+                          "href": f"https://{region}.console.aws.amazon.com/states/home?region={region}#/statemachines"})
+        meta = {"step": "s2r" if kind == "src" else "r2s",
+                "job": {"id": key, "label": name, "runner": RUNNER_LABEL[kind] if glue else "máy Kafka (systemd timer, không qua Glue)",
+                        "glue_job": glue, "detail": info.get("kind") or None},
+                "config": {"table": cfg_t, "key": f"job_name = {name}", "path": info.get("config_path"),
+                           "schedule": info.get("schedule"), "enabled": info.get("enabled", True), "paused": info.get("paused", False)},
+                "code": "sourcing_etl/" if kind == "src" else "silver_etl/"}
+    elif kind == "xfm":
+        layer = key.partition(".")[0]
+        glue = xfm_job(key, prefix)
+        code = xfm_code(key)
+        if glue:
+            links += [{"label": "Trang transform", "href": f"/jobs/xfm.{key}", "kind": "app"},
+                      {"label": f"Glue job {glue}", "href": AL.console("glue_job", glue, "", region), "kind": "aws"}]
+        links.append({"label": f"Code {code}", "href": gh(code), "kind": "git"})
+        cfg: Dict[str, Any] = {"args": f"--TRANSFORM {key}" if glue else None, "path": "transforms/main.py" if glue else None}
+        if key == "onto.build_graph":
+            cfg["mapping"] = "transforms/onto/mappings.json"
+            links.append({"label": "Mapping transforms/onto/mappings.json", "href": gh("transforms/onto/mappings.json"), "kind": "git"})
+        meta = {"step": XFM_STEP.get(layer, "s2g"),
+                "job": {"id": f"xfm.{key}" if glue else None, "label": TRANSFORM_LABEL.get(key, key),
+                        "runner": RUNNER_LABEL["recsys" if layer == "recsys" else "xfm"], "glue_job": glue, "detail": None},
+                "config": cfg, "code": code}
+    else:
+        p = APP_PAGES[key]
+        links.append({"label": f"Mở trang {p['label']}", "href": p["path"], "kind": "app"})
+        meta = {"step": "app", "job": None, "config": None, "code": None}
+    meta["step_label"] = STEP_LABEL[meta["step"]]
+    meta["links"] = [lk for lk in links if lk.get("href")]
+    return meta
+
+
+def graph(entries: List[Dict[str, Any]], xfms: Optional[Dict[str, Dict[str, List[str]]]] = None,
+          prefix: str = "fingraph-dev", region: str = "ap-southeast-1", repo: str = GITHUB_REPO) -> Dict[str, Any]:
+    """Thuần. entries = WS.entries_view(...)["entries"]. Trả nút + cạnh (from -> to) của cả hệ.
+    Mỗi cạnh mang bước (s2r / r2s / s2g / g2p / s2o / reco / app), job chạy nó (entry hoặc transform, Glue job, cách kích),
+    cấu hình (bảng job_config + khoá, file YAML, tham số --TRANSFORM, mapping), file code và danh sách link mở từng thứ."""
     xfms = transforms() if xfms is None else xfms
     nodes: Dict[str, Dict[str, Any]] = {}
-    edges: Set[tuple] = set()
+    edges: Dict[tuple, Dict[str, Any]] = {}
 
     def node(nid: str, kind: str, label: str, **kw: Any) -> str:
         nodes.setdefault(nid, {"id": nid, "kind": kind, "label": label, **kw})
@@ -98,28 +189,48 @@ def graph(entries: List[Dict[str, Any]], xfms: Optional[Dict[str, Dict[str, List
                  else "gold" if db == G else "pretrain" if db == P else "onto" if db == O else "other")
         return node(f"tbl:{name}", "table", name, layer=layer)
 
+    def edge(a: str, b: str, meta: Dict[str, Any]) -> None:
+        edges.setdefault((a, b), {"from": a, "to": b, **meta})
+
     for e in entries:
+        if e["layer"] not in ("src", "slv"):
+            continue
+        meta = _edge_meta(e["layer"], e["id"], e, prefix, region, repo)
+        s = node(f"{e['layer']}:{e['name']}", e["layer"], e["name"], entry=e["id"], enabled=e.get("enabled", True),
+                 glue_job=meta["job"]["glue_job"])
         if e["layer"] == "src":
-            s = node(f"src:{e['name']}", "src", e["name"], entry=e["id"], enabled=e.get("enabled", True))
             if e.get("dataset"):
-                edges.add((s, table(f"landing/{e['dataset']}")))
-        elif e["layer"] == "slv":
-            s = node(f"slv:{e['name']}", "slv", e["name"], entry=e["id"], enabled=e.get("enabled", True))
+                edge(s, table(f"landing/{e['dataset']}"), meta)
+        else:
             if e.get("dataset"):
-                edges.add((table(f"landing/{e['dataset']}"), s))
+                edge(table(f"landing/{e['dataset']}"), s, meta)
             if e.get("target"):
-                edges.add((s, table(e["target"])))
+                edge(s, table(e["target"]), meta)
     for name, io in xfms.items():
-        x = node(f"xfm:{name}", "transform", TRANSFORM_LABEL.get(name, name), job=None if name.startswith("recsys.") else f"xfm.{name}")
+        meta = _edge_meta("xfm", name, {}, prefix, region, repo)
+        x = node(f"xfm:{name}", "transform", TRANSFORM_LABEL.get(name, name), job=meta["job"]["id"], glue_job=meta["job"]["glue_job"])
         for t in io["reads"]:
-            edges.add((table(t), x))
+            edge(table(t), x, meta)
         for t in io["writes"]:
-            edges.add((x, table(t)))
+            edge(x, table(t), meta)
     for pid, p in APP_PAGES.items():
+        meta = _edge_meta("app", pid, {}, prefix, region, repo)
         a = node(f"app:{pid}", "app", p["label"], path=p["path"])
         for t in p["reads"]:
-            edges.add((table(t), a))
-    return {"nodes": list(nodes.values()), "edges": [{"from": a, "to": b} for a, b in sorted(edges)]}
+            edge(table(t), a, meta)
+    return {"nodes": list(nodes.values()), "edges": [edges[k] for k in sorted(edges)]}
+
+
+def with_runs(g: Dict[str, Any], jobs: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """Thuần. Gắn lần chạy gần nhất (dòng của WS.job_catalog) vào cạnh theo job id; Glue job thật của lần chạy ưu tiên hơn tên suy ra."""
+    last = {j["id"]: j.get("last") for j in jobs if j.get("last")}
+    out = []
+    for e in g["edges"]:
+        r = last.get((e.get("job") or {}).get("id"))
+        if r:
+            e = {**e, "last_run": {k: r.get(k) for k in ("run_id", "status", "started_at", "glue_job", "glue_run_id")}}
+        out.append(e)
+    return {**g, "edges": out}
 
 
 def around(g: Dict[str, Any], center: str, depth: int = 6) -> Dict[str, Any]:

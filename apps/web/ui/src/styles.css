@@ -393,6 +393,18 @@ dialog label input { display: block; width: 100%; margin-top: 6px; }
 .lineage-node.center { border-color: var(--accent, #0b6b55); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #0b6b55) 25%, transparent); }
 .lineage-node.k-src { border-left-color: var(--s1); } .lineage-node.k-slv { border-left-color: var(--s2); }
 .lineage-node.k-table { border-left-color: var(--line-2); } .lineage-node.k-transform { border-left-color: var(--s3); } .lineage-node.k-app { border-left-color: var(--s4); }
+.lineage-paths { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.lineage-paths h3 { margin: 0; font-size: .95rem; }
+.lineage-paths h4 { margin: 10px 0 4px; font-size: .8rem; color: var(--muted, #888); font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+.lineage-edge { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 4px; background: var(--bg); }
+.lineage-edge summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; }
+.lineage-edge summary span { font-weight: 600; word-break: break-all; }
+.lineage-edge summary small { color: var(--muted, #888); }
+.lineage-edge dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; font-size: .82rem; }
+.lineage-edge dt { color: var(--muted, #888); }
+.lineage-edge dd { margin: 0; word-break: break-all; }
+.lineage-links { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; }
+.lineage-links small { border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; font-size: .7rem; color: var(--muted, #888); }
 .backfill-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .bf-steps { margin: 8px 0; padding-left: 1.4rem; display: grid; gap: 4px; font-size: .9rem; }
 .panel.inset { margin-top: 12px; background: var(--bg-2, transparent); }
