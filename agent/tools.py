@@ -278,6 +278,14 @@ _S = {"type": "string"}
 _NS = {"type": ["string", "null"]}
 
 TOOL_SPECS: List[Dict[str, Any]] = [
+    {"name": "lineage", "strict": True,
+     "description": "Dong du lieu cua mot bang hoac lop ontology: du lieu den tu dau (entry nguon -> landing -> entry silver -> bang), "
+                    "job nao ghi (Glue job, cach kich, lich), cau hinh o dau (bang job_config + khoa, file YAML, --TRANSFORM, "
+                    "mapping), ai dung tiep (transform, bang gold / pre-train / ontology, trang app) va lop ontology nao dung tu "
+                    "bang. term = ten bang (silver_berka.loan hoac loan) hoac IRI lop (fin:Loan). direction: both | upstream | "
+                    "downstream. Moi chang co ref_id de trich [ref:<id>].",
+     "input_schema": _obj({"term": _S, "direction": {"type": "string", "enum": ["both", "upstream", "downstream"]}},
+                          ["term", "direction"])},
     {"name": "describe", "strict": True,
      "description": "Tra nghia mot khai niem cua ontology FinGraph theo ten tieng Viet/Anh, IRI (fin:Loan) hoac ma "
                     "nguon (santander:ind_tjcr_fin_ult1). Tra ve dinh nghia, lop cha/con, ma nguon, nguon co du lieu. "
@@ -478,6 +486,10 @@ class Tools:
                 "note": "khong co du lieu cham diem cho khach nay (khach moi hoac ngoai thang cham)"}
 
     def _dispatch(self, name: str, a: Dict[str, Any]) -> Dict[str, Any]:
+        if name == "lineage":
+            from .lineage_tool import lineage
+
+            return lineage(_text(a["term"], 120), a.get("direction") or "both")
         if name == "describe":
             return {"rows": C.describe(self.cat, _text(a["term"], 120).replace("''", "'"))}
         if name == "find_entity":

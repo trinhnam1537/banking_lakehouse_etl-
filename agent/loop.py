@@ -51,6 +51,9 @@ Quy tac:
    vung lam ly do. Noi ro day la goi y cua mo hinh (phien ban, thang cham), khong phai cam ket cua khach.
 13. "Vi sao khong chao san pham Y" / "khach co du dieu kien Y khong": dung tool why_not; neu dieu kien bang luat (gia tri
    hien tai va nguong). "Ngan hang chao nhung san pham nao / dieu kien la gi": dung tool product_catalog.
+14. "Bang / lop X den tu dau", "job nao ghi bang X", "cau hinh o dau", "bang X dung de lam gi": dung tool lineage. Ke tung
+   chang theo thu tu (nguon -> landing -> silver -> gold / ontology -> trang app), moi chang neu job, Glue job, cau hinh
+   (YAML / job_config / --TRANSFORM) va trich [ref:<ref_id>] ngay sau chang do. Chi dua link co trong ket qua tool.
 """
 
 def model_params(model: str, effort: str = "medium") -> Dict[str, Any]:
