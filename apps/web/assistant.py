@@ -33,7 +33,7 @@ TOOL_VI = {"describe": "Tra định nghĩa trong ontology", "find_entity": "Tìm
            "neighborhood": "Xem các quan hệ liền kề", "count_holders": "Đếm khách giữ sản phẩm", "query": "Truy vấn bảng dữ liệu",
            "explain_link": "Tìm đường liên hệ", "aml_subgraph": "Đọc vùng điều tra AML", "sanctions_review": "Đọc hàng đợi cấm vận",
            "recommend": "Đọc gợi ý và lý do", "why_not": "Kiểm điều kiện chào", "product_catalog": "Đọc danh mục sản phẩm",
-           "metric": "Tính chỉ số", **OT.TOOL_VI, **HP.TOOL_VI}
+           "metric": "Tính chỉ số", "lineage": "Tra dòng dữ liệu", **OT.TOOL_VI, **HP.TOOL_VI}
 HOLDOUT_NOTE = ("Khach thuoc nhom doi chung (10% khach, de do hieu qua that cua goi y): KHONG duoc chao san pham nao. Noi ro dieu "
                 "nay va khong neu san pham hay xac suat. Khach tu hoi thi phuc vu binh thuong.")
 _RECO_SQL = re.compile(r"reco_(topk|reason|score)|recommendation|hasreason", re.IGNORECASE)
