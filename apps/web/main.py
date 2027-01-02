@@ -379,7 +379,11 @@ def create_app(svc: Service | None = None, mlops: M.MLOps | None = None) -> Fast
                      depth: Annotated[int, Query(ge=1, le=8)] = 6):
         """Dòng dữ liệu đầu cuối: nguồn -> landing -> silver -> transform -> gold / pre-train / ontology -> trang app.
         node = một nút (vd. tbl:silver_cards.card_authorization): chỉ trả phần đi qua nút đó."""
-        g = svc.cache.get(("lineage",), 300, lambda: LN.graph(WS.entries_view(WS.configs(aws.read()))["entries"]))
+        g = svc.cache.get(("lineage",), 300, lambda: LN.graph(WS.entries_view(WS.configs(aws.read()))["entries"], prefix=D.PREFIX, region=D.REGION))
+        try:   # lần chạy gần nhất trên từng cạnh: dùng lại danh mục job của trang Job (cache 30 giây)
+            g = LN.with_runs(g, svc.cache.get(("ws-jobs",), 30, lambda: WS.job_catalog(aws.read()))["jobs"])
+        except Exception as e:  # noqa: BLE001  (thiếu lần chạy không làm hỏng sơ đồ)
+            print(f"[lineage] khong doc duoc lan chay: {type(e).__name__}: {e}", flush=True)
         return LN.around(g, node, depth) if node else g
 
     def _reports():
