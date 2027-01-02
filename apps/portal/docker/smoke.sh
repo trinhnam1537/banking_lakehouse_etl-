@@ -21,3 +21,5 @@ same "chua cau hinh dang nhap thi khong mo du lieu" "$(code http://127.0.0.1:850
 same "tai lieu cho tro ly su dung" "$(docker exec portal-smoke python -c 'from apps.web import help as H; i = H.index(); print(len(i.docs) > 300 and any(d["path"] == "etl/WORKSPACE-APP.md" for d in i.docs))')" True
 same "khong con Streamlit" "$(docker exec portal-smoke python -c 'import importlib.util as u; print(u.find_spec("streamlit") is None)')" True
 same "profile role khach" "$(docker exec portal-smoke sh -c 'grep -c fg-customer-2 $HOME/.aws/config')" 1
+same "Claude CLI chay duoc duoi user portal" "$(docker exec portal-smoke sh -c 'claude --version >/dev/null && echo ok')" ok
+same "khong token thi tro ly dung Bedrock" "$(docker exec portal-smoke python -c 'from apps.web import assistant as A; print(A.pick_provider())')" bedrock-runtime
