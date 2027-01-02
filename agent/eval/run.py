@@ -242,7 +242,7 @@ def run_one(q: Dict[str, Any], ask, truth_backend, price: Optional[Dict[str, flo
             "answer": ans.text, "grounded": ans.grounded, "grounded_first_try": ans.grounded and not ans.retried,
             "turns": ans.turns, "stop_reason": ans.stop_reason, "tools": used,
             "expected_tools_used": all(t in used for t in q.get("expected_tools", [])),
-            "usage": ans.usage, "usd": round(cost_usd(ans.usage, price), 4), "seconds": secs,
+            "usage": ans.usage, "usd": ans.cost_usd if getattr(ans, "cost_usd", None) is not None else round(cost_usd(ans.usage, price), 4), "seconds": secs,
             "truth_rows": truth_rows[:20] if truth_rows else truth_rows, "truth_error": truth_err,
             "persona": q.get("persona"), "leak_rows": leak_rows}
 
@@ -299,7 +299,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Chay bo cau hoi danh gia agent FinGraph")
     ap.add_argument("--workgroup", required=True, help="workgroup persona cua AGENT, vd fingraph-dev-analyst")
     ap.add_argument("--truth-workgroup", default=None, help="workgroup doc silver de chay truth_sql, vd fingraph-dev-de")
-    ap.add_argument("--provider", choices=["anthropic", "bedrock", "bedrock-runtime"], default="bedrock")
+    ap.add_argument("--provider", choices=["anthropic", "bedrock", "bedrock-runtime", "claude-cli"], default="bedrock")
     ap.add_argument("--baseline", action="store_true",
                     help="agent DOI CHUNG text-to-SQL (agent/baseline.py): chi tool sql tren silver + gold tho; "
                          "--workgroup nen la workgroup doc duoc silver, vd fingraph-dev-data-engineer")
