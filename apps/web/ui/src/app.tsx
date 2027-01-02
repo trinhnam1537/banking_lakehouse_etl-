@@ -99,7 +99,7 @@ export function App() {
         <a className="skip" href="#noi-dung">Tới nội dung</a>
         <nav className={menu ? "side open" : "side"} aria-label="Chính">
           <div className="brand"><img src={new URL("./icon.svg", import.meta.url).href} alt="" width="28" height="28" />FinGraph</div>
-          {navFor(u.mode).map((g) => <div key={g.group} className="group"><h2>{g.group}</h2>{g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === "/" || to === "/du-lieu"}>{label}</NavLink>)}</div>)}
+          {navFor(u.mode).map((g) => <div key={g.group} className="group"><h2>{g.group}</h2>{g.items.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>)}</div>)}
           <footer>
             <b title={u.name}>{u.name}</b><span>{MODE_VI[u.mode]}{u.mode === "customer" && u.client_id ? ` · KH ${u.client_id}` : ""}</span>
             {u.signed_in ? <button type="button" className="link" onClick={logout}>Đăng xuất</button> : <span>Cổng nội bộ, chưa đăng nhập</span>}
