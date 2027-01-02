@@ -144,6 +144,21 @@ Test `test_vong_lap_...` kiểm `system` và `tools` giống hệt nhau giữa c
 
 ---
 
+### Chạy bằng Claude CLI (provider `claude-cli`, từ 01-2027)
+
+`--provider claude-cli` chạy agent qua `claude -p` đã đăng nhập trên máy (gói Pro / Max) thay vì Bedrock, để đánh giá và demo
+local không tốn tiền API. `agent/cli.py` mở một MCP server HTTP trên 127.0.0.1 bọc chính đối tượng `tools`, nên grounding,
+log tool và quyền người hỏi giữ nguyên như vòng lặp Bedrock. CLI chỉ thấy tool FinGraph (`--tools ""`, `--strict-mcp-config`,
+`--setting-sources ""`). Câu hỏi đi qua stdin. Model mặc định `opus` (đổi bằng `FINGRAPH_CLI_MODEL`).
+
+```
+python -m agent.loop "Khách 42 giữ những sản phẩm nào?" --workgroup fingraph-dev-analyst --provider claude-cli --agent-profile fg-analyst-mcp
+python -m agent.eval.run ... --provider claude-cli
+```
+
+Cột `usd` trong kết quả đánh giá là giá quy đổi theo API do CLI báo, không phải tiền bị trừ. Gói cá nhân chỉ dùng cho một
+người (dev / demo); app nhiều người dùng trên EC2 vẫn dùng Bedrock.
+
 ## A3. Semantic catalog
 
 **Vì sao:** agent cần "bản đồ nghĩa" để biết hỏi gì được, gọi lớp nào, nguồn nào có dữ liệu. Catalog viết tay

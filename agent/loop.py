@@ -19,7 +19,7 @@ MODEL = "claude-opus-5-5"
 BEDROCK_MODEL = os.environ.get("FINGRAPH_BEDROCK_MODEL", "global.anthropic.claude-opus-5-5")
 # Bedrock qua bedrock-runtime: tai khoan chi duoc cap Claude 4.6 tro xuong (kiem 18-11); doi bang FINGRAPH_BEDROCK_RUNTIME_MODEL.
 BEDROCK_RUNTIME_MODEL = os.environ.get("FINGRAPH_BEDROCK_RUNTIME_MODEL", "global.anthropic.claude-opus-4-6-v1")
-PROVIDERS = ("anthropic", "bedrock", "bedrock-runtime")
+PROVIDERS = ("anthropic", "bedrock", "bedrock-runtime", "claude-cli")   # claude-cli: agent/cli.py (gói Claude, chạy local)
 MAX_TURNS = 12
 
 RULES = """Ban la tro ly du lieu cua ngan hang (do an FinGraph). Ban tra loi cau hoi ve khach hang, tai khoan,
@@ -80,11 +80,16 @@ class Answer:
     stop_reason: str = ""
     retried: bool = False             # bi chan grounding mot lan roi moi qua (A7: ti le co can cu lan dau)
     usage: Dict[str, int] = field(default_factory=lambda: dict.fromkeys(USAGE_KEYS, 0))
+    cost_usd: Optional[float] = None  # chỉ claude-cli: giá quy đổi theo API do CLI báo (gói không tính theo token)
 
 
 def make_client(provider: str, region: str = "ap-southeast-1"):
     """(client, model). provider: 'anthropic' (Claude API) | 'bedrock' (Amazon Bedrock, Mantle)
-    | 'bedrock-runtime' (Amazon Bedrock, InvokeModel)."""
+    | 'bedrock-runtime' (Amazon Bedrock, InvokeModel) | 'claude-cli' (Claude Code CLI đã đăng nhập, không có client)."""
+    if provider == "claude-cli":
+        from . import cli
+
+        return None, cli.MODEL
     if provider == "bedrock-runtime":
         from anthropic import AnthropicBedrock
 
@@ -124,6 +129,11 @@ def ask(question: str, tools: Tools, client, model: str, provider: str = "anthro
     (agent/baseline.py) trên CÙNG vòng lặp: chỉ khác bộ tool và system prompt.
     on_event: nhận {"type": "text"|"tool"|"reset"} khi đang chạy. Chữ phát ra là BẢN NHÁP chưa kiểm trích dẫn;
     "reset" nghĩa là bỏ nháp. Chỉ Answer trả về mới là câu trả lời."""
+    if provider == "claude-cli":
+        from . import cli
+
+        return cli.ask(question, tools, model=model, max_turns=max_turns, system=system, tool_specs=tool_specs,
+                       check_grounding=check_grounding, on_event=on_event)
     log: List[Dict[str, Any]] = []
     prev_log = tools.log
     tools.log = lambda rec: (log.append(rec), prev_log(rec))
