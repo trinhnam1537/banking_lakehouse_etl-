@@ -166,9 +166,10 @@ def parse(lines, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
 
 
 def run_once(cmd: List[str], stdin_text: str, cwd: str, emit: Callable[[Dict[str, Any]], None],
-             timeout: int = TIMEOUT_S) -> Dict[str, Any]:
+             timeout: int = TIMEOUT_S, extra_env: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_USE_BEDROCK")}
     env.setdefault("DISABLE_AUTOUPDATER", "1")
+    env.update(extra_env or {})     # vd CLAUDE_CODE_OAUTH_TOKEN trên app: chỉ tiến trình claude thấy, không vào os.environ
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env,
                          text=True, encoding="utf-8", errors="replace")
     timer = threading.Timer(timeout, p.kill)
@@ -198,7 +199,8 @@ STOP = {"success": "end_turn", "error_max_turns": "max_turns", "error_during_exe
 
 def ask(question: str, tools, model: str = MODEL, max_turns: int = 12, system: Optional[List[Dict[str, Any]]] = None,
         tool_specs: Optional[List[Dict[str, Any]]] = None, check_grounding: bool = True,
-        on_event: Optional[Callable[[Dict[str, Any]], None]] = None, effort: str = "medium"):
+        on_event: Optional[Callable[[Dict[str, Any]], None]] = None, effort: str = "medium",
+        env: Optional[Dict[str, str]] = None):
     """Cùng hợp đồng với loop.ask (trả loop.Answer)."""
     from . import loop as L
     from .tools import TOOL_SPECS
@@ -227,7 +229,8 @@ def ask(question: str, tools, model: str = MODEL, max_turns: int = 12, system: O
             json.dump({"mcpServers": {SERVER: {"type": "http", "url": srv.url}}}, f)
         session, msg = None, question
         for _ in range(2):
-            out = run_once(command(binary, model, prompt_file, mcp_file, max_turns, effort, resume=session), msg, work, emit)
+            out = run_once(command(binary, model, prompt_file, mcp_file, max_turns, effort, resume=session), msg, work, emit,
+                           extra_env=env)
             session = out.get("session_id")
             turns += int(out.get("num_turns") or 0)
             cost += float(out.get("total_cost_usd") or 0)

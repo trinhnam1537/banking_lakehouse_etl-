@@ -10,6 +10,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import threading
 import time
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Tuple
@@ -19,6 +20,7 @@ from agent.tools import TOOL_SPECS, AthenaBackend, ToolError, Tools
 from apps.web import help as HP
 from apps.web import ops_tools as OT
 from apps.portal import auth as A
+from apps.portal import data as D
 from recsys.v2.online import in_holdout
 
 # Model của app (chỉ khi gọi qua bedrock-runtime; agent/eval vẫn dùng Opus 4.6 mặc định của agent/loop.py để số liệu lặp lại được).
@@ -120,6 +122,40 @@ class Cancelled(Exception):
     pass
 
 
+# ------------------------------------------------------------------ Claude CLI trên máy app (thay Bedrock khi có token)
+# Token gói Claude (`claude setup-token`) cất ở SSM SecureString; app đọc bằng role của máy (repo hạ tầng modules/portal).
+# FINGRAPH_PROVIDER=auto (mặc định trong image): có lệnh claude + đọc được token thì dùng CLI, không thì Bedrock.
+# Xoá tham số SSM = quay về Bedrock, không cần deploy. CLI lỗi, hoặc đã đủ số câu đang chạy bằng CLI, thì câu đó chạy Bedrock.
+CLI_TOKEN_PARAM = os.environ.get("FINGRAPH_CLAUDE_TOKEN_PARAM", f"/{D.PREFIX.replace('-', '/')}/portal/claude-token")
+CLI_SLOTS = threading.BoundedSemaphore(int(os.environ.get("FINGRAPH_CLI_PARALLEL", "2")))   # máy t4g.small 2 GB: mỗi câu một tiến trình Node
+CLI_HELP_MODEL = os.environ.get("FINGRAPH_CLI_HELP_MODEL", "haiku")
+_TOKEN: Dict[str, Any] = {"at": 0.0, "v": None}
+
+
+def cli_token(ttl: float = 300) -> Optional[str]:
+    if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        return os.environ["CLAUDE_CODE_OAUTH_TOKEN"]
+    if time.monotonic() - _TOKEN["at"] < ttl:
+        return _TOKEN["v"]
+    v = None
+    try:
+        import boto3
+
+        v = boto3.client("ssm", region_name=D.REGION).get_parameter(Name=CLI_TOKEN_PARAM, WithDecryption=True)["Parameter"]["Value"].strip() or None
+    except Exception as e:  # noqa: BLE001  (chưa có tham số / chưa có quyền: dùng Bedrock)
+        if "ParameterNotFound" not in str(e):
+            print(f"[assistant] khong doc duoc {CLI_TOKEN_PARAM}: {type(e).__name__}", flush=True)
+    _TOKEN.update(at=time.monotonic(), v=v)
+    return v
+
+
+def pick_provider() -> str:
+    p = os.environ.get("FINGRAPH_PROVIDER", "auto")
+    if p != "auto":
+        return p
+    return "claude-cli" if shutil.which("claude") and cli_token() else "bedrock-runtime"
+
+
 # ------------------------------------------------------------------ link trong câu trả lời: chỉ giữ link có trong kết quả tool
 _URL = re.compile(r"https?://[^\s)\]\"'<>`]+")
 _MD_LINK = re.compile(r"\[([^\]\n]{1,200})\]\(([^)\s]{1,1200})\)")
@@ -184,8 +220,29 @@ def verify_links(text: str, seen: set, app_paths: frozenset = frozenset()) -> Tu
 def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
     from agent import loop as L
 
-    provider = os.environ.get("FINGRAPH_PROVIDER", "bedrock-runtime")
+    provider = pick_provider()
+    if provider == "claude-cli" and not CLI_SLOTS.acquire(blocking=False):
+        provider = "bedrock-runtime"                  # đã đủ câu chạy bằng CLI: câu này dùng Bedrock
+    elif provider == "claude-cli":
+        try:
+            return _answer(question, tools, emit, "claude-cli")
+        except Cancelled:
+            raise
+        except Exception as e:  # noqa: BLE001  (CLI hỏng / hết hạn mức gói: trả lời bằng Bedrock)
+            print(f"[assistant] claude-cli loi, chuyen Bedrock: {type(e).__name__}: {e}", flush=True)
+            emit({"type": "reset"})
+            provider = "bedrock-runtime"
+        finally:
+            CLI_SLOTS.release()
+    return _answer(question, tools, emit, provider)
+
+
+def _answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None], provider: str) -> Dict[str, Any]:
+    from agent import loop as L
+
     client, model = L.make_client(provider)
+    if provider == "claude-cli" and isinstance(tools, HP.HelpTools):
+        model = CLI_HELP_MODEL
     if provider == "bedrock-runtime":
         model = HELP_MODEL if isinstance(tools, HP.HelpTools) else DATA_MODEL
     if hasattr(client, "with_options"):             # im lặng quá lâu thì gọi lại, không để người dùng chờ vài phút
@@ -208,7 +265,17 @@ def answer(question: str, tools: Tools, emit: Callable[[Dict[str, Any]], None]) 
             urls_in(out, seen_urls)
         return out
     tools.call = recording                          # type: ignore[method-assign]
-    ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system, tool_specs=specs)
+    if provider == "claude-cli":
+        from agent import cli
+
+        tok = cli_token()
+        ans = cli.ask(question, tools, model=model, system=system, tool_specs=specs, on_event=on_event,
+                      env={"CLAUDE_CODE_OAUTH_TOKEN": tok} if tok else None)
+        if ans.stop_reason not in ("end_turn", "ungrounded", "max_turns"):
+            raise RuntimeError(f"claude-cli {ans.stop_reason}: {ans.text[:200]}")   # vd hết hạn mức gói: answer() chuyển Bedrock
+        model = f"claude-cli:{model}"
+    else:
+        ans = L.ask(question, tools, client, model, provider=provider, on_event=on_event, system=system, tool_specs=specs)
     text, dropped = verify_links(ans.text, seen_urls, frozenset(p[0] for p in HP.PAGES))
     if dropped:
         print(f"[assistant] bo {dropped} link khong co trong ket qua tool", flush=True)

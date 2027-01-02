@@ -15,16 +15,29 @@ ADD https://github.com/trinhnam1537/fingraph-docs/archive/refs/heads/main.tar.gz
 RUN mkdir /docs && tar -xzf /tmp/docs.tgz -C /docs --strip-components=1 && rm -rf /docs/bao-cao \
     && find /docs -type f ! -name "*.md" -delete && test -f /docs/etl/WORKSPACE-APP.md
 
+# Node cho Claude Code CLI (trợ lý chạy bằng gói Claude, apps/web/assistant.py): CÙNG kiến trúc với image cuối (không BUILDPLATFORM)
+FROM node:22-slim AS node
+
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    FINGRAPH_PERSONAS=analyst FINGRAPH_PROVIDER=bedrock-runtime AWS_DEFAULT_REGION=ap-southeast-1 \
+    FINGRAPH_PERSONAS=analyst FINGRAPH_PROVIDER=auto AWS_DEFAULT_REGION=ap-southeast-1 \
     FINGRAPH_HELP_DOCS=/app/help_docs
 
 WORKDIR /app
 COPY apps/portal/requirements.txt /tmp/req.txt
 COPY apps/web/requirements.txt /tmp/req-web.txt
 RUN pip install -r /tmp/req.txt -r /tmp/req-web.txt && useradd -m -u 10001 portal
+
+# Claude Code CLI, khoá phiên bản (cờ --tools "" / --strict-mcp-config / --setting-sources đã thử ở bản này). Token không nằm
+# trong image: app đọc SSM /fingraph/<env>/portal/claude-token lúc chạy; không có token thì trợ lý dùng Bedrock như cũ.
+ARG CLAUDE_CODE_VERSION=2.1.330
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && npm install -g --no-audit --no-fund "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force \
+    && claude --version
 
 # Chi code + du lieu tinh can cho portal (danh muc ontology, catalog agent, registry / bao cao da commit)
 COPY --chown=portal apps ./apps
